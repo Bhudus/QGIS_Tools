@@ -1,5 +1,7 @@
 """Tile elevation / Tile depth check raster layers for the network check (QGIS)."""
+import atexit
 import os
+import shutil
 import tempfile
 
 import numpy as np
@@ -17,6 +19,7 @@ from .profile_core import DEPTH_DEEP, DEPTH_SHALLOW
 
 NODATA = -9999.0
 GROUP = "Tile Profile check"
+_FOLDERS = []          # temporary folders of the check rasters written this session
 ELEV_RAMP = ["#440154", "#3b528b", "#21918c", "#5ec962", "#fde725"]   # viridis
 
 
@@ -90,7 +93,9 @@ def write_raster(tile, depth, code, grid, wkt, units, path=None):
     """Three-band GeoTIFF: tile elevation, tile depth, depth check (1 ok, 2 shallow, 3 deep)."""
     from osgeo import gdal, osr
     if path is None:
-        path = os.path.join(tempfile.mkdtemp(prefix="tile_profile_"), "tile_check.tif")
+        folder = tempfile.mkdtemp(prefix="tile_profile_")
+        _FOLDERS.append(folder)
+        path = os.path.join(folder, "tile_check.tif")
     x0, y0, rx, ry = grid
     nrows, ncols = tile.shape
     ds = gdal.GetDriverByName("GTiff").Create(path, ncols, nrows, 3, gdal.GDT_Float32,
@@ -164,4 +169,54 @@ def add_layers(project, path, vmin, vmax, shallow_label, deep_label):
     for lyr in (check, elev):
         project.addMapLayer(lyr, False)
         group.addLayer(lyr)
+    _delete_unused(project)                    # the files of the check just replaced
     return elev, check
+
+
+# ---------------------------------------------------------------- clean-up
+def _norm(path):
+    return os.path.normcase(os.path.abspath(path))
+
+
+def _in_folder(source, folder):
+    src = _norm(str(source).split("|")[0])
+    return src == _norm(folder) or src.startswith(_norm(folder) + os.sep)
+
+
+def _delete(folders):
+    """Delete the folders; keep in the list any that could not be deleted yet
+    (a file still open), to try again later."""
+    for folder in folders:
+        shutil.rmtree(folder, ignore_errors=True)
+        if not os.path.exists(folder) and folder in _FOLDERS:
+            _FOLDERS.remove(folder)
+
+
+def _delete_unused(project):
+    """Delete the check folders no layer of the project reads any more."""
+    sources = [lyr.source() for lyr in project.mapLayers().values()]
+    _delete([f for f in list(_FOLDERS) if not any(_in_folder(s, f) for s in sources)])
+
+
+def remove_checks(project):
+    """Take the check layers off the map (the "Tile Profile check" group, and any
+    layer moved out of it that reads a check file) and delete the check files.
+    Called when Tile Profile is closed."""
+    if not _FOLDERS:
+        return
+    root = project.layerTreeRoot()
+    group = root.findGroup(GROUP)
+    if group is not None:
+        root.removeChildNode(group)
+    ids = [lid for lid, lyr in project.mapLayers().items()
+           if any(_in_folder(lyr.source(), f) for f in _FOLDERS)]
+    if ids:
+        project.removeMapLayers(ids)
+    _delete(list(_FOLDERS))
+
+
+@atexit.register
+def _delete_at_exit():
+    """Last try for anything still left (a file that was open when Tile Profile
+    was closed)."""
+    _delete(list(_FOLDERS))

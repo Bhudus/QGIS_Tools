@@ -35,6 +35,7 @@ class TileProfilePlugin:
             self.dock.raise_()
             self.dock.refresh()
         elif self.dock is not None:
+            self.dock.remove_checks()      # closed from the toolbar or menu
             self.dock.hide()
 
     def _dock_visibility(self, visible):

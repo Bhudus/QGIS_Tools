@@ -97,8 +97,9 @@ Requires QGIS 3.34 LTR or newer. Uses only QGIS.
      where the tile is too shallow and purple where it is too deep. The file
      has three bands: tile elevation, tile depth (ground minus tile) and the
      depth check (1 within the limits, 2 too shallow, 3 too deep), in the
-     panel's units. Checking again replaces them. They are temporary files:
-     use **Export ▸ Save As…** to keep them.
+     panel's units. Checking again replaces them and deletes the old files.
+     They are temporary: closing Tile Profile (or QGIS) takes them off the map
+     and deletes the files, so use **Export ▸ Save As…** first to keep them.
 
    Choose a DEM for the check: the raster then uses the DEM's own cells and
    the ground is the DEM everywhere along the tile. Without a DEM the ground

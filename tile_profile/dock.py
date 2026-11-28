@@ -995,7 +995,16 @@ class TileProfileDock(QDockWidget):
         self.refresh()
 
     # ------------------------------------------------------------ teardown
+    def remove_checks(self):
+        """Take the network check layers off the map and delete their files."""
+        try:
+            from .check_layers import remove_checks
+            remove_checks(QgsProject.instance())
+        except Exception:  # noqa: BLE001  (closing must not fail over temporary files)
+            pass
+
     def cleanup(self):
+        self.remove_checks()
         try:
             self.iface.currentLayerChanged.disconnect(self._current_layer_changed)
         except (TypeError, RuntimeError):
@@ -1015,6 +1024,7 @@ class TileProfileDock(QDockWidget):
         self.canvas.scene().removeItem(self.band)
 
     def closeEvent(self, event):
+        self.remove_checks()
         self.band.reset(LINE_GEOMETRY)
         if self.pick_btn.isChecked():
             self.pick_btn.setChecked(False)
