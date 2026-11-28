@@ -1,6 +1,6 @@
 # County Simulations
 
-**Workbook:** `County_Simulations.xlsm` · Version 2.2 ·
+**Workbook:** `County_Simulations.xlsm` · Version 2.2.1 ·
 [download zip](https://github.com/Bhudus/QGIS_Tools/raw/main/spreadsheets/county_simulations/county_simulations.zip)
 
 Runs DRAINMOD for a county and soil over a range of drain depths and spacings, for
@@ -22,9 +22,24 @@ weather files you already have.
 * DRAINMOD (`dmhydro.exe`, free from
   [NC State University](https://bae.ncsu.edu/agricultural-water-management/drainmod/download/)).
   It can be anywhere on your computer: the workbook asks where it is.
-* A DRAINMOD folder for the workbook with `crops`, `inputs` and `outputs` folders
-  (for example `C:\ILLWIS`). For "Soil from dropdown", the Illinois soil files in
-  `Illinois\Soils` inside it.
+* A DRAINMOD folder for the workbook with `crops`, `inputs` and `outputs` folders and,
+  for "Soil from dropdown", the Illinois soil files in `Illinois\Soils`. The zip
+  includes one, `ILLCS` (see below).
+
+### The ILLCS folder
+
+`county_simulations.zip` includes `ILLCS`, a DRAINMOD folder ready for the workbook.
+Copy it to `C:\` (so it is `C:\ILLCS`, the folder the workbook suggests) or anywhere
+you like, and pick it when the workbook asks for the DRAINMOD folder. It holds:
+
+* `Illinois\soils`: DRAINMOD soil files (`.sin`, `.mis`, `.wdv`, `.dsi` and others) for
+  Illinois soils, among them Ashkum, Beaucoup, Bluford, Bonnie, Bryce, Cisne, Clarence,
+  Colo, Darwin, Drummer, Elliott, Flanagan, Gilford, Herrick, Ipava, Lawson, Milford,
+  Muscatine, Pella, Sable, Selma, Swygert and Virden, used by "Soil from dropdown";
+* `Illinois\Weather`: sample Champaign weather files (`.RAI`, `.TEM`);
+* `crops`: the corn and soybean crop files;
+* empty `inputs` and `outputs` folders, where the workbook writes the DRAINMOD runs.
+  Downloaded weather and soil files are kept in an `online` folder it creates.
 
 ## Use
 
@@ -110,6 +125,9 @@ Excel are blocked (for example by a VPN or firewall), downloads are retried with
 * `FrmIntroduction.frm`: the start-up window (DRAINMOD folder).
 
 ## Versions
+
+* **2.2.1** – The zip includes `ILLCS`, a DRAINMOD folder with the Illinois soil files,
+  sample Champaign weather and the crop files; the workbook suggests `C:\ILLCS`.
 
 * **2.2** – Subirrigation as a managed drainage option, next to controlled drainage (DWM).
   Economic analysis with the method of the Economic Analysis workbook (after-tax net
