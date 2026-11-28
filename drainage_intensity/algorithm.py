@@ -93,6 +93,52 @@ def _intensity_renderer(provider, target, unit_label):
     return r
 
 
+# continuous ramp for the intensity values: pale (low) to dark blue (high)
+VALUE_RAMP = ["#f7fbff", "#c6dbef", "#6baed6", "#2171b5", "#08306b"]
+
+
+def _values_renderer(provider, vmin, vmax, unit_label):
+    if not vmax > vmin:
+        vmax = vmin + 1e-6
+    n = len(VALUE_RAMP)
+    items = []
+    for k, colour in enumerate(VALUE_RAMP):
+        v = vmin + (vmax - vmin) * k / (n - 1)
+        items.append(QgsColorRampShader.ColorRampItem(v, QColor(colour),
+                                                      "{:.3g} {}".format(v, unit_label)))
+    fn = QgsColorRampShader(vmin, vmax)
+    try:
+        from qgis.core import Qgis
+        fn.setColorRampType(Qgis.ShaderInterpolationMethod.Linear)
+    except (ImportError, AttributeError):
+        fn.setColorRampType(QgsColorRampShader.Interpolated)
+    fn.setColorRampItemList(items)
+    try:
+        fn.setClip(False)               # values beyond the ramp keep its end colours
+    except AttributeError:
+        pass
+    shader = QgsRasterShader()
+    shader.setRasterShaderFunction(fn)
+    r = QgsSingleBandPseudoColorRenderer(provider, 1, shader)
+    r.setClassificationMin(vmin)
+    r.setClassificationMax(vmax)
+    return r
+
+
+class _ValuesStyler(QgsProcessingLayerPostProcessorInterface):
+    def __init__(self, vmin, vmax, unit_label, name):
+        super().__init__()
+        self.vmin, self.vmax, self.unit_label, self.name = vmin, vmax, unit_label, name
+
+    def postProcessLayer(self, layer, context, feedback):
+        if not isinstance(layer, QgsRasterLayer):
+            return
+        layer.setName(self.name)
+        layer.setRenderer(_values_renderer(layer.dataProvider(), self.vmin, self.vmax,
+                                           self.unit_label))
+        layer.triggerRepaint()
+
+
 class _Styler(QgsProcessingLayerPostProcessorInterface):
     def __init__(self, target, unit_label, name):
         super().__init__()
@@ -131,6 +177,7 @@ class DrainageIntensityAlgorithm(QgsProcessingAlgorithm):
     CELL = "CELL"
     REACH = "REACH"
     OUTPUT = "OUTPUT"
+    VALUES = "VALUES"
 
     def tr(self, s):
         return QCoreApplication.translate("DrainageIntensity", s)
@@ -184,7 +231,9 @@ class DrainageIntensityAlgorithm(QgsProcessingAlgorithm):
             "<p><b>Output</b>: a raster with four bands: 1 drainage intensity, 2 local "
             "spacing, 3 drain depth, 4 class (1 meets the target, 2 below it, 3 no drain "
             "within reach). It is drawn in four classes against the target, the design "
-            "drainage coefficient. The log gives the field's mean and median intensity and "
+            "drainage coefficient. A second raster, <b>Drainage intensity values</b>, holds "
+            "just the intensity in each cell (in/day or mm/day), drawn on a continuous scale "
+            "so the actual values show. The log gives the field's mean and median intensity and "
             "the share of it below the target.</p>")
 
     def _num(self, name, label, default, lo=0.0, hi=1e6, advanced=False, optional=False):
@@ -250,6 +299,9 @@ class DrainageIntensityAlgorithm(QgsProcessingAlgorithm):
                                       "(ft or m)"), 150.0, 1.0, 10000.0, advanced=True)
         self.addParameter(QgsProcessingParameterRasterDestination(
             self.OUTPUT, self.tr("Drainage intensity")))
+        self.addParameter(QgsProcessingParameterRasterDestination(
+            self.VALUES, self.tr("Drainage intensity values (in/day or mm/day in each cell)"),
+            optional=True, createByDefault=True))
         self.addOutput(QgsProcessingOutputNumber("MEAN", self.tr("Mean drainage intensity")))
         self.addOutput(QgsProcessingOutputNumber("MEDIAN", self.tr("Median drainage intensity")))
         self.addOutput(QgsProcessingOutputNumber("BELOW_PCT",
@@ -391,6 +443,12 @@ class DrainageIntensityAlgorithm(QgsProcessingAlgorithm):
             return {}
         s = C.summary(res, mask, target * rate_f, cell)
         self._write(out_path, res, mask, grid, xf, rate_f, lf, target, crs)
+        values_path = self.parameterAsOutputLayer(parameters, self.VALUES, context)
+        if values_path:
+            q = res["q"]
+            vals = np.where(mask & np.isfinite(q), q / rate_f, NODATA)
+            self._save(values_path, [(vals, "Drainage intensity ({})".format(u_rate), NODATA)],
+                       grid, xf, crs)
         area = s["area_m2"] / (4046.8564224 if us else 1e4)
         feedback.pushInfo(self.tr(
             "{}: field {:.2f} {}; drainage intensity mean {:.3f}, median {:.3f}, lowest tenth "
@@ -404,7 +462,18 @@ class DrainageIntensityAlgorithm(QgsProcessingAlgorithm):
             _POST[out_path] = _Styler(target, u_rate, self.tr("Drainage intensity ({})").format(
                 "Kirkham" if method == "kirkham" else "Hooghoudt"))
             context.layerToLoadOnCompletionDetails(out_path).setPostProcessor(_POST[out_path])
-        return {self.OUTPUT: out_path, "MEAN": s["mean"] / rate_f,
+        if values_path and context.willLoadLayerOnCompletion(values_path):
+            ok = mask & np.isfinite(res["q"])
+            v = res["q"][ok] / rate_f
+            lo, hi = (float(np.percentile(v, 2)), float(np.percentile(v, 98))) if v.size \
+                else (0.0, 1.0)
+            _POST[values_path] = _ValuesStyler(lo, hi, u_rate, self.tr(
+                "Drainage intensity values ({}, {})").format(
+                "Kirkham" if method == "kirkham" else "Hooghoudt", u_rate))
+            context.layerToLoadOnCompletionDetails(values_path).setPostProcessor(
+                _POST[values_path])
+        return {self.OUTPUT: out_path, self.VALUES: values_path or None,
+                "MEAN": s["mean"] / rate_f,
                 "MEDIAN": s["median"] / rate_f, "BELOW_PCT": s["below_pct"]}
 
     def _soil(self, parameters, context, feedback, grid, crs, xf, lf, us):
@@ -485,7 +554,6 @@ class DrainageIntensityAlgorithm(QgsProcessingAlgorithm):
         return soil
 
     def _write(self, path, res, mask, grid, xf, rate_f, lf, target, crs):
-        from osgeo import gdal, osr
         q = res["q"]
         band1 = np.where(mask & np.isfinite(q), q / rate_f, NODATA)
         band2 = np.where(mask & np.isfinite(res["spacing"]), res["spacing"] / lf, NODATA)
@@ -494,18 +562,24 @@ class DrainageIntensityAlgorithm(QgsProcessingAlgorithm):
         code[mask & np.isfinite(q)] = 2
         code[mask & np.isfinite(q) & (q >= target * rate_f)] = 1
         code[mask & (res["beyond"] | ~np.isfinite(q))] = 3
-        mem = gdal.GetDriverByName("MEM").Create("", grid.ncols, grid.nrows, 4, gdal.GDT_Float32)
+        self._save(path, [
+            (band1, "Drainage intensity", NODATA),
+            (band2, "Local drain spacing", NODATA),
+            (band3, "Drain depth", NODATA),
+            (code, "Class: 1 meets the target, 2 below it, 3 no drain within reach", 0.0)],
+            grid, xf, crs)
+
+    def _save(self, path, bands, grid, xf, crs):
+        """Write [(array, description, nodata)] as a raster at path."""
+        from osgeo import gdal, osr
+        mem = gdal.GetDriverByName("MEM").Create("", grid.ncols, grid.nrows, len(bands),
+                                                 gdal.GDT_Float32)
         mem.SetGeoTransform((grid.x0 / xf, grid.cell / xf, 0.0, grid.y0 / xf, 0.0,
                              -grid.cell / xf))
         srs = osr.SpatialReference()
         srs.ImportFromWkt(crs.toWkt())
         mem.SetProjection(srs.ExportToWkt())
-        for b, (arr, desc, nd) in enumerate((
-                (band1, "Drainage intensity", NODATA),
-                (band2, "Local drain spacing", NODATA),
-                (band3, "Drain depth", NODATA),
-                (code, "Class: 1 meets the target, 2 below it, 3 no drain within reach", 0.0)),
-                start=1):
+        for b, (arr, desc, nd) in enumerate(bands, start=1):
             band = mem.GetRasterBand(b)
             band.WriteArray(arr.astype(np.float32))
             band.SetNoDataValue(nd)
