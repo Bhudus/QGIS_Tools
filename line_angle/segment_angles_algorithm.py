@@ -1,4 +1,4 @@
-"""Processing algorithm: split lines into segments and write each segment's angle to a field."""
+"""Processing algorithm: split lines into segments and write each segment's azimuth to a field."""
 from qgis.core import (
     QgsFeature,
     QgsFeatureSink,
@@ -16,7 +16,7 @@ from qgis.core import (
 )
 from qgis.PyQt.QtCore import QCoreApplication, QVariant
 
-from .angle_utils import segment_angle, undirected_angle
+from .angle_utils import segment_azimuth, undirected_angle
 
 
 class SegmentAnglesAlgorithm(QgsProcessingAlgorithm):
@@ -39,7 +39,7 @@ class SegmentAnglesAlgorithm(QgsProcessingAlgorithm):
         return self.tr("Segment angles")
 
     def group(self):
-        return self.tr("Line Angle")
+        return self.tr("Tile Angle")
 
     def groupId(self):
         return "lineangle"
@@ -47,10 +47,11 @@ class SegmentAnglesAlgorithm(QgsProcessingAlgorithm):
     def shortHelpString(self):
         return self.tr(
             "Splits every line into its individual segments and writes each segment's "
-            "angle to a new field.\n\n"
-            "Angle: degrees counter-clockwise from the positive horizontal (east) axis, "
-            "0-360, following the digitizing direction (vertex i to i+1).\n"
-            "Orientation: the same angle ignoring direction, 0-180.\n\n"
+            "direction to new fields, for checking the laterals and mains of a tile layout.\n\n"
+            "Azimuth: compass degrees clockwise from north, 0-360 (0 = north, 90 = east), "
+            "following the digitizing direction (vertex i to i+1).\n"
+            "Lateral direction: the same line ignoring direction, 0-180 "
+            "(0 = north-south, 90 = east-west), as Tile Drainage Layout's lateral direction.\n\n"
             "Angles are computed in the input layer's CRS. Reproject first if you want them "
             "in another CRS. Curved lines are converted to straight segments; Z and M values "
             "are dropped.\n\n"
@@ -65,13 +66,13 @@ class SegmentAnglesAlgorithm(QgsProcessingAlgorithm):
             )
         )
         self.addParameter(
-            QgsProcessingParameterString(self.ANGLE_FIELD, self.tr("Angle field name"), "angle")
+            QgsProcessingParameterString(self.ANGLE_FIELD, self.tr("Azimuth (0-360) field name"), "azimuth")
         )
         self.addParameter(
             QgsProcessingParameterString(
                 self.ORIENT_FIELD,
-                self.tr("Orientation (0-180) field name - leave empty to skip"),
-                "orient",
+                self.tr("Lateral direction (0-180) field name - leave empty to skip"),
+                "direction",
                 optional=True,
             )
         )
@@ -95,7 +96,7 @@ class SegmentAnglesAlgorithm(QgsProcessingAlgorithm):
         orient_name = self.parameterAsString(parameters, self.ORIENT_FIELD, context).strip()
         skip_zero = self.parameterAsBoolean(parameters, self.SKIP_ZERO, context)
         if not angle_name:
-            raise QgsProcessingException(self.tr("The angle field name cannot be empty."))
+            raise QgsProcessingException(self.tr("The azimuth field name cannot be empty."))
 
         src_fields = source.fields()
         new_names = ["part", "seg_index", angle_name] + ([orient_name] if orient_name else [])
@@ -141,7 +142,7 @@ class SegmentAnglesAlgorithm(QgsProcessingAlgorithm):
             for part_idx, pts in enumerate(parts):
                 seg_idx = 0
                 for p1, p2 in zip(pts, pts[1:]):
-                    angle = segment_angle(p1.x(), p1.y(), p2.x(), p2.y())
+                    angle = segment_azimuth(p1.x(), p1.y(), p2.x(), p2.y())
                     if angle is None and skip_zero:
                         continue
                     out = QgsFeature(fields)

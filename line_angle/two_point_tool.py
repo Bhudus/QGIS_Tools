@@ -1,17 +1,17 @@
-"""Map tool: click two points to get the angle of the segment they form."""
+"""Map tool: click two points to get the azimuth of the segment they form."""
 from qgis.core import QgsPointLocator, QgsPointXY, QgsWkbTypes
 from qgis.gui import QgsMapTool, QgsRubberBand, QgsSnapIndicator
 from qgis.PyQt.QtCore import Qt, pyqtSignal
 from qgis.PyQt.QtGui import QColor
 
-from .angle_utils import segment_angle, undirected_angle
+from .angle_utils import segment_azimuth, undirected_angle
 
 
 class TwoPointAngleMapTool(QgsMapTool):
     """Click a start point, then an end point.
 
-    Emits the angle of start -> end in degrees, counter-clockwise from the positive
-    horizontal axis, in the map canvas CRS. Respects the project's snapping settings.
+    Emits the azimuth of start -> end in degrees, clockwise from north, and its
+    0-180 direction, in the map canvas CRS. Respects the project's snapping settings.
     Right-click or Esc cancels the current measurement.
     """
 
@@ -49,9 +49,9 @@ class TwoPointAngleMapTool(QgsMapTool):
         self.band.reset(QgsWkbTypes.LineGeometry)
         self.band.addPoint(self.start, False)
         self.band.addPoint(point, True)
-        angle = segment_angle(self.start.x(), self.start.y(), point.x(), point.y())
+        angle = segment_azimuth(self.start.x(), self.start.y(), point.x(), point.y())
         if angle is not None:
-            self.liveAngle.emit(f"Line Angle: {angle:.2f}°")
+            self.liveAngle.emit(f"Tile Angle: azimuth {angle:.2f}°, lateral direction {undirected_angle(angle):.2f}°")
 
     def canvasReleaseEvent(self, event):
         if event.button() == Qt.RightButton:
@@ -64,7 +64,7 @@ class TwoPointAngleMapTool(QgsMapTool):
             self.message.emit("Start point set — click the end point (right-click or Esc to cancel).")
             return
 
-        angle = segment_angle(self.start.x(), self.start.y(), point.x(), point.y())
+        angle = segment_azimuth(self.start.x(), self.start.y(), point.x(), point.y())
         if angle is None:
             self.message.emit("Both points are the same; click a different end point.")
             return

@@ -1,4 +1,4 @@
-"""Processing provider for the Line Angle plugin."""
+"""Processing provider for the Tile Angle plugin."""
 import os
 
 from qgis.core import QgsProcessingProvider
@@ -15,7 +15,7 @@ class LineAngleProvider(QgsProcessingProvider):
         return "lineangle"
 
     def name(self):
-        return "Line Angle"
+        return "Tile Angle"
 
     def icon(self):
         return QIcon(os.path.join(os.path.dirname(__file__), "icon.png"))
