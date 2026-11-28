@@ -1,4 +1,4 @@
-"""Main plugin class for Line Angle."""
+"""Main plugin class for Tile Angle."""
 import os
 
 from qgis.core import Qgis, QgsApplication
@@ -11,7 +11,7 @@ from .two_point_tool import TwoPointAngleMapTool
 
 TILE_DRAINAGE_MENU = "&Tile Drainage"  # submenu shared by the QGIS_Tools drainage plugins
 
-MENU = "&Line Angle"
+MENU = "&Tile Angle"
 
 
 class LineAnglePlugin:
@@ -36,12 +36,12 @@ class LineAnglePlugin:
         # Tool 1: click an existing line segment
         self.action = QAction(
             QIcon(os.path.join(self.plugin_dir, "icon.png")),
-            "Line Angle – Pick Segment", self.iface.mainWindow(),
+            "Tile Angle – Pick Segment", self.iface.mainWindow(),
         )
         self.action.setCheckable(True)
         self.action.setToolTip(
-            "Line Angle: click a line segment to get its angle (degrees, "
-            "counter-clockwise from the positive horizontal axis)"
+            "Tile Angle: click a line segment to get its azimuth (degrees clockwise "
+            "from north) and lateral direction (0-180) for Tile Drainage Layout"
         )
         self.action.triggered.connect(self.activate)
         self.iface.addToolBarIcon(self.action)
@@ -56,12 +56,12 @@ class LineAnglePlugin:
         # Tool 2: click two points
         self.two_point_action = QAction(
             QIcon(os.path.join(self.plugin_dir, "icon_two_points.png")),
-            "Line Angle – Two Points", self.iface.mainWindow(),
+            "Tile Angle – Two Points", self.iface.mainWindow(),
         )
         self.two_point_action.setCheckable(True)
         self.two_point_action.setToolTip(
-            "Line Angle: click a start point and an end point to get the angle of the "
-            "segment between them (snapping supported)"
+            "Tile Angle: click a start point and an end point to get the azimuth and "
+            "lateral direction of the line between them (snapping supported)"
         )
         self.two_point_action.triggered.connect(self.activate_two_point)
         self.iface.addToolBarIcon(self.two_point_action)
@@ -94,27 +94,30 @@ class LineAnglePlugin:
     def activate(self, checked=True):
         self.canvas.setMapTool(self.tool)
         self.iface.messageBar().pushMessage(
-            "Line Angle", "Click on a line segment to measure its angle.",
+            "Tile Angle", "Click on a line segment to measure its direction.",
             level=Qgis.Info, duration=4,
         )
 
     def activate_two_point(self, checked=True):
         self.canvas.setMapTool(self.two_point_tool)
         self.iface.messageBar().pushMessage(
-            "Line Angle",
+            "Tile Angle",
             "Click the start point, then the end point. Right-click or Esc cancels.",
             level=Qgis.Info, duration=4,
         )
 
     # ---------------------------------------------------------------- output
-    def _report(self, angle, undirected, p1, p2, source):
+    def _report(self, azimuth, direction, p1, p2, source):
+        """azimuth: 0-360 clockwise from north; direction: the same line ignoring
+        direction, 0-180, as Tile Drainage Layout's lateral direction."""
         text = (
-            f"{angle:.4f}°  (orientation {undirected:.4f}°)  — {source} "
+            f"Lateral direction {direction:.2f}°  (azimuth {azimuth:.2f}°)  — {source} "
             f"({p1.x():.3f}, {p1.y():.3f}) → ({p2.x():.3f}, {p2.y():.3f})"
         )
-        QGuiApplication.clipboard().setText(f"{angle:.4f}")
+        QGuiApplication.clipboard().setText(f"{direction:.2f}")
         self.iface.messageBar().pushMessage(
-            "Line Angle", text + "  [angle copied to clipboard]",
+            "Tile Angle",
+            text + "  [lateral direction copied: paste it into Tile Drainage Layout]",
             level=Qgis.Success, duration=0,
         )
 
@@ -132,7 +135,7 @@ class LineAnglePlugin:
             bar.clearMessage()
 
     def show_info(self, msg):
-        self.iface.messageBar().pushMessage("Line Angle", msg, level=Qgis.Info, duration=3)
+        self.iface.messageBar().pushMessage("Tile Angle", msg, level=Qgis.Info, duration=3)
 
     def show_warning(self, msg):
-        self.iface.messageBar().pushMessage("Line Angle", msg, level=Qgis.Warning, duration=3)
+        self.iface.messageBar().pushMessage("Tile Angle", msg, level=Qgis.Warning, duration=3)

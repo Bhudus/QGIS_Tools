@@ -1,4 +1,4 @@
-"""Pure-math helpers for the Line Angle plugin (no QGIS imports, easy to test)."""
+"""Pure-math helpers for the Tile Angle plugin (no QGIS imports, easy to test)."""
 import math
 
 
@@ -23,3 +23,17 @@ def undirected_angle(angle):
         return None
     a = angle % 180.0
     return 0.0 if math.isclose(a, 180.0) else a
+
+
+def segment_azimuth(x1, y1, x2, y2):
+    """Compass azimuth of the segment (x1, y1) -> (x2, y2) in degrees.
+
+    Measured clockwise from north (the positive Y axis), normalised to [0, 360):
+    0 = north, 90 = east, 180 = south, 270 = west.  This is the convention of
+    Tile Drainage Layout's lateral direction.  Returns None for a zero-length segment.
+    """
+    angle = segment_angle(x1, y1, x2, y2)
+    if angle is None:
+        return None
+    az = (90.0 - angle) % 360.0
+    return 0.0 if math.isclose(az, 360.0) else az

@@ -13,11 +13,11 @@ from qgis.gui import QgsMapTool, QgsRubberBand
 from qgis.PyQt.QtCore import Qt, pyqtSignal
 from qgis.PyQt.QtGui import QColor
 
-from .angle_utils import segment_angle, undirected_angle
+from .angle_utils import segment_azimuth, undirected_angle
 
 
 class LineAngleMapTool(QgsMapTool):
-    """Click near a line feature; emits the angle of the nearest segment."""
+    """Click near a line feature; emits the azimuth and the 0-180 direction of the nearest segment."""
 
     angleMeasured = pyqtSignal(float, float, QgsPointXY, QgsPointXY, str)
     message = pyqtSignal(str)
@@ -87,9 +87,9 @@ class LineAngleMapTool(QgsMapTool):
             self.message.emit("No line segment found under the cursor.")
             return
         p1, p2, layer_name = found
-        angle = segment_angle(p1.x(), p1.y(), p2.x(), p2.y())
+        angle = segment_azimuth(p1.x(), p1.y(), p2.x(), p2.y())
         if angle is None:
-            self.message.emit("The segment has zero length; angle is undefined.")
+            self.message.emit("The segment has zero length; its direction is undefined.")
             return
         self.band.addPoint(p1, False)
         self.band.addPoint(p2, True)
