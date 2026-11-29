@@ -1,6 +1,6 @@
 # Layout from Template (QGIS plugin)
 
-Creates a print layout of the current map in one step. Use your own print layout template (`.qpt`), or leave the template blank to get a ready-made layout with a title, legend, scale bar, north arrow and a frame around everything.
+Creates a print layout of the current map in one step. Supply a print layout template (`.qpt`), or leave the template blank to get a ready-made layout with a title, legend, scale bar, north arrow and neat lines (a frame) around everything.
 
 ## Install
 
