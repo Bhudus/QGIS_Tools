@@ -64,7 +64,7 @@ Optional: **Stream cells used** raster, for checking the channel network.
 5. District drain (optional): the same downhill path is followed, ignoring streams, until it touches the drain. If it leaves the watershed first, a least-cost route to the nearest point on the drain is found on the filled DEM, where each step costs its length plus 100 × any rise (1 ft of climb costs as much as 100 ft of extra length). The route keeps to low ground and crosses a ridge at its lowest saddle. Field paths start at the field's natural outlet.
 
 ## Tips
-* Road embankments, culverts and ditches only show up in high-resolution (lidar) DEMs; use the best DEM you have.
+* Road embankments, culverts and ditches only show up in high-resolution (lidar) DEMs; use the best DEM available.
 * If `end_type` says *left watershed*, increase the stream snap distance or tick *Also treat DEM-derived channels as streams*.
 * The district drain should lie inside the StreamStats watershed (cells outside it are not used). If a path to it says *not reached*, check that the drain is inside the watershed and tick the routing option.
 * A routed path is a planning aid for where a connection (tile or ditch) could go, not where water flows today; check `max_cut_ft` for the depth involved.
