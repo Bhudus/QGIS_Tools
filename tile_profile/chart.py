@@ -14,8 +14,14 @@ class ProfileChart(QWidget):
         self.model = None
         self.message = "Select a lateral or main in the network layer to see its profile."
         self.hover_x = None
-        self.on_point_clicked = None      # callback(index or None) for a click on the chart
+        self.on_point_clicked = None      # callback(index or None, station) for a click
+        self.on_point_dragged = None      # callback(index, station or None, elevation or None)
+        self.drag_limits = None           # f(index) -> (min, max) station to slide to, or None
+        self.on_delete_key = None         # callback() for the Delete key
+        self._press = None                # (x, y, index) of a press on a tile point
+        self._axis = None                 # "h" (slide along the line) or "v" (raise/lower)
         self.setMouseTracking(True)
+        self.setFocusPolicy(Qt.ClickFocus)
         self.setMinimumHeight(220)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self._fonts = {}
@@ -24,6 +30,7 @@ class ProfileChart(QWidget):
     def set_model(self, model):
         self.model = model
         self.hover_x = None
+        self._press = self._axis = None
         self.update()
 
     def set_message(self, text):
@@ -123,31 +130,84 @@ class ProfileChart(QWidget):
             p.end()
 
     # ------------------------------------------------------------ hover
-    def mouseMoveEvent(self, event):
-        if self.model is None:
-            return
+    @staticmethod
+    def _pos(event):
         try:
             pos = event.position()          # Qt 6
         except AttributeError:
             pos = event.pos()
-        x, y = pos.x(), pos.y()
+        return pos.x(), pos.y()
+
+    def mouseMoveEvent(self, event):
+        if self.model is None:
+            return
+        x, y = self._pos(event)
         self.model.layout(self.width(), self.height())
+        if self._press is not None and event.buttons() & Qt.LeftButton:
+            self._drag_to(x, y)
+            return
         new = x if self.model.inside(x, y) else None
         if new != self.hover_x:
             self.hover_x = new
             self.update()
 
+    def _drag_to(self, x, y):
+        """Drag the pressed tile point: sideways slides it along the line (where the
+        dock allows), up or down raises or lowers it; the first 5 pixels decide."""
+        px, py, i = self._press
+        m = self.model
+        if not 0 <= i < len(m.p["tile"]):
+            return
+        if self._axis is None:
+            if abs(x - px) < 5 and abs(y - py) < 5:
+                return
+            self._axis = "h" if abs(x - px) > abs(y - py) else "v"
+            if self._axis == "h" and (self.drag_limits is None or self.drag_limits(i) is None):
+                self._axis = "none"
+        s, v = m.p["tile"][i]
+        if self._axis == "h":
+            lo, hi = self.drag_limits(i)
+            s = min(max(m.station_at(x), lo), hi)
+        elif self._axis == "v":
+            v = m.value_at(y)
+        else:
+            return
+        m.drag = (i, s, v)
+        self.hover_x = None
+        self.update()
+
     def mousePressEvent(self, event):
         if self.model is None or self.on_point_clicked is None:
             return
-        try:
-            pos = event.position()          # Qt 6
-        except AttributeError:
-            pos = event.pos()
         self.model.layout(self.width(), self.height())
-        x, y = pos.x(), pos.y()
+        x, y = self._pos(event)
         station = self.model.station_at(x) if self.model.inside(x, y) else None
-        self.on_point_clicked(self.model.tile_point_at(x, y), station)
+        index = self.model.tile_point_at(x, y)
+        self.on_point_clicked(index, station)      # may redraw with a new model
+        self._press = (x, y, index) if index is not None and self.model is not None and \
+            event.button() == Qt.LeftButton else None
+        self._axis = None
+
+    def mouseReleaseEvent(self, event):
+        drag, axis = (self.model.drag if self.model is not None else None), self._axis
+        self._press = self._axis = None
+        if drag is None:
+            return
+        self.model.drag = None
+        self.update()
+        if self.on_point_dragged is not None:
+            i, s, v = drag
+            self.on_point_dragged(i, s if axis == "h" else None, v if axis == "v" else None)
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key_Escape and self.model is not None and self.model.drag:
+            self.model.drag = None
+            self._press = self._axis = None
+            self.update()
+        elif event.key() in (Qt.Key_Delete, Qt.Key_Backspace) and self.on_delete_key:
+            self.on_delete_key()
+        else:
+            super().keyPressEvent(event)
 
     def leaveEvent(self, event):
         if self.hover_x is not None:

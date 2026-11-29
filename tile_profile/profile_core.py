@@ -348,6 +348,166 @@ def insert_break(rec, x, y, tol=1e-6):
     return out, i + 1
 
 
+def vertex_index(rec, x, y):
+    """Index of the vertex of line record `rec` at map position (x, y), or None."""
+    k = node_key(x, y)
+    for i, q in enumerate(rec["xy"]):
+        if node_key(*q) == k:
+            return i
+    return None
+
+
+def bend_offset(xy, i):
+    """How far vertex i of polyline xy lies off the straight line between its two
+    neighbours (map units); 0 for the end vertices."""
+    if not 0 < i < len(xy) - 1:
+        return 0.0
+    (ax, ay), (px, py), (bx, by) = xy[i - 1], xy[i], xy[i + 1]
+    dx, dy = bx - ax, by - ay
+    L = math.hypot(dx, dy)
+    if L <= 0:
+        return math.hypot(px - ax, py - ay)
+    return abs((px - ax) * dy - (py - ay) * dx) / L
+
+
+def delete_vertex(rec, x, y):
+    """The line record `rec` without its vertex at (x, y), so the tile (and the
+    line on the map) runs straight between the vertices either side. Returns
+    (new record, index the vertex had), or (rec, None) when (x, y) is not a
+    vertex or is one of the line's ends (a node shared with other lines)."""
+    i = vertex_index(rec, x, y)
+    if i is None or not 0 < i < len(rec["xy"]) - 1:
+        return rec, None
+    out = dict(rec)
+    out["xy"] = list(rec["xy"][:i]) + list(rec["xy"][i + 1:])
+    for k in ("z", "m"):
+        v = rec.get(k)
+        if v is not None and len(v) == len(rec["xy"]):
+            out[k] = list(v[:i]) + list(v[i + 1:])
+    return out, i
+
+
+def move_vertex(rec, x, y, nx, ny):
+    """The line record `rec` with its vertex at (x, y) slid along the line to the
+    point nearest (nx, ny) between the two vertices either side of it. The tile
+    elevation (Z) of the point is kept, so the sections either side change
+    slope; the ground (M) is read off the line as it was at the new place.
+    Returns (new record, index of the vertex), or (rec, None) when (x, y) is not
+    an inner vertex, the line has no Z values, or the point would not move."""
+    xy, z, m = rec["xy"], rec.get("z"), rec.get("m")
+    i = vertex_index(rec, x, y)
+    if (i is None or not 0 < i < len(xy) - 1 or z is None or len(z) != len(xy)
+            or any(v is None for v in z)):
+        return rec, None
+    (ax, ay), (bx, by) = xy[i - 1], xy[i + 1]
+    dx, dy = bx - ax, by - ay
+    L2 = dx * dx + dy * dy
+    if L2 <= 0:
+        return rec, None
+    t = ((nx - ax) * dx + (ny - ay) * dy) / L2
+    eps = 1e-6 / math.sqrt(L2)
+    t = min(max(t, eps), 1.0 - eps)
+    px, py = ax + t * dx, ay + t * dy
+    if math.hypot(px - xy[i][0], py - xy[i][1]) <= 1e-9:
+        return rec, None
+    out = dict(rec)
+    out["xy"] = list(xy[:i]) + [(px, py)] + list(xy[i + 1:])
+    out["z"] = list(z)
+    if m is not None and len(m) == len(xy) and all(v is not None for v in m):
+        # ground at the new place, along the line as it was
+        _, j, tt = nearest_on_line(xy, px, py)
+        new_m = list(m)
+        new_m[i] = m[j] + tt * (m[j + 1] - m[j])
+        out["m"] = new_m
+    return out, i
+
+
+def apply_edits(rec, ops):
+    """Apply edit operations, in order, to a line record:
+    ("add", (x, y)) a break point, ("del", (x, y)) a vertex, ("move", (x, y),
+    (nx, ny)) a vertex along the line. Returns (new record, number applied)."""
+    n = 0
+    for op in ops:
+        if op[0] == "add":
+            rec, idx = insert_break(rec, *op[1])
+        elif op[0] == "del":
+            rec, idx = delete_vertex(rec, *op[1])
+        elif op[0] == "move":
+            rec, idx = move_vertex(rec, op[1][0], op[1][1], op[2][0], op[2][1])
+        else:
+            idx = None
+        n += idx is not None
+    return rec, n
+
+
+def push_edit(ops, op):
+    """ops (a list of edit operations for one line) with `op` added, folded into
+    an earlier operation on the same point where that gives the same line: a
+    break point that is moved is added at its new place, a break point that is
+    deleted is not added, and a point moved twice is moved once."""
+    ops = list(ops)
+    if op[0] in ("del", "move"):
+        k = node_key(*op[1])
+        for j in range(len(ops) - 1, -1, -1):
+            prev = ops[j]
+            made = prev[1] if prev[0] == "add" else prev[2] if prev[0] == "move" else None
+            if made is None or node_key(*made) != k:
+                continue
+            if prev[0] == "add":
+                if op[0] == "del":
+                    del ops[j]
+                else:
+                    ops[j] = ("add", op[2])
+                return ops
+            # an earlier move of this point
+            if op[0] == "del":
+                ops[j] = ("del", prev[1])
+            elif node_key(*op[2]) == node_key(*prev[1]):
+                del ops[j]                      # moved back where it was
+            else:
+                ops[j] = ("move", prev[1], op[2])
+            return ops
+    ops.append(op)
+    return ops
+
+
+def straighten_offset(profile, index):
+    """How much to lower tile point `index` (negative raises) to put it on the
+    straight line between the points either side, taking out its grade break.
+    profile: the profile as shown. None at the ends of the pipe."""
+    pts = profile["tile"]
+    if not 0 < index < len(pts) - 1:
+        return None
+    (s1, t1), (s, t), (s2, t2) = pts[index - 1], pts[index], pts[index + 1]
+    if s2 - s1 <= 1e-12:
+        return None
+    return t - (t1 + (t2 - t1) * (s - s1) / (s2 - s1))
+
+
+def length_changes(attrs, xy, z, xy_scale=1.0, ndigits=4):
+    """{field: value} for a line whose vertices were deleted or moved: its length
+    (in the profile units, xy_scale per map unit) when that changed, and then the
+    end-to-end design_grade_pct and InSlope over the new length."""
+    low = {str(k).lower(): k for k in attrs}
+    k_len = low.get("length")
+    if k_len is None or len(xy) < 2:
+        return {}
+    old = _num(attrs, k_len)
+    new = sum(_dist(a, b) for a, b in zip(xy[:-1], xy[1:])) * xy_scale
+    if old is not None and abs(new - old) <= max(1e-6 * abs(old), 1e-3):
+        return {}
+    out = {k_len: round(new, ndigits)}
+    if new > 0 and z is not None and len(z) == len(xy) and all(v is not None for v in z):
+        fall = float(z[0]) - float(z[-1])
+        k = low.get("design_grade_pct")
+        if k is not None:
+            out[k] = round(fall / new * 100.0, ndigits)
+        k = low.get("inslope")
+        if k is not None and _num(attrs, k) is not None:
+            out[k] = round(fall / new, 6)
+    return out
+
+
 FLAT_SLOPE = 0.00005      # |slope| below this (0.005%) is flat
 
 

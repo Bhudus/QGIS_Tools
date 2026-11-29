@@ -86,6 +86,7 @@ class ChartModel:
         self.adverse = adverse_sections(profile)
         self.moved = profile.get("node_offset") or [0.0] * len(profile["tile"])
         self.selected = None              # index of the selected tile point
+        self.drag = None                  # (index, station, elevation) while dragging
         ys = [v for _, v in profile["tile"]] + [v for _, v in profile["ground"]]
         ys += [v for pts in self.lines.values() for _, v in pts]
         lo, hi = min(ys), max(ys)
@@ -111,6 +112,9 @@ class ChartModel:
     def station_at(self, px):
         s = self.xlo + (px - self.ml) / self.pw * (self.xhi - self.xlo)
         return min(max(s, self.xlo), self.xhi)
+
+    def value_at(self, py):
+        return self.yhi - (py - self.mt) / self.ph * (self.yhi - self.ylo)
 
     def inside(self, px, py):
         return self.ml <= px <= self.ml + self.pw and self.mt <= py <= self.mt + self.ph
@@ -203,6 +207,16 @@ class ChartModel:
         if self.selected is not None and 0 <= self.selected < len(p["tile"]):
             s, v = p["tile"][self.selected]
             out.append(("ring", self.X(s), self.Y(v), 7.5, C["selected"], 1.8))
+        if self.drag is not None and 0 <= self.drag[0] < len(p["tile"]):
+            # where the point would go: dashed sections to its neighbours
+            i, s, v = self.drag
+            x, y = self.X(s), self.Y(v)
+            for j in (i - 1, i + 1):
+                if 0 <= j < len(p["tile"]):
+                    sj, vj = p["tile"][j]
+                    out.append(("poly", [(self.X(sj), self.Y(vj)), (x, y)], C["moved"], 1.6,
+                                (4, 3)))
+            out.append(("ring", x, y, 6.0, C["moved"], 2.0))
 
         out += self._legend()
         return out
