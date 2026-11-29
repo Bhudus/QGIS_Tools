@@ -39,6 +39,10 @@ from qgis.PyQt.QtGui import QIcon
 
 from .core import (
     ALIGN_BEST,
+    BURY_LABELS,
+    BURY_METHODS,
+    BURY_MIN_COVER,
+    BURY_ROUTINE_J,
     ALIGN_STRAIGHT,
     ALIGN_TERRAIN,
     LAT_PARALLEL,
@@ -54,6 +58,7 @@ from .core import (
     LocatorError,
     LocatorParams,
     MANNING_N,
+    N_REBURY,
     lateral_capacity_length,
     run_locator,
 )
@@ -193,7 +198,15 @@ class MainTileLocatorAlgorithm(QgsProcessingAlgorithm):
     MIN_LAT_GRADE = "MIN_LAT_GRADE"
     OFFSET = "OFFSET"
     LOWER_OUTLET = "LOWER_OUTLET"
+    USE_CONST = "USE_CONST"
+    CONST_GRADE = "CONST_GRADE"
     OUTLET_INVERT = "OUTLET_INVERT"
+    FIX_OUTLET = "FIX_OUTLET"
+    BURY_METHOD = "BURY_METHOD"
+    MIN_BREAK_RUN = "MIN_BREAK_RUN"
+    MAX_GRADE_CHANGE = "MAX_GRADE_CHANGE"
+    BREAK_COST = "BREAK_COST"
+    EXCAVATION = "EXCAVATION"
     Z_UNITS = "Z_UNITS"
     CONTOUR_GRADE = "CONTOUR_GRADE"
     GRADE_BREAK = "GRADE_BREAK"
@@ -248,8 +261,29 @@ class MainTileLocatorAlgorithm(QgsProcessingAlgorithm):
             "enough fall, within the maximum lateral length and without converging into a "
             "draw, less a cost for its length and for any length that cannot be buried within "
             "the depth and slope limits. The best main is trimmed at its upper end while that "
-            "helps, then buried with Routine J (Tile Burying System) of the Illini Drainage "
-            "Tools.</p>"
+            "helps, then buried with the chosen burying method.</p>"
+            "<p><b>Burying methods</b> (the same as in Illini Subsurface Drain Layout):<br>"
+            "<i>Routine J</i> (Tile Burying System of the Illini Drainage Tools): from the "
+            "outlet upstream, toward the target depth band, within the minimum and maximum "
+            "slopes and the absolute depths, with optional constant slope, outlet offset and "
+            "outlet lowering for low ground.<br>"
+            "<i>Minimum cover</i>: as shallow as the minimum cover and minimum slope "
+            "allow.<br>"
+            "<i>Fewest grade breaks</i>: each pipe as a chain of straight runs, no shorter "
+            "than the shortest run, with as few grade breaks as possible, within the minimum "
+            "cover, maximum depth and slope limits, closest to the target band; optionally "
+            "with a largest change of grade at a break (for plows and laser grade "
+            "control).<br>"
+            "<i>Least cost</i>: grade breaks balanced against distance from the target depth "
+            "(a break costs as much as the given length of tile 1 ft or 1 m off the target), "
+            "with an optional excavation weight.<br>"
+            "With <i>Bury from the outlet invert</i>, every method holds the outlet tile at "
+            "the outlet invert elevation. Routine J and Minimum cover are used to score every "
+            "candidate. Fewest grade breaks and Least cost search many profiles per pipe, so "
+            "candidates (and submains) are screened with Routine J; the best 15 candidates are "
+            "then buried again and ranked with the chosen method, and the chosen main, its "
+            "runners-up, the main for Tile Profile and the main with its submains are all "
+            "buried with it.</p>"
             "<p><b>Laterals parallel to the contours</b> (across the slope) need a main that "
             "crosses the contours: up the slope, usually in the low ground. <b>Laterals "
             "perpendicular to the contours</b> (down the slope) need a main that runs along "
@@ -259,7 +293,7 @@ class MainTileLocatorAlgorithm(QgsProcessingAlgorithm):
             "<i>Candidate mains</i>: the chosen main (rank 1, <i>chosen</i> = true, drawn red) "
             "and the four runners-up (blue, dashed), each drawn from its upper end to the "
             "outlet, with the share of the drainable area its laterals reach, its length, "
-            "design grade, depths and Routine J notes. Select the chosen one to use it as "
+            "design grade, depths and burying notes (BURY_CHECK). Select the chosen one to use it as "
             "the <i>Main line(s)</i> input of the Illini Subsurface Drain Layout plugin "
             "(tick <i>Selected features only</i>).<br>"
             "<i>Submains</i> (only with <b>Add submains to cover the field</b>): after the "
@@ -281,7 +315,8 @@ class MainTileLocatorAlgorithm(QgsProcessingAlgorithm):
             "are.</p>"
             "<p><b>Chosen main in straight sections (for Tile Profile)</b>: the chosen main "
             "as straight sections no shorter than the minimum section length (as it is, if it "
-            "is already straight), buried with Routine J, and written like the Drainage "
+            "is already straight), buried with the chosen method, and written like the "
+            "Drainage "
             "network layer of Illini Subsurface Drain Layout so the Tile Profile plugin can "
             "read it: one line per stretch between junctions, linked by from_node and "
             "to_node, with the tile elevation as Z and the ground as M at every corner and "
@@ -296,7 +331,7 @@ class MainTileLocatorAlgorithm(QgsProcessingAlgorithm):
             "<p>All lengths, depths and elevations on this form and in the outputs are in the "
             "chosen design units; grades are in percent. The DEM must be in a projected "
             "CRS.</p>"
-            "<p>Terrain handling and the Routine J burying scheme come from the Illini "
+            "<p>Terrain handling and the burying methods come from the Illini "
             "Subsurface Drain Layout plugin and the Illini Drainage Tools by Anamelechi "
             "Falasy and Richard Cooke, University of Illinois Urbana-Champaign (GPL v3).</p>")
 
@@ -375,6 +410,15 @@ class MainTileLocatorAlgorithm(QgsProcessingAlgorithm):
         self.addParameter(QgsProcessingParameterNumber(
             self.MAX_LAT_LEN, self.tr("Fixed maximum lateral length"), D,
             defaultValue=1320.0, minValue=1.0))
+        self.addParameter(QgsProcessingParameterEnum(
+            self.BURY_METHOD, self.tr("Burying method"),
+            options=[self.tr("Routine J: target depth band (Illini Drainage Tools)"),
+                     self.tr("Minimum cover: as shallow as the minimum cover and grade allow"),
+                     self.tr("Fewest grade breaks: straight runs within the depth and "
+                             "slope limits"),
+                     self.tr("Least cost: balance grade breaks against distance from the "
+                             "target depth")],
+            defaultValue=0))
         self.addParameter(QgsProcessingParameterNumber(
             self.UPPER_DEPTH, self.tr("Burying: upper tile depth (target band)"), D,
             defaultValue=3.25, minValue=0.0))
@@ -403,10 +447,20 @@ class MainTileLocatorAlgorithm(QgsProcessingAlgorithm):
             self.LOWER_OUTLET,
             self.tr("Burying: lower the outlet for low ground (down to the lower tile depth)"),
             defaultValue=False))
+        self.addParameter(QgsProcessingParameterBoolean(
+            self.USE_CONST, self.tr("Burying: use constant slope (Routine J, flat terrain only)"),
+            defaultValue=False))
+        self.addParameter(QgsProcessingParameterNumber(
+            self.CONST_GRADE, self.tr("Burying: constant slope (%)"), D, defaultValue=0.5,
+            minValue=0.0, maxValue=100.0))
         self.addParameter(QgsProcessingParameterNumber(
             self.OUTLET_INVERT,
             self.tr("Outlet invert elevation, in DEM elevation units [optional]"), D,
             optional=True))
+        self.addParameter(QgsProcessingParameterBoolean(
+            self.FIX_OUTLET,
+            self.tr("Bury from the outlet invert (hold the outlet tile at it)"),
+            defaultValue=False))
 
         self.addParameter(_advanced(QgsProcessingParameterEnum(
             self.Z_UNITS, self.tr("DEM elevation units"),
@@ -417,8 +471,26 @@ class MainTileLocatorAlgorithm(QgsProcessingAlgorithm):
             self.tr("Target grade of laterals parallel to the contours (%)"), D,
             defaultValue=0.2, minValue=0.01)))
         self.addParameter(_advanced(QgsProcessingParameterNumber(
-            self.GRADE_BREAK, self.tr("Burying: longest segment between grade breaks"), D,
-            defaultValue=50.0, minValue=0.1)))
+            self.GRADE_BREAK,
+            self.tr("Burying: longest segment between grade breaks (Routine J, minimum "
+                    "cover)"), D, defaultValue=50.0, minValue=0.1)))
+        self.addParameter(_advanced(QgsProcessingParameterNumber(
+            self.MIN_BREAK_RUN,
+            self.tr("Fewest breaks / least cost: shortest run between grade breaks"), D,
+            defaultValue=20.0, minValue=0.0)))
+        self.addParameter(_advanced(QgsProcessingParameterNumber(
+            self.MAX_GRADE_CHANGE,
+            self.tr("Fewest breaks / least cost: largest change of grade at a break [%, "
+                    "0 = any]"), D, defaultValue=0.0, minValue=0.0, maxValue=10.0)))
+        self.addParameter(_advanced(QgsProcessingParameterNumber(
+            self.BREAK_COST,
+            self.tr("Least cost: cost of a grade break, as a length of tile 1 ft (1 m) "
+                    "off the target depth"), D, defaultValue=100.0, minValue=0.0)))
+        self.addParameter(_advanced(QgsProcessingParameterNumber(
+            self.EXCAVATION,
+            self.tr("Least cost: excavation weight (cost of 1 ft (1 m) more depth, relative "
+                    "to being 1 ft (1 m) off the target)"), D, defaultValue=0.0, minValue=0.0,
+            maxValue=100.0)))
         self.addParameter(_advanced(QgsProcessingParameterNumber(
             self.BEARING_STEP, self.tr("Straight mains: bearing step (degrees)"), D,
             defaultValue=5.0, minValue=1.0, maxValue=45.0)))
@@ -535,6 +607,10 @@ class MainTileLocatorAlgorithm(QgsProcessingAlgorithm):
         smooth_r = num(self.SMOOTH, True)
         cell_in = num(self.CELL_SIZE, True)
         outlet_inv = num(self.OUTLET_INVERT, True)
+        fix_outlet = self.parameterAsBool(parameters, self.FIX_OUTLET, context)
+        if fix_outlet and outlet_inv is None:
+            raise QgsProcessingException(self.tr(
+                "Bury from the outlet invert needs the Outlet invert elevation."))
         max_mode = self.parameterAsEnum(parameters, self.MAX_LAT_MODE, context)
         if max_mode == 0:
             n_man = num(self.MANNING, True)
@@ -631,8 +707,17 @@ class MainTileLocatorAlgorithm(QgsProcessingAlgorithm):
             max_depth=num(self.MAX_DEPTH) * uf,
             outlet_offset=num(self.OFFSET) * uf,
             lower_outlet=self.parameterAsBool(parameters, self.LOWER_OUTLET, context),
+            use_constant=self.parameterAsBool(parameters, self.USE_CONST, context),
+            constant_grade=num(self.CONST_GRADE) / 100.0,
             grade_break=num(self.GRADE_BREAK) * uf,
             outlet_invert=outlet_inv * zf if outlet_inv is not None else None,
+            fix_outlet=fix_outlet,
+            bury_method=BURY_METHODS[self.parameterAsEnum(parameters, self.BURY_METHOD,
+                                                          context)],
+            min_break_run=num(self.MIN_BREAK_RUN) * uf,
+            break_cost=num(self.BREAK_COST) * uf,
+            excavation_weight=num(self.EXCAVATION),
+            max_grade_change=num(self.MAX_GRADE_CHANGE) / 100.0,
             setback=setback * uf if setback is not None else None,
             smooth_radius=smooth_m,
             bearing_step=num(self.BEARING_STEP),
@@ -819,8 +904,19 @@ class MainTileLocatorAlgorithm(QgsProcessingAlgorithm):
                           .format(s["mean_slope_pct"], s["contour_bearing_deg"],
                                   s["downhill_bearing_deg"], s["lateral_bearing_deg"]))
         if s.get("outlet_depth_m") is not None:
-            feedback.pushInfo(self.tr("Outlet tile depth: {:.2f} {}").format(
-                s["outlet_depth_m"] / uf, u_lbl))
+            feedback.pushInfo(self.tr("Outlet tile depth: {:.2f} {}{}").format(
+                s["outlet_depth_m"] / uf, u_lbl,
+                self.tr(", held at the outlet invert") if params.fix_outlet else ""))
+        if params.bury_method in (BURY_ROUTINE_J, BURY_MIN_COVER):
+            feedback.pushInfo(self.tr("Buried with {}: {} segments between junctions and "
+                                      "grade breaks.").format(
+                BURY_LABELS[params.bury_method], s.get("bury_segments")))
+        else:
+            feedback.pushInfo(self.tr("Buried with {}: {} straight runs, {} grade breaks "
+                                      "(candidates screened with Routine J; the best {} "
+                                      "buried again and ranked with this method).").format(
+                BURY_LABELS[params.bury_method], s.get("bury_segments"),
+                s.get("bury_breaks"), N_REBURY))
         feedback.pushInfo(self.tr("{} candidate mains scored.").format(s["candidates"]))
         for w in res["warnings"]:
             feedback.pushWarning(w)

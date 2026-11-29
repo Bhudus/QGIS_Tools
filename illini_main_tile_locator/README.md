@@ -23,6 +23,7 @@ From Python:
 processing.run("illinimaintilelocator:illinimaintilelocator", {
     "OUTLET": "612345.0,4441234.0 [EPSG:26916]", "DEM": "dem.tif", "FIELD": "field.gpkg",
     "ORIENTATION": 0,            # 0 parallel to contours, 1 perpendicular
+    "BURY_METHOD": 0,            # 0 Routine J, 1 minimum cover, 2 fewest breaks, 3 least cost
     "SPACING": 80, "CANDIDATES": "TEMPORARY_OUTPUT"})
 ```
 
@@ -46,13 +47,18 @@ The plugin is also listed under **Raster → Tile Drainage**, a menu shared by t
 | Lateral spacing | Default 80 ft. Sets the boundary setback, the terrain smoothing and the scoring. |
 | Maximum lateral length | Laterals that would run farther than this to reach the main count as not served. Default: *Capacity of the lateral tile (maxLength routine)*. Alternatives: *Fixed length* (default 1320 ft) or *No limit*. |
 | Lateral capacity: drainage intensity, inside diameter, slope, tile material, Manning's n | Inputs to the maxLength routine (Table 6). Defaults: 3/8 in/day, 4 in, 0.1%, corrugated plastic tubing (n = 0.013; clay or concrete tile 0.012). An entered Manning's n overrides the material. With the default 80 ft spacing this gives about 2,080 ft. |
-| Burying: target band, absolute depths, slopes, offset, lower the outlet | Routine J settings for burying the main. Defaults 3.25–4.25 ft band, 2.5 ft and 6 ft absolute, 0.1% minimum and 5% maximum slope. |
+| Burying method | *Routine J* (default), *Minimum cover*, *Fewest grade breaks* or *Least cost*: the burying methods of Illini Subsurface Drain Layout (see [Burying methods](#burying-methods)). |
+| Burying: target band, absolute depths, slopes, offset, lower the outlet | Defaults 3.25–4.25 ft band, 2.5 ft and 6 ft absolute, 0.1% minimum and 5% maximum slope. The offset and lowering the outlet apply to Routine J. |
+| Burying: use constant slope, constant slope | Routine J only, for flat terrain: every segment above the outlet segment at the constant slope (default 0.5%). Off by default. |
 | Minimum slope of the laterals | Default 0.1%. A lateral must be able to reach the main at this grade, using the ground fall plus the depth range (absolute upper to absolute lower tile depth). |
-| Outlet invert elevation | Optional, in DEM elevation units. Flags the main if it arrives below the outlet. |
+| Outlet invert elevation | Optional, in DEM elevation units. Flags the main if it arrives below the outlet; Fewest grade breaks and Least cost keep the outlet tile no lower than it. |
+| Bury from the outlet invert | Off by default. Every method holds the outlet tile at the outlet invert elevation (which must then be given); Routine J then ignores the offset and outlet lowering. |
 
 Advanced: DEM elevation units (default US survey feet), target grade of
 contour-parallel laterals (0.2%), longest burying segment between grade breaks
-(50 ft), bearing step of straight mains (5°), where the low-ground main ends
+(50 ft; Routine J and Minimum cover), the Fewest breaks / Least cost settings
+(shortest run between grade breaks 20 ft, largest change of grade at a break
+0% = any, cost of a grade break 100 ft, excavation weight 0), bearing step of straight mains (5°), where the low-ground main ends
 (2% of the field), the scoring cost of main length, boundary setback, smoothing
 radius and analysis cell size, and the most submains to add (20).
 
@@ -108,11 +114,47 @@ radius and analysis cell size, and the most submains to add (20).
    submains) the same way as the main; the best is trimmed at its upper end
    and added if it drains at least one spacing-square more area than it costs.
    This repeats until no submain is worth adding or the limit is reached.
-8. **Burying.** The chosen main is buried with the scheme of Routine J (Tile
-   Burying System) of the Illini Drainage Tools, from the outlet upstream,
+8. **Burying.** The chosen main is buried with the chosen burying method,
    exactly as in the Illini Subsurface Drain Layout plugin; the four runners-up
    are buried the same way. With submains, the main is buried together with
    them, so its depths and grade in the candidate layer are those of the network.
+
+## Burying methods
+
+The same four methods as Illini Subsurface Drain Layout, from the same code:
+
+- **Routine J** (Tile Burying System of the Illini Drainage Tools; default):
+  from the outlet upstream, segment by segment (junctions and grade breaks no
+  farther apart than the longest burying segment), each aiming for the middle
+  of the target band within the minimum and maximum slopes and the absolute
+  depths. Options: constant slope (flat terrain), an offset at the outlet, and
+  lowering the outlet for low ground.
+- **Minimum cover**: as shallow as the minimum cover and minimum slope allow,
+  each pipe from its upper end down; a pipe is lowered where a deeper pipe
+  joins it.
+- **Fewest grade breaks**: each pipe a chain of straight runs, none shorter than
+  the shortest run, with as few grade breaks as possible, between the minimum
+  cover and the maximum depth at every point and within the slope limits; among
+  those, the profile closest to the middle of the target band. With a largest
+  change of grade at a break, no break changes the grade by more (for plows and
+  laser grade control). Where no profile fits, the limits are eased in steps
+  and the pipe is noted in `BURY_CHECK`.
+- **Least cost**: as Fewest grade breaks, but grade breaks are balanced against
+  distance from the target depth: a break costs as much as the given length of
+  tile 1 ft (1 m) off the target, and an optional excavation weight adds a cost
+  for every foot (metre) of depth.
+
+With **Bury from the outlet invert**, every method holds the outlet tile at the
+outlet invert.
+
+Routine J and Minimum cover are quick, so every candidate main and every trial
+submain is scored with the chosen method. Fewest grade breaks and Least cost
+search many profiles for each pipe, which would make the submain search very
+slow, so candidates and submains are screened with Routine J; the best 15
+candidates are then buried again with the chosen method and ranked on that,
+and the trimming and shaping of the chosen main, its runners-up, the main for
+Tile Profile and the main with its submains all use the chosen method. The log
+gives the method and the number of segments (or straight runs and grade breaks).
 
 ## Maximum lateral length from tile capacity
 
@@ -144,8 +186,8 @@ dashed, and every candidate is labelled with its rank.
 | `name`, `method`, `arms` | How the candidate was built, and its number of arms. |
 | `served_pct` | Share of the drainable area whose laterals reach it. |
 | `length`, `problem_length` | Main length, and length outside the depth or slope limits (design units). |
-| `design_grade_pct`, `max_depth`, `min_depth`, `outlet_depth` | From burying it with Routine J. |
-| `BURY_CHECK` | Routine J notes, or `OK`. |
+| `design_grade_pct`, `max_depth`, `min_depth`, `outlet_depth` | From burying it with the chosen method. |
+| `BURY_CHECK` | Burying notes, or `OK`. |
 | `score` | Served hectares after the length and burying costs. |
 
 The log summarises the result and lists warnings.
@@ -153,12 +195,12 @@ The log summarises the result and lists warnings.
 **Chosen main in straight sections (for Tile Profile)**: the chosen main as
 straight sections no shorter than the *Minimum section length* (as it is, if it
 is already made of straight lines; the short link to the outlet across the
-boundary setback can be shorter), buried with Routine J. It is written like the
+boundary setback can be shorter), buried with the chosen method. It is written like the
 **Drainage network** layer of Illini Subsurface Drain Layout, so the **Tile
 Profile** plugin picks it up and draws its profile as soon as you select it:
 
 - a LineStringZM layer with the tile elevation as Z and the ground as M, in
-  design units, at every section corner and every Routine J grade break;
+  design units, at every section corner and every grade break;
 - one line per stretch between junctions, digitised upstream to downstream and
   linked by `from_node` → `to_node` (a header's second arm joins the main where
   it reaches the outlet end, and shows as a tributary on the main's profile);
@@ -182,7 +224,7 @@ labelled with its name.
 | `length`, `ground_us/ds`, `invert_us/ds`, `max_depth`, `min_depth` | Design units. |
 | `design_grade_pct` | Percent. |
 | `gain_pct` | Share of the drainable area it added when it was placed. |
-| `BURY_CHECK`, `flag` | Routine J notes; depth problems (drawn purple). |
+| `BURY_CHECK`, `flag` | Burying notes; depth problems (drawn purple). |
 
 ## Going on to a full layout
 
@@ -218,7 +260,8 @@ first (Vector ▸ Data Management Tools ▸ Merge Vector Layers).
 
 ## Credits and licence
 
-Terrain handling, collector tracing and the Routine J burying scheme come from
+Terrain handling, collector tracing and the burying methods (Routine J,
+Minimum cover, Fewest grade breaks and Least cost) come from
 the Illini Subsurface Drain Layout plugin, and through it from the Illini
 Drainage Tools by Anamelechi Falasy and Richard Cooke, University of Illinois
 Urbana-Champaign, released under the GNU General Public License v3 (see
@@ -229,7 +272,7 @@ licence, GPL v3 or later.
 
 The engine (`core/`) is pure numpy with no QGIS imports.
 `test/run_synthetic.py` runs it on synthetic terrain (tilted plane, swale,
-rolling ground) and writes plots to `./out` (needs matplotlib):
+rolling ground), including every burying method (`bury`), and writes plots to `./out` (needs matplotlib):
 
 ```
 python test/run_synthetic.py all

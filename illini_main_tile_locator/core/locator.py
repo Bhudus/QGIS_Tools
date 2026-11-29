@@ -32,6 +32,16 @@ from typing import Optional
 import numpy as np
 
 from .bury import BuryParams, Segment, bury_network
+from .bury_methods import (
+    BURY_FEWEST,
+    BURY_LABELS,
+    BURY_LEAST_COST,
+    BURY_MIN_COVER,
+    BURY_ROUTINE_J,
+    BuryCancelled,
+    bury_fewest_breaks,
+    bury_min_cover,
+)
 from .geometry import (
     cumulative_length,
     dist_to_segments,
@@ -40,6 +50,7 @@ from .geometry import (
     rasterize_rings,
     resample,
     ring_segments,
+    simplify,
     smooth,
 )
 from collections import deque
@@ -68,6 +79,11 @@ STATUS_LABELS = {
     ST_NOREACH: "Laterals do not reach the main",
     ST_UPHILL: "Laterals would run uphill to the main",
 }
+
+
+# with Fewest grade breaks or Least cost, the best candidates (screened with
+# Routine J) buried again and ranked with the chosen method
+N_REBURY = 15
 
 
 class LocatorError(Exception):
@@ -125,8 +141,17 @@ class LocatorParams:
     max_depth: float = 6.0 * 0.3048      # absolute lower tile depth
     outlet_offset: float = 0.0
     lower_outlet: bool = False
-    grade_break: float = 50 * 0.3048     # longest burying segment
+    use_constant: bool = False           # Routine J: constant slope (flat terrain)
+    constant_grade: float = 0.005        # m/m
+    grade_break: float = 50 * 0.3048     # longest burying segment (Routine J, minimum cover)
     outlet_invert: Optional[float] = None
+    fix_outlet: bool = False             # hold the outlet tile at outlet_invert (all methods)
+    bury_method: str = BURY_ROUTINE_J    # routine_j, min_cover, fewest_breaks or least_cost
+    min_break_run: float = 20 * 0.3048   # fewest breaks / least cost: shortest run
+    break_cost: float = 100 * 0.3048     # least cost: a grade break costs as much as this
+                                         # length of tile 1 ft (1 m in metres) off the target
+    excavation_weight: float = 0.0       # least cost: cost of each ft (m) of depth per length
+    max_grade_change: float = 0.0        # m/m, largest change of grade at a break (0 = any)
     setback: Optional[float] = None      # default: spacing / 2
     smooth_radius: Optional[float] = None  # default: spacing
     bearing_step: float = 5.0            # straight mains: bearing step, degrees
@@ -232,6 +257,22 @@ def straight_sections(pts, min_len, step=None):
 
 
 # ====================================================================== helpers
+
+def _cut_start(pts, d):
+    """The polyline from arc length d to its end, keeping its own vertices."""
+    p = np.asarray(pts, dtype=float)
+    s = cumulative_length(p)
+    if d <= 0:
+        return p.copy()
+    i = int(np.searchsorted(s, d, side="right"))
+    if i >= len(p):
+        return p[-1:].copy()
+    f = (d - s[i - 1]) / max(s[i] - s[i - 1], 1e-12)
+    start = p[i - 1] + f * (p[i] - p[i - 1])
+    if math.hypot(*(p[i] - start)) < 1e-6:
+        return p[i:].copy()
+    return np.vstack([start, p[i:]])
+
 
 def _bilinear_many(grid, arr, x, y):
     """Vectorised bilinear sample; nan outside the grid."""
@@ -353,16 +394,33 @@ class MainLocator:
         if not scored:
             raise LocatorError("None of the candidate mains could be evaluated.")
         scored.sort(key=lambda e: e["score"], reverse=True)
+        final = self.p.bury_method
+        if final != self._score_method():
+            # screened with Routine J: bury the best candidates again with the chosen
+            # method and rank them on that
+            top = scored[:N_REBURY]
+            label = BURY_LABELS[final].lower()
+            scored = []
+            for k, ev in enumerate(top):
+                self._progress(80 + 2 * k / len(top), "Burying the best candidates ({}, "
+                               "{}/{})".format(label, k + 1, len(top)))
+                ev2 = self._evaluate(ev["cand"], ev["arms_in"], method=final)
+                if ev2 is not None:
+                    scored.append(ev2)
+            if not scored:
+                raise LocatorError("None of the best candidate mains could be buried with "
+                                   "the {} method.".format(label))
+            scored.sort(key=lambda e: e["score"], reverse=True)
         self._progress(82, "Trimming the best main")
-        best = self._trim(scored[0])
+        best = self._trim(scored[0], method=final)
         if best is not scored[0]:
             scored.insert(0, best)
-        shaped = self._shape_main(best)
+        shaped = self._shape_main(best, method=final)
         if shaped is not best:
             scored.insert(0, shaped)
             best = shaped
         self._progress(83, "Straight-section main for Tile Profile")
-        profile_main = self._profile_main(best)
+        profile_main = self._profile_main(best, method=final)
         net = None
         if self.p.add_submains:
             net = self._add_submains(best)
@@ -886,19 +944,23 @@ class MainLocator:
         code = np.where(served, ST_SERVED, code)
         return code, lat_len
 
-    def _bury(self, arms, jv, ends=None):
-        """Bury a network with the Routine J scheme.
+    def _bury(self, arms, jv, ends=None, method=None):
+        """Bury a network with the chosen burying method.
 
         Arm 0 ends at the outlet. Every other arm joins arm ends[k] = (arm, vertex);
-        by default the other arms of the main join arm 0 at vertex jv.
+        by default the other arms of the main join arm 0 at vertex jv. method is
+        one of routine_j, min_cover, fewest_breaks or least_cost (default: the one
+        used for scoring, see _score_method).
         """
         p = self.p
+        method = method or self._score_method()
         if ends is None:
             ends = [None] + [(0, jv)] * (len(arms) - 1)
         pipes = []
         for k, a in enumerate(arms):
             pipes.append({"pts": a, "z": self.ground(a), "s": cumulative_length(a),
-                          "fixed": set(), "end": ends[k]})
+                          "fixed": set(), "end": ends[k], "min": p.min_main_grade,
+                          "root": ends[k] is None})
         for pp in pipes:
             if pp["end"] is not None:
                 pipes[pp["end"][0]]["fixed"].add(int(pp["end"][1]))
@@ -938,6 +1000,10 @@ class MainLocator:
                 by_down.setdefault(seg.down_key, []).append(len(segs))
                 segs.append(seg)
                 meta.append((P, upv, dnv))
+
+        if method != BURY_ROUTINE_J:
+            return self._bury_other(pipes, method)
+
         root = canon((0, len(pipes[0]["pts"]) - 1))
         order, used = [], set()
         queue = deque([root])
@@ -955,34 +1021,99 @@ class MainLocator:
             rows[0].outlet = True
         bp = BuryParams(upper_depth=p.target_upper, lower_depth=p.target_lower,
                         abs_upper=p.min_cover, abs_lower=p.max_depth, max_slope=p.max_grade,
-                        offset=p.outlet_offset, lower_outlet=p.lower_outlet)
+                        offset=p.outlet_offset, use_constant=p.use_constant,
+                        constant_slope=p.constant_grade, lower_outlet=p.lower_outlet,
+                        fixed_outlet=(p.outlet_invert if p.fix_outlet else None))
         results, flagged, outlet_depth, start_depth, tiles = bury_network(
             rows, bp, cancel=self._cancel_cb)
         mid = 0.5 * (p.target_upper + p.target_lower)
         seg_rows = []
-        problem = 0.0
         for n_ord, (i, res) in enumerate(zip(order, results), start=1):
             P, upv, dnv = meta[i]
-            notes = res[4]
             seg_rows.append({"arm": P, "up": upv, "dn": dnv, "order": n_ord,
                              "length": segs[i].length, "ground_up": segs[i].up_ground,
                              "ground_dn": segs[i].down_ground, "tile_up": res[1],
                              "tile_dn": res[0], "in_slope": res[2], "out_slope": res[3],
-                             "notes": notes})
-            if any(("grade" in t.lower()) or ("connected" in t) for t in notes):
-                problem += segs[i].length
+                             "notes": res[4]})
         for P, pp in enumerate(pipes):
             B, s, z = pp["B"], pp["s"], pp["z"]
             tB = np.array([tiles.get(canon((P, i)), z[i] - mid) for i in B], dtype=float)
             pp["inv"] = np.interp(s, s[B], tB)
-            depth = z - pp["inv"]
+        info = {"method": method, "segments": len(rows), "flagged": flagged, "breaks": None}
+        return (pipes, seg_rows, self._problem_length(pipes, seg_rows), outlet_depth,
+                start_depth, info)
+
+    def _bury_other(self, pipes, method):
+        """Minimum cover, Fewest grade breaks or Least cost (Illini Subsurface Drain Layout)."""
+        p = self.p
+        try:
+            if method == BURY_MIN_COVER:
+                info = bury_min_cover(pipes, p)
+            else:
+                if method != p.bury_method:
+                    raise ValueError("Burying method {} is not the chosen one".format(method))
+                info = bury_fewest_breaks(pipes, p, cancel=self._cancel_cb)
+        except BuryCancelled:
+            raise LocatorCancelled()
+        # BURY_ORDER: pipes from the outlet upstream, each pipe's segments from its
+        # downstream end up
+        joining = {}
+        for P, pp in enumerate(pipes):
+            if pp["end"] is not None:
+                joining.setdefault(pp["end"][0], []).append(P)
+        porder, seen = [], {0}
+        queue = deque([0])
+        while queue:
+            P = queue.popleft()
+            porder.append(P)
+            for T in joining.get(P, ()):
+                if T not in seen:
+                    seen.add(T)
+                    queue.append(T)
+        porder += [P for P in range(len(pipes)) if P not in seen]
+        seg_rows = []
+        for P in porder:
+            pp = pipes[P]
+            s, z, inv = pp["s"], pp["z"], pp["inv"]
+            for (u, d, notes, ins, outs) in reversed(pp["steps"]):
+                seg_rows.append({"arm": P, "up": u, "dn": d, "order": len(seg_rows) + 1,
+                                 "length": float(s[d] - s[u]), "ground_up": float(z[u]),
+                                 "ground_dn": float(z[d]), "tile_up": float(inv[u]),
+                                 "tile_dn": float(inv[d]), "in_slope": float(ins),
+                                 "out_slope": float(outs), "notes": list(notes)})
+        info = {"method": method, "segments": info["segments"], "flagged": info["flagged"],
+                "breaks": info["breaks"], "outlet_depth": info["outlet_depth"]}
+        return (pipes, seg_rows, self._problem_length(pipes, seg_rows), info["outlet_depth"],
+                info["outlet_depth"], info)
+
+    def _problem_length(self, pipes, seg_rows):
+        """Length with grade problems, plus length outside the depth limits."""
+        p = self.p
+        problem = 0.0
+        for r in seg_rows:
+            if any(("grade" in t.lower()) or ("connected" in t) for t in r["notes"]):
+                problem += r["length"]
+        for pp in pipes:
+            s = pp["s"]
+            depth = pp["z"] - pp["inv"]
             bad = (depth > p.max_depth + 0.01) | (depth < p.min_cover - 0.01)
             if bad.any() and len(s) > 1:
                 ds = np.gradient(s)
                 problem += float(ds[bad].sum())
-        return pipes, seg_rows, problem, outlet_depth, start_depth
+        return problem
 
-    def _evaluate(self, cand, arms=None):
+    def _score_method(self):
+        """Burying method used while scoring candidates and submains.
+
+        Routine J and Minimum cover are quick enough to bury every candidate
+        with. Fewest grade breaks and Least cost search over many profiles for
+        every pipe, so candidates are screened with Routine J and the mains and
+        submains that are reported are buried again with the chosen method.
+        """
+        m = self.p.bury_method
+        return m if m in (BURY_ROUTINE_J, BURY_MIN_COVER) else BURY_ROUTINE_J
+
+    def _evaluate(self, cand, arms=None, method=None):
         arms_in = cand["arms"] if arms is None else arms
         arms_in = [a for a in arms_in if len(a) >= 2 and polyline_length(a) > 0]
         if not arms_in:
@@ -990,7 +1121,7 @@ class MainLocator:
         arms_full, jv = self._assemble(arms_in)
         code, lat_len = self._coverage(arms_full)
         try:
-            pipes, seg_rows, problem, od, sd = self._bury(arms_full, jv)
+            pipes, seg_rows, problem, od, sd, binfo = self._bury(arms_full, jv, method=method)
         except LocatorError:
             return None
         served = float(self.pt_w[code == ST_SERVED].sum())
@@ -1001,9 +1132,10 @@ class MainLocator:
                 "code": code, "lat_len": lat_len, "served_area": served,
                 "served_pct": 100.0 * served / max(self.inner_area, 1e-9),
                 "length": L, "problem": problem, "score": score, "pipes": pipes,
-                "seg_rows": seg_rows, "outlet_depth": od, "start_depth": sd}
+                "seg_rows": seg_rows, "outlet_depth": od, "start_depth": sd,
+                "bury_info": binfo}
 
-    def _shape_main(self, ev):
+    def _shape_main(self, ev, method=None):
         """Smooth a curved chosen main, or turn it into straight sections."""
         p = self.p
         if p.main_shape == SHAPE_AS_LOCATED:
@@ -1019,7 +1151,7 @@ class MainLocator:
             arms = [straight_sections(a, p.min_section, self.hc) for a in ev["arms_in"]]
             tag = "{} straight sections of at least {}".format(
                 sum(len(a) - 1 for a in arms), self._fmt(p.min_section))
-        out = self._evaluate(ev["cand"], arms)
+        out = self._evaluate(ev["cand"], arms, method=method)
         if out is None:
             self._warn("The chosen main could not be reshaped, so it was left as located.")
             return ev
@@ -1039,7 +1171,7 @@ class MainLocator:
                        "percentage points.".format(d))
         return out
 
-    def _profile_main(self, best):
+    def _profile_main(self, best, method=None):
         """The chosen main as straight sections, laid out like the Drainage network
         layer of Illini Subsurface Drain Layout, for the Tile Profile plugin.
 
@@ -1051,12 +1183,14 @@ class MainLocator:
         p = self.p
         if best["cand"]["curved"] and p.main_shape != SHAPE_SECTIONS:
             sec = [straight_sections(a, p.min_section, self.hc) for a in best["arms_in"]]
-            ev = self._evaluate(best["cand"], sec)
+            ev = self._evaluate(best["cand"], sec, method=method)
             if ev is None:
                 return None
         else:
             ev = best
-            sec = [np.asarray(a, dtype=float) for a in ev["arms_in"]]
+            # a straight main may carry many collinear points (its legs are
+            # resampled): keep only its corners, so each straight leg is one section
+            sec = [simplify(np.asarray(a, dtype=float), 1e-3) for a in ev["arms_in"]]
         pipes, jv = ev["pipes"], ev["jv"]
         notes_by = {}
         for r in ev["seg_rows"]:
@@ -1156,7 +1290,7 @@ class MainLocator:
         return {"lines": lines, "served_pct": ev["served_pct"],
                 "sections": sum(L["attrs"]["sections"] for L in lines)}
 
-    def _trim(self, ev):
+    def _trim(self, ev, method=None):
         """Shorten the upstream end of each arm while that raises the score."""
         best = ev
         S = self.S
@@ -1173,9 +1307,12 @@ class MainLocator:
                 cut = r[keep]
                 if len(cut) < 2:
                     break
+                if not best["cand"]["curved"]:
+                    # a straight main keeps its own corners (resampling cuts them)
+                    cut = _cut_start(arm, float(s[keep][0]))
                 trial_arms = list(best["arms_in"])
                 trial_arms[k] = cut
-                tr = self._evaluate(best["cand"], trial_arms)
+                tr = self._evaluate(best["cand"], trial_arms, method=method)
                 if tr is not None and tr["score"] > (improved or best)["score"] + 1e-6:
                     improved = tr
                 d += step
@@ -1188,11 +1325,12 @@ class MainLocator:
         return best
 
     # ------------------------------------------------------------ submains
-    def _net_score(self, arms, ends):
+    def _net_score(self, arms, ends, method=None):
         """Coverage, burial and score of a whole network (main arms plus submains)."""
         code, lat_len = self._coverage(arms)
         try:
-            pipes, seg_rows, problem, od, sd = self._bury(arms, None, ends)
+            pipes, seg_rows, problem, od, sd, binfo = self._bury(arms, None, ends,
+                                                                 method=method)
         except LocatorError:
             return None
         served = float(self.pt_w[code == ST_SERVED].sum())
@@ -1201,7 +1339,8 @@ class MainLocator:
                  - self.p.problem_weight * self.S * problem)
         return {"arms": arms, "ends": ends, "code": code, "lat_len": lat_len,
                 "served_area": served, "length": L, "problem": problem, "score": score,
-                "pipes": pipes, "seg_rows": seg_rows, "outlet_depth": od}
+                "pipes": pipes, "seg_rows": seg_rows, "outlet_depth": od,
+                "bury_info": binfo}
 
     def _unserved_clusters(self, code):
         """Connected patches of drainable cells whose laterals do not reach the network."""
@@ -1370,6 +1509,13 @@ class MainLocator:
             ends = best_ev["ends"]
             subs.append({"name": best_c["name"], "gain": gain})
             cur = best_ev
+        if self.p.bury_method != self._score_method():
+            # searched with Routine J: bury the network found with the chosen method
+            self._progress(95, "Burying the main and submains ({})".format(
+                BURY_LABELS[self.p.bury_method].lower()))
+            fin = self._net_score(arms, ends, method=self.p.bury_method)
+            if fin is not None:
+                cur = fin
         cur["subs"] = subs
         cur["n_main"] = n_main
         return cur
@@ -1601,6 +1747,16 @@ class MainLocator:
             "lateral_bearing_deg": round(lat_bearing, 1),
             "candidates": len(scored),
         }
+        binfo = (net if subs_on else best).get("bury_info") or {}
+        summary["bury_method"] = BURY_LABELS.get(p.bury_method, p.bury_method)
+        summary["bury_segments"] = binfo.get("segments")
+        summary["bury_flagged"] = binfo.get("flagged")
+        summary["bury_breaks"] = binfo.get("breaks")
+        if binfo.get("flagged") and p.bury_method in (BURY_FEWEST, BURY_LEAST_COST):
+            self._warn("{} pipe(s) could not be buried {} within the limits; see the "
+                       "BURY_CHECK field.".format(
+                           binfo["flagged"], "at least cost" if p.bury_method ==
+                           BURY_LEAST_COST else "with the fewest grade breaks"))
         summary["main_served_pct"] = round(main_served, 2)
         summary["submains"] = len(submains)
         summary["submain_length_m"] = round(sum(sm["attrs"]["length_m"] for sm in submains), 1)

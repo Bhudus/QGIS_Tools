@@ -1,3 +1,11 @@
+from .bury_methods import (  # noqa: F401
+    BURY_FEWEST,
+    BURY_LABELS,
+    BURY_LEAST_COST,
+    BURY_METHODS,
+    BURY_MIN_COVER,
+    BURY_ROUTINE_J,
+)
 from .geometry import Grid  # noqa: F401
 from .locator import (  # noqa: F401
     ALIGN_BEST,
@@ -5,6 +13,7 @@ from .locator import (  # noqa: F401
     ALIGN_TERRAIN,
     LAT_PARALLEL,
     MANNING_N,
+    N_REBURY,
     LAT_PERPENDICULAR,
     SHAPE_AS_LOCATED,
     SHAPE_CONTOUR,
