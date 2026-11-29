@@ -1,6 +1,6 @@
 # Design Reports (QGIS plugin)
 
-Two tools that write Word (.docx) reports from the Illinois design templates, which
+Two tools that write Word (.docx) reports from the Illinois Drainage Guide's design templates, which
 ship with the plugin:
 
 * **Drainage system design report** (Drainage System Design template)
