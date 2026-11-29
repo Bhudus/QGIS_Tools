@@ -69,7 +69,7 @@ capacity.
   flow, total, capacity, ratio, the size needed and a status (OK / Over capacity), drawn
   green and red.
 
-Attributes are in feet (elevations too), inches, acres and cubic feet per second.
+Attributes are in feet (elevations too), inches, acres and cubic feet per second (cfs).
 
 ## Notes
 
