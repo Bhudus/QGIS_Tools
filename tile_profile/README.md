@@ -54,9 +54,10 @@ Requires QGIS 3.34 LTR or newer. Uses only QGIS.
    With **next point only**, just the next point up moves, so the section
    after it changes slope too; with **rest of pipe**, every point further up
    the pipe moves by the same amount, so the other sections keep their
-   slopes (a pipe joining further up has its end moved with it). Moved points carry an orange ring and the amount;
-   you can select and move as many as you like, on any pipe, and **Clear
-   moved points** forgets them all. Like the network offset, they are a
+   slopes (a pipe joining further up has its end moved with it). You can also
+   drag a selected point up or down on the chart. Moved points carry an orange
+   ring and the amount; you can select and move as many as you like, on any
+   pipe, and **Clear edits** forgets them all. Like the network offset, they are a
    preview until **Apply to layer…**, which writes both: the Z of the vertices
    concerned, the end elevations and depths of the lines that change, their
    `design_grade_pct` and `InSlope`. Each line that changes is also
@@ -78,9 +79,34 @@ Requires QGIS 3.34 LTR or newer. Uses only QGIS.
    other point. Clicking within about half a percent of the profile's length
    from an existing point selects that point instead. Break points show as
    points until **Apply to layer…**, which adds a vertex to the line with its
-   Z (and the ground in M when the line has it); **Remove** takes away a
-   selected break point that has not been applied, and **Clear moved points**
-   clears break points too. Break points need a line layer with Z values.
+   Z (and the ground in M when the line has it), and **Clear edits** clears
+   break points too. Break points need a line layer with Z values.
+
+   **Sliding points along the line.** A selected point that is a vertex inside
+   a line (not a junction, nor the end of a line, which other lines share) can
+   be moved along the lateral: type a new **Station**, or drag the point
+   sideways on the chart. It stays between the points either side and keeps
+   its tile elevation, so the sections on both sides change slope; the ground
+   is read off the line at its new place. On the chart the first few pixels of
+   a drag decide whether it goes sideways (station) or up and down
+   (elevation), and Esc cancels it. A vertex that is a bend in the line on the
+   map (more than 3 cm off the straight line between its neighbours) cannot
+   slide, since that would change the line's course.
+
+   **Taking out a point.** **Straighten** moves the selected point up or down
+   onto the straight line between the points either side, so its grade break
+   goes but the vertex stays (this works on junctions too, which take the
+   joining pipes with them). **Delete point** (or the Delete key on the chart)
+   takes the vertex off the line, so the tile runs straight between the points
+   either side; it works on any vertex inside a line, applied or not, but not
+   on junctions or line ends. If the vertex is a bend in the line, Tile
+   Profile says how far the line will move on the map and asks first; the
+   line then gets shorter, and **Apply to layer…** updates its `length`,
+   `design_grade_pct` and `InSlope` to match.
+
+   Slid and deleted points are previewed in the profile and in **Check
+   network**, like moved points, and written by **Apply to layer…**, which
+   moves or removes the vertices in the layer in the same single edit.
 7. **Check network** finds the profiles to check. It goes through every
    pipe of the network, sampling the tile every third of a cell against the
    absolute upper and lower depths, and looks for flat or reverse sections

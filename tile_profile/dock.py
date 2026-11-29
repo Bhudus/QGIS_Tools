@@ -40,20 +40,26 @@ from .chart import ProfileChart
 from .chart_model import ChartModel
 from .profile_core import (
     ProfileError,
+    apply_edits,
+    bend_offset,
     build_profile,
     insert_break,
     interp,
+    length_changes,
     nearest_on_line,
     path_xy,
     check_pipe,
     group_pipes,
     line_changes,
+    move_vertex,
     node_key,
     offset_profile,
+    push_edit,
     rasterize_samples,
     refreshed_checks,
     section_slope,
     slope_offsets,
+    straighten_offset,
     table_rows,
 )
 
@@ -77,6 +83,7 @@ DEM_UNITS = [("US survey feet", 1200.0 / 3937.0), ("international feet", 0.3048)
 DEFAULTS = {"ft": dict(upper=3.25, lower=4.25, abs_upper=2.5, abs_lower=6.0),
             "m": dict(upper=1.0, lower=1.3, abs_upper=0.75, abs_lower=1.8)}
 SETTINGS = "tile_profile/"
+BEND_TOL_M = 0.03       # a vertex this far (m) off the line between its neighbours is a bend
 
 
 def _value(v):
@@ -141,7 +148,7 @@ class TileProfileDock(QDockWidget):
         self.profile = None
         self.shown = None                   # the profile as drawn (with any offset)
         self.node_offsets = {}              # node_key -> amount a single tile point is lowered
-        self.breaks = {}                    # feature id -> [(x, y)] break points to add
+        self.edits = {}                     # feature id -> [edit op] (add, del, move vertices)
         self.sel_key = None                 # node_key of the selected tile point
         self.tool = None
         self.band = QgsRubberBand(self.canvas, LINE_GEOMETRY)
@@ -253,10 +260,30 @@ class TileProfileDock(QDockWidget):
             "Then click the chart where the tile line should get a new point (a grade "
             "break): it is added at the tile's elevation there, selected, and can be moved "
             "or given a slope above it like any other point")
-        self.unbreak_btn = QPushButton("Remove")
-        self.unbreak_btn.setToolTip("Remove the selected break point (not yet applied)")
-        self.unbreak_btn.setEnabled(False)
-        self.clear_pts_btn = QPushButton("Clear moved points")
+        self.station_box = QDoubleSpinBox()
+        self.station_box.setDecimals(1)
+        self.station_box.setRange(0.0, 1e7)
+        self.station_box.setSingleStep(1.0)
+        self.station_box.setKeyboardTracking(False)
+        self.station_box.setEnabled(False)
+        self.station_box.setToolTip(
+            "Station of the selected point. Type a new station (or drag the point sideways "
+            "on the chart) to slide it along the line between the points either side; it "
+            "keeps its tile elevation, so both sections beside it change slope. Not for "
+            "junctions, line ends or bends in the line.")
+        self.straighten_btn = QPushButton("Straighten")
+        self.straighten_btn.setEnabled(False)
+        self.straighten_btn.setToolTip(
+            "Take out the grade break at the selected point: move it up or down onto the "
+            "straight line between the points either side. The vertex stays on the line.")
+        self.delete_btn = QPushButton("Delete point")
+        self.delete_btn.setEnabled(False)
+        self.delete_btn.setToolTip(
+            "Delete the selected point (the Delete key does the same): the vertex is taken "
+            "off the line and the tile runs straight between the points either side. Not "
+            "for junctions or the ends of a line.")
+        self.clear_pts_btn = QPushButton("Clear edits")
+        self.clear_pts_btn.setToolTip("Forget every moved, added and deleted point")
         self.clear_pts_btn.setEnabled(False)
         row3.addWidget(self.point_label, 1)
         row3.addWidget(QLabel("Lower point by"))
@@ -264,10 +291,17 @@ class TileProfileDock(QDockWidget):
         row3.addWidget(QLabel("Slope above"))
         row3.addWidget(self.slope_box)
         row3.addWidget(self.slope_mode)
-        row3.addWidget(self.break_btn)
-        row3.addWidget(self.unbreak_btn)
-        row3.addWidget(self.clear_pts_btn)
         v.addLayout(row3)
+
+        row3b = QHBoxLayout()
+        row3b.addStretch(1)
+        row3b.addWidget(QLabel("Station"))
+        row3b.addWidget(self.station_box)
+        row3b.addWidget(self.break_btn)
+        row3b.addWidget(self.straighten_btn)
+        row3b.addWidget(self.delete_btn)
+        row3b.addWidget(self.clear_pts_btn)
+        v.addLayout(row3b)
 
         row4 = QHBoxLayout()
         self.check_btn = QPushButton("Check network")
@@ -282,6 +316,9 @@ class TileProfileDock(QDockWidget):
 
         self.chart = ProfileChart()
         self.chart.on_point_clicked = self._point_clicked
+        self.chart.on_point_dragged = self._point_dragged
+        self.chart.drag_limits = self._slide_limits
+        self.chart.on_delete_key = self._delete_point
         self.table = QTableWidget(0, 7)
         self.table.setHorizontalHeaderLabels(["Pipe", "Kind", "Too shallow", "Too deep",
                                               "Flat/reverse", "Min depth", "Max depth"])
@@ -312,7 +349,9 @@ class TileProfileDock(QDockWidget):
         self.slope_box.valueChanged.connect(self._slope_changed)
         self.clear_pts_btn.clicked.connect(self._clear_points)
         self.break_btn.toggled.connect(self._break_mode)
-        self.unbreak_btn.clicked.connect(self._remove_break)
+        self.delete_btn.clicked.connect(self._delete_point)
+        self.straighten_btn.clicked.connect(self._straighten)
+        self.station_box.valueChanged.connect(self._station_changed)
         self.check_btn.clicked.connect(self._check_network)
         self.table.cellClicked.connect(self._check_row_clicked)
         self.apply_btn.clicked.connect(self._apply_offset)
@@ -350,7 +389,7 @@ class TileProfileDock(QDockWidget):
         return UNITS[self.units.currentIndex()][0]
 
     def _pending(self):
-        return bool(self.offset.value()) or bool(self.node_offsets) or bool(self.breaks)
+        return bool(self.offset.value()) or bool(self.node_offsets) or bool(self.edits)
 
     def _offset_changed(self, *args):
         self.apply_btn.setEnabled(self._pending() and self.layer is not None)
@@ -382,6 +421,7 @@ class TileProfileDock(QDockWidget):
         i = self._sel_index()
         self.point_off.blockSignals(True)
         self.slope_box.blockSignals(True)
+        self.station_box.blockSignals(True)
         sl = None
         if i is not None:
             sl = section_slope(offset_profile(self.profile, 0.0, self.node_offsets), i)
@@ -389,10 +429,13 @@ class TileProfileDock(QDockWidget):
         self.slope_mode.setEnabled(sl is not None)
         self.slope_box.setValue(round(sl * 100.0, 3) if sl is not None else 0.0)
         self.slope_box.blockSignals(False)
+        lim = self._slide_limits(i) if i is not None else None
+        self.station_box.setEnabled(lim is not None)
         if i is None:
             self.sel_key = None
             self.point_off.setValue(0.0)
             self.point_off.setEnabled(False)
+            self.station_box.setValue(0.0)
             self.point_label.setText("Click a tile point on the chart to move it on its own.")
         else:
             s, t = self.profile["tile"][i]
@@ -400,12 +443,26 @@ class TileProfileDock(QDockWidget):
                 0, len(self.profile["tile"]) - 1)
             self.point_off.setValue(self.node_offsets.get(self.sel_key, 0.0))
             self.point_off.setEnabled(True)
+            if lim is not None:
+                self.station_box.setRange(lim[0], lim[1])
+            else:
+                self.station_box.setRange(0.0, max(self.profile["length"], 1.0))
+            self.station_box.setValue(s)
             self.point_label.setText("Point at station {:,.1f} {}: tile {:,.2f}{}".format(
                 s, self._unit(), t, " (junction or pipe end: the joining pipes move with it)"
                 if junction else ""))
+        self.station_box.blockSignals(False)
         self.point_off.blockSignals(False)
-        self.clear_pts_btn.setEnabled(bool(self.node_offsets) or bool(self.breaks))
-        self.unbreak_btn.setEnabled(self._sel_break() is not None)
+        n = len(self.profile["tile"]) if self.profile is not None else 0
+        self.straighten_btn.setEnabled(i is not None and 0 < i < n - 1)
+        self.delete_btn.setEnabled(self._sel_vertex() is not None)
+        self.clear_pts_btn.setEnabled(bool(self.node_offsets) or bool(self.edits))
+
+    def _changed(self):
+        """Enable the buttons that depend on pending changes, and redraw."""
+        self.clear_pts_btn.setEnabled(bool(self.node_offsets) or bool(self.edits))
+        self.apply_btn.setEnabled(self._pending() and self.layer is not None)
+        self._redraw()
 
     def _point_offset_changed(self, *args):
         if self.sel_key is None:
@@ -415,9 +472,7 @@ class TileProfileDock(QDockWidget):
             self.node_offsets[self.sel_key] = v
         else:
             self.node_offsets.pop(self.sel_key, None)
-        self.clear_pts_btn.setEnabled(bool(self.node_offsets))
-        self.apply_btn.setEnabled(self._pending() and self.layer is not None)
-        self._redraw()
+        self._changed()
 
     def _slope_changed(self, *args):
         """Give the section above the selected point the slope in the box."""
@@ -432,18 +487,154 @@ class TileProfileDock(QDockWidget):
                 self.node_offsets.pop(k, None)
             else:
                 self.node_offsets[k] = v
-        self.clear_pts_btn.setEnabled(bool(self.node_offsets))
-        self.apply_btn.setEnabled(self._pending() and self.layer is not None)
-        self._redraw()
+        self._changed()
 
     def _clear_points(self, *args):
         self.node_offsets.clear()
-        if self.breaks:
-            self.breaks.clear()
+        if self.edits:
+            self.edits.clear()
             self.refresh()
         self._update_point_controls()
-        self.apply_btn.setEnabled(self._pending() and self.layer is not None)
-        self._redraw()
+        self._changed()
+
+    # ------------------------------------------------------------ vertices
+    def _bend_tol(self):
+        """BEND_TOL_M in the layer's map units."""
+        return BEND_TOL_M / _metres_per_map_unit(self.layer.crs())
+
+    def _sel_vertex(self):
+        """(line record, vertex index) of the selected point when it is an inner
+        vertex of one of the pipe's lines (not a junction or line end), else None."""
+        if self.sel_key is None or self.profile is None or self.layer is None:
+            return None
+        if self.profile.get("tile_source") != "vertices":
+            return None
+        for l in getattr(self, "_pipe_lines", None) or []:
+            xy = l["xy"]
+            for k in range(1, len(xy) - 1):
+                if node_key(*xy[k]) == self.sel_key:
+                    return (l, k) if l.get("fid") is not None else None
+        return None
+
+    def _slide_limits(self, index):
+        """(min, max) station tile point `index` may slide to: between the points
+        either side, for an inner vertex that is not a bend. None otherwise."""
+        p = self.profile
+        if p is None or index is None or not 0 < index < len(p["tile"]) - 1:
+            return None
+        if not p.get("tile_xy") or node_key(*p["tile_xy"][index]) != self.sel_key:
+            return None
+        hit = self._sel_vertex()
+        if hit is None or bend_offset(hit[0]["xy"], hit[1]) > self._bend_tol():
+            return None
+        lo, hi = p["tile"][index - 1][0], p["tile"][index + 1][0]
+        gap = min(max(0.001 * p["length"], 0.05), (hi - lo) / 4.0)
+        return lo + gap, hi - gap
+
+    def _point_dragged(self, index, station=None, elevation=None, *args):
+        """A tile point dragged on the chart: sideways to a new station, or up or
+        down to a new elevation."""
+        p = self.profile
+        if p is None or not p.get("tile_xy") or not 0 <= index < len(p["tile"]):
+            return
+        self.sel_key = node_key(*p["tile_xy"][index])
+        if station is not None:
+            self._slide_to(station)
+        elif elevation is not None:
+            shown = offset_profile(p, self.offset.value(), self.node_offsets)
+            v = shown["tile"][index][1]
+            total = self.node_offsets.get(self.sel_key, 0.0) + (v - elevation)
+            self._update_point_controls()
+            self.point_off.setValue(round(total, 2))       # moves it, via the spin box
+
+    def _station_changed(self, value, *args):
+        if self.station_box.isEnabled():
+            self._slide_to(value)
+
+    def _slide_to(self, station):
+        """Slide the selected point along its line to `station`, keeping its tile
+        elevation as shown."""
+        i = self._sel_index()
+        lim = self._slide_limits(i)
+        hit = self._sel_vertex()
+        if lim is None or hit is None:
+            return
+        station = min(max(station, lim[0]), lim[1])
+        if abs(station - self.profile["tile"][i][0]) < 1e-6:
+            return
+        rec, k = hit
+        old = rec["xy"][k]
+        want = offset_profile(self.profile, 0.0, self.node_offsets)["tile"][i][1]
+        moved, idx = move_vertex(rec, old[0], old[1], *path_xy(self.profile, station))
+        if idx is None:
+            return
+        new = moved["xy"][idx]
+        fid = rec["fid"]
+        self.edits[fid] = push_edit(self.edits.get(fid, []), ("move", old, new))
+        if not self.edits[fid]:
+            del self.edits[fid]
+        self.node_offsets.pop(self.sel_key, None)
+        self.sel_key = node_key(*new)
+        self.refresh()
+        j = self._sel_index()
+        if j is not None:
+            d = self.profile["tile"][j][1] - want          # keep the elevation shown
+            if abs(d) > 1e-9:
+                self.node_offsets[self.sel_key] = d
+        self._update_point_controls()
+        self._changed()
+
+    def _straighten(self, *args):
+        i = self._sel_index()
+        if i is None:
+            return
+        d = straighten_offset(offset_profile(self.profile, 0.0, self.node_offsets), i)
+        if d is None:
+            return
+        v = self.node_offsets.get(self.sel_key, 0.0) + d
+        if abs(v) < 1e-9:
+            self.node_offsets.pop(self.sel_key, None)
+        else:
+            self.node_offsets[self.sel_key] = v
+        self._update_point_controls()
+        self._changed()
+
+    def _delete_point(self, *args):
+        """Take the selected point off its line; the tile runs straight between the
+        points either side."""
+        if self.sel_key is None or self.profile is None:
+            return
+        hit = self._sel_vertex()
+        if hit is None:
+            if self.profile.get("tile_source") != "vertices":
+                why = "this layer has tile elevations only at the line ends (no Z values)"
+            else:
+                why = ("it is a junction or the end of a line, which other lines share; "
+                       "use Straighten to take out its grade break instead")
+            self.point_label.setText("This point cannot be deleted: {}.".format(why))
+            return
+        rec, k = hit
+        off = bend_offset(rec["xy"], k)
+        if off > self._bend_tol():
+            u = self._unit()
+            unit_m = UNITS[self.units.currentIndex()][1]
+            dist = off * _metres_per_map_unit(self.layer.crs()) / unit_m
+            answer = QMessageBox.question(
+                self, "Delete point",
+                "This point is a bend in the line on the map. Deleting it straightens the "
+                "line between the points either side, moving it up to {:.1f} {} on the map "
+                "and shortening it.\n\nDelete it?".format(dist, u),
+                QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Cancel)
+            if answer != QMessageBox.Yes:
+                return
+        fid = rec["fid"]
+        self.edits[fid] = push_edit(self.edits.get(fid, []), ("del", rec["xy"][k]))
+        if not self.edits[fid]:
+            del self.edits[fid]
+        self.node_offsets.pop(self.sel_key, None)
+        self.sel_key = None
+        self.refresh()
+        self._changed()
 
     # ------------------------------------------------------------ break points
     def _break_mode(self, on, *args):
@@ -451,16 +642,6 @@ class TileProfileDock(QDockWidget):
             self.point_label.setText("Click the chart where the tile line gets a new point.")
         else:
             self._update_point_controls()
-
-    def _sel_break(self):
-        """(feature id, index) of the selected point if it is a break point to add."""
-        if self.sel_key is None:
-            return None
-        for fid, pts in self.breaks.items():
-            for i, q in enumerate(pts):
-                if node_key(*q) == self.sel_key:
-                    return fid, i
-        return None
 
     def _add_break(self, station):
         """Add a point to the tile line at `station` (from the downstream end), at the
@@ -501,25 +682,11 @@ class TileProfileDock(QDockWidget):
         key = node_key(*q)
         if abs(each) > 1e-9:
             self.node_offsets[key] = each
-        self.breaks.setdefault(rec["fid"], []).append(q)
+        self.edits[rec["fid"]] = push_edit(self.edits.get(rec["fid"], []), ("add", q))
         self.refresh()
         self.sel_key = key
         self._update_point_controls()
-        self.apply_btn.setEnabled(self._pending() and self.layer is not None)
-        self._redraw()
-
-    def _remove_break(self, *args):
-        hit = self._sel_break()
-        if hit is None:
-            return
-        fid, i = hit
-        self.node_offsets.pop(self.sel_key, None)
-        del self.breaks[fid][i]
-        if not self.breaks[fid]:
-            del self.breaks[fid]
-        self.sel_key = None
-        self.apply_btn.setEnabled(self._pending() and self.layer is not None)
-        self.refresh()
+        self._changed()
 
     def _units_changed(self, *args):
         self.offset.setSuffix(" " + self._unit())
@@ -557,7 +724,7 @@ class TileProfileDock(QDockWidget):
                 pass
         if layer is not self.layer:
             self.node_offsets.clear()          # moved points belong to one layer
-            self.breaks.clear()
+            self.edits.clear()
             self.sel_key = None
         self.layer = layer if isinstance(layer, QgsVectorLayer) else None
         self.apply_btn.setEnabled(self._pending() and self.layer is not None)
@@ -624,8 +791,9 @@ class TileProfileDock(QDockWidget):
                     "\"to_node\" IN ({})".format(",".join(str(n) for n in sorted(set(nodes)))))
                 all_lines = [_record(f) for f in layer.getFeatures(req)]
         for k, l in enumerate(lines):
-            for bx, by in self.breaks.get(l.get("fid"), ()):
-                lines[k], _ = insert_break(lines[k], bx, by)
+            ops = self.edits.get(l.get("fid"))
+            if ops:
+                lines[k], _ = apply_edits(lines[k], ops)
         self._pipe_lines = lines
         for l in lines:
             g = l.pop("geometry", None)
@@ -681,7 +849,10 @@ class TileProfileDock(QDockWidget):
                 "lowered" if off > 0 else "raised", abs(off), self._unit())
         if self.node_offsets:
             msg += " · {} point(s) moved".format(len(self.node_offsets))
-        if off or self.node_offsets:
+        if self.edits:
+            msg += " · {} point(s) added, slid or deleted".format(
+                sum(len(ops) for ops in self.edits.values()))
+        if off or self.node_offsets or self.edits:
             msg += " (not applied)"
         self.status.setText(msg)
 
@@ -774,6 +945,8 @@ class TileProfileDock(QDockWidget):
             r = _record(f)
             r.pop("geometry", None)
             r["fid"] = f.id()
+            if self.edits.get(f.id()):
+                r, _ = apply_edits(r, self.edits[f.id()])   # points added, slid, deleted
             recs.append(r)
         if not recs:
             raise ProfileError("“{}” has no lines.".format(layer.name()))
@@ -852,7 +1025,8 @@ class TileProfileDock(QDockWidget):
                    "Shallower than {:g} {}".format(d["abs_upper"], u),
                    "Deeper than {:g} {}".format(d["abs_lower"], u))
         return {"rows": rows, "pipes": len(pipes) - skipped, "skipped": skipped,
-                "cells": counts, "offset": off, "points": len(self.node_offsets),
+                "cells": counts, "offset": off,
+                "points": len(self.node_offsets) + sum(len(o) for o in self.edits.values()),
                 "dem": dem is not None}
 
     def _show_check(self, result):
@@ -870,7 +1044,7 @@ class TileProfileDock(QDockWidget):
             txt += ", with the network {} {:g} {} (preview)".format(
                 "lowered" if result["offset"] > 0 else "raised", abs(result["offset"]), u)
         if result["points"]:
-            txt += ", with {} point(s) moved (preview)".format(result["points"])
+            txt += ", with {} point(s) edited (preview)".format(result["points"])
         if not result["dem"]:
             txt += ". No DEM chosen: ground is straight between vertices"
         if result["skipped"]:
@@ -906,15 +1080,18 @@ class TileProfileDock(QDockWidget):
         undoable edit."""
         layer, d, u = self.layer, self.offset.value(), self._unit()
         pts = dict(self.node_offsets)
-        breaks = {fid: list(q) for fid, q in self.breaks.items()}
-        if layer is None or not (d or pts or breaks):
+        edits = {fid: list(ops) for fid, ops in self.edits.items()}
+        if layer is None or not (d or pts or edits):
             return
         what = []
         if d:
             what.append("{} every tile by {:g} {}".format("lower" if d > 0 else "raise",
                                                           abs(d), u))
-        if breaks:
-            what.append("add {} break point(s)".format(sum(len(q) for q in breaks.values())))
+        kinds = [op[0] for ops in edits.values() for op in ops]
+        for kind, text in (("add", "add {} break point(s)"), ("move", "slide {} point(s) "
+                           "along their lines"), ("del", "delete {} point(s)")):
+            if kinds.count(kind):
+                what.append(text.format(kinds.count(kind)))
         if pts:
             what.append("move {} single point(s) by their own amounts".format(len(pts)))
         n = layer.featureCount()
@@ -923,7 +1100,9 @@ class TileProfileDock(QDockWidget):
             "In “{}”, {}?\n\n"
             "This changes the tile elevations of the lines concerned (Z values, invert_us/"
             "invert_ds, ElevDepth1/ElevDepth2) and their depths (min_depth, max_depth, "
-            "depth_ds, BuryDepth1/BuryDepth2), design_grade_pct and InSlope, and rechecks "
+            "depth_ds, BuryDepth1/BuryDepth2), design_grade_pct and InSlope (and length, "
+            "where a deleted point was a bend), adds, moves or deletes the vertices "
+            "concerned, and rechecks "
             "them: BURY_CHECK gets new grade and depth notes (against the absolute depths "
             "above) and \"Edited in Tile Profile\". Ground elevations do not change; "
             "OutSlope and the pipe sizes are not worked out again.\n\n"
@@ -948,21 +1127,23 @@ class TileProfileDock(QDockWidget):
                 if not rec["xy"]:
                     continue
                 added = 0
-                for bx, by in breaks.get(f.id(), ()):
-                    rec, idx = insert_break(rec, bx, by)
-                    added += idx is not None
+                if edits.get(f.id()):
+                    rec, added = apply_edits(rec, edits[f.id()])
                 ch, new_z = line_changes(attrs, rec["xy"], rec["z"], rec["m"], d, pts)
                 if not ch and new_z is None and not added:
                     continue
                 if new_z is None and added:
                     new_z = list(rec["z"])
+                if added:
+                    # a deleted bend shortens the line: new length and end-to-end grade
+                    ch.update(length_changes(attrs, rec["xy"], new_z, xy_scale))
                 ch.update(refreshed_checks(attrs, rec["xy"], new_z, ch, dd["abs_upper"],
                                            dd["abs_lower"], u, xy_scale, rec["m"]))
                 for name, value in ch.items():
                     layer.changeAttributeValue(f.id(), fields.indexOf(name), value)
                 if added and g is not None and not g.isEmpty():
-                    # the line with its new vertices: tile (Z) and, if it has them,
-                    # ground (M) at every vertex
+                    # the line with its vertices added, moved or deleted: tile (Z)
+                    # and, if it has them, ground (M) at every vertex
                     m = rec["m"]
                     if m is not None and all(v is not None for v in m):
                         verts = [QgsPoint(x, y, zv, mv)
@@ -990,7 +1171,7 @@ class TileProfileDock(QDockWidget):
         self.offset.setValue(0.0)
         self.offset.blockSignals(False)
         self.node_offsets.clear()
-        self.breaks.clear()
+        self.edits.clear()
         self.apply_btn.setEnabled(False)
         self.refresh()
 
