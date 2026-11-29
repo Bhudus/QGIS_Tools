@@ -1,6 +1,6 @@
 """Exercise the Illini Main Tile Locator engine on synthetic terrain and plot the results.
 
-    python test/run_synthetic.py [plane|swale|rolling|corner|all]
+    python test/run_synthetic.py [plane|swale|rolling|corner|subs|shape|bury|profile|all]
 
 Writes one PNG per case to ./out (needs matplotlib).
 """
@@ -134,6 +134,31 @@ if __name__ == "__main__":
             for shp in ("located", "smoothed", "sections"):
                 case(terr, fld, out, o, "contour", tag="_" + shp, main_shape=shp,
                      add_submains=True)
+    if which in ("bury", "all"):
+        # every burying method, with submains, and bury from the outlet invert
+        for m in ("routine_j", "min_cover", "fewest_breaks", "least_cost"):
+            r = case("rolling", "irregular", (230, 0), "perpendicular", "contour",
+                     tag="_" + m, bury_method=m, add_submains=True)
+            s = r["summary"]
+            print("     {}: {} segments, {} flagged, {} grade breaks; main {}".format(
+                s["bury_method"], s["bury_segments"], s["bury_flagged"], s["bury_breaks"],
+                r["mains"][0]["attrs"]["bury_check"]))
+        case("rolling", "irregular", (230, 0), "perpendicular", "contour", tag="_least_cost_lim",
+             bury_method="least_cost", max_grade_change=0.002, excavation_weight=0.5)
+        for m in ("routine_j", "min_cover", "fewest_breaks", "least_cost"):
+            r = case("swale", "rect", (255, 0), "parallel", "contour", tag="_fixed_" + m,
+                     bury_method=m, outlet_invert=218.0, fix_outlet=True)
+            inv = r["mains"][0]["attrs"]["invert_ds"]
+            assert abs(inv - 218.0) < 1e-6, (m, inv)
+        case("swale", "rect", (255, 0), "parallel", "contour", tag="_constant",
+             use_constant=True, constant_grade=0.003)
+    if which in ("profile", "all"):
+        # a trimmed straight dog-leg: the main for Tile Profile keeps only its corners
+        r = case("rolling", "irregular", (230, 0), "parallel", "contour", tag="_profile",
+                 bury_method="min_cover")
+        secs = sum(L["attrs"]["sections"] for L in r["profile_main"]["lines"])
+        print("     main for Tile Profile: {} sections".format(secs))
+        assert secs <= 4, secs
     if which in ("rolling", "all"):
         for o in ("parallel", "perpendicular"):
             case("rolling", "irregular", (230, 0), o, "contour")
