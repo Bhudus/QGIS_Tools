@@ -1,0 +1,22 @@
+[general]
+name=Local to World Coordinates
+qgisMinimumVersion=3.22
+supportsQt6=True
+description=Moves a survey made in local coordinates, such as an old total-station survey on an assumed origin (N 5000, E 5000, elevation 100), onto a projected coordinate system (State Plane, UTM), from control points known in both systems or from one reference point and a rotation.
+about=Reads the point file from the data collector (P, N, E, Z, D in any of the usual column orders, header lines skipped) or any vector layer in local coordinates (a DXF of the survey), in US survey feet, feet or metres. The transformation is fitted by least squares to two or more control points (GPS shots of survey points that can still be found, or points digitized on imagery), matched by point number or by their local coordinates, with the shift, rotation and optionally the scale solved; each control point is checked by leaving it out and seeing how far the others put it, and points far off are flagged. Or it is given by one reference point (local coordinates and world position, which can be typed as latitude/longitude) and the azimuth of local north. Ground distances can be brought to the grid with the combined scale factor at the site. Elevations are kept, shifted by a constant, shifted to the control elevations, or shifted to a DEM such as LiDAR (median difference). Writes the survey in world coordinates (with latitude and longitude), the control-point check, and a world point file in the same column order for the data collector; the log gives the transformation so later files from the same site can be converted without the control.
+version=0.1.0
+author=Richard Cooke
+email=raccooke@gmail.com
+
+tracker=https://github.com/Bhudus/QGIS_Tools/issues
+repository=https://github.com/Bhudus/QGIS_Tools
+homepage=https://bhudus.github.io/QGIS_Tools/
+
+changelog=0.1.0 - First version: local survey (point file or layer) to world coordinates, from control points (best fit with leave-one-out check) or one reference point and a rotation; ground-to-grid scale; elevation shift by constant, control or DEM; world point file for the data collector.
+
+tags=survey,total station,local coordinates,coordinate transformation,helmert,state plane,control points,georeference
+category=Vector
+icon=icon.svg
+experimental=False
+deprecated=False
+server=False
