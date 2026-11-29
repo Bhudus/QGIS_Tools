@@ -41,6 +41,6 @@ DRAINMOD's own converter if you prefer.
   is dropped to keep 6 characters.
 - **Leap years**: Daymet omits Dec 31 in leap years. The plugin adds it back as
   day 366 with zero rainfall and Dec 30's temperatures.
-- **Coverage**: Daymet covers North America only, 1980 to the most recent complete year.
+- **Coverage**: Daymet covers North America only, 2025 to the most recent complete year.
 - Requires internet access; uses QGIS's network/proxy settings.
 - Works with QGIS 3.16 and later, including Qt6 builds.
