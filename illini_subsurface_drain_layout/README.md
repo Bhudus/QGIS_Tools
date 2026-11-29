@@ -139,7 +139,7 @@ grade breaks (default 50 ft); and, for sizing, whether to size with InSlope
      BURY_CHECK; drawing the main along the low side avoids them.
 4. **Spacing.** Laterals are seeded along each collector and grown upslope,
    then gaps are filled by seeding new laterals exactly one spacing from
-   existing ones (Jobard–Lefer evenly spaced streamlines). Laterals stop half a
+   existing ones (Jobard–Lefer evenly spaced streamlines*). Laterals stop half a
    spacing from their neighbours, so spacing holds where laterals converge or
    diverge. With *parallelism* above 0, each new lateral is also steered to
    hold exactly one spacing from the neighbour it was seeded from, so curved
@@ -267,6 +267,8 @@ grade breaks (default 50 ft); and, for sizing, whether to size with InSlope
    a steep reach that would size smaller than the flatter pipe above it takes
    that pipe's size, and is flagged `sized up to N in to match the pipe above`
    (ACTUAL_SIZE still shows what its own flow and slope need).
+
+   *: https://web.cs.ucdavis.edu/~ma/SIGGRAPH02/course23/notes/papers/Jobard.pdf
 
 ## Output
 
