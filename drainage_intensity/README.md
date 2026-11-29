@@ -71,8 +71,7 @@ A raster with four bands:
 A second raster, **Drainage intensity values**, holds just the drainage intensity in each
 cell (in/day or mm/day; the same values as band 1), drawn on a continuous colour ramp from
 pale to dark blue between the 2nd and 98th percentiles of the field, so the actual values
-show on the map and can be read with the Identify tool or used in other tools. Leave this
-output blank to skip it.
+show on the map and can be read with the Identify tool or used in other tools. This second output is optional.
 
 The log gives the field area, the mean and median drainage intensity, the value the lowest
 tenth of the field falls below, the share of the field below the target, the share with no
