@@ -30,8 +30,11 @@ Requires QGIS 3.22 or newer and an internet connection. The plugin is listed und
 | Depth to impermeable layer (m) | 2.0 | SoilGrids has no restrictive-layer data. SoilGrids stops at 2 m; a deeper barrier assumes the 1–2 m layer continues down to it. |
 | Drain diameter (mm) | 100 | Advanced. Only affects the equivalent depth. |
 | Irrigation coefficient for subirrigation (mm/day) | 6 | Typically the design peak ET. |
-| Subirrigation water level at the drains (m above drain) | 0.6 | Must be higher than the mid-drain water table and no higher than the drain depth. |
-| Subirrigation mid-drain water table (m above drain) | 0.45 | |
+| Subirrigation water levels | From soil properties | Sets each zone's water levels from its soil properties, following NEH Part 624, Chapter 10 (see [Subirrigation water levels](#subirrigation-water-levels)), or uses the entered values below. |
+| Effective root zone depth (m) | 0.30 | About half the root depth. Used with water levels from soil properties. |
+| Safety zone below the effective root zone (m) | 0.23 | At least 0.15 m; 0.23 to 0.30 m preferred. Used with water levels from soil properties. |
+| Entered: water level at the drains (m above drain) | 0.6 | Used with entered water levels. Must be higher than the mid-drain water table and no higher than the drain depth. |
+| Entered: mid-drain water table (m above drain) | 0.45 | Used with entered water levels. |
 
 ## How the zones are made
 
@@ -60,6 +63,15 @@ q L² = 8 Kb d (Hw − Hm) + 4 Ka (Hw² − Hm²)
 
 Spacings are rounded to the nearest metre.
 
+## Subirrigation water levels
+
+By default each zone gets its own subirrigation water levels, following USDA-NRCS National Engineering Handbook Part 624, Chapter 10 (Water Table Control):
+
+- **Water level over the drains (`hw_m`).** It is held below the crop's effective root zone plus a safety zone (0.30 m and 0.23 m by default, i.e. 0.53 m below the surface).
+- **Lowest mid-drain water table (`hm_m`).** It may fall to the effective root zone plus the depth from which the soil can still supply the irrigation coefficient (the peak ET) by upward flow (`supply_m`). The handbook reads this depth from upward-flux curves for 11 soils (Figure 10-33). Here it is calculated for each zone the same way: steady upward flow through each SoilGrids layer, using van Genuchten–Mualem unsaturated conductivity from Rosetta 3 (with Rosetta's unsaturated K0 and L parameters), with the roots holding the root zone at no more than 15,000 cm suction. If Rosetta 3 can't be reached, Rosetta 3 class averages for each layer's texture are used.
+
+If a zone can't supply the peak ET from below the safety zone, there is no allowable sag and it gets no subirrigation spacing; the log says how many zones this applied to. If the water table could fall below the drains midway between them, the mid-drain water table is set at drain level.
+
 ## Output fields
 
 | Field | Meaning |
@@ -74,6 +86,9 @@ Spacings are rounded to the nearest metre.
 | spacing_m | Drain spacing (m), Hooghoudt |
 | ka_sub | Ksat of the saturated zone above the drains during subirrigation (m/day) |
 | subirr_m | Subirrigation spacing (m), inverse Hooghoudt |
+| hw_m | Subirrigation water level held over the drains, height above the drain (m) |
+| hm_m | Lowest mid-drain water table during subirrigation, height above the drain (m) |
+| supply_m | Depth below the effective root zone from which the soil can supply the irrigation coefficient by upward flow (m). Empty with entered water levels. |
 | ksat_src | Rosetta 3, or Rosetta class averages if the service was unavailable |
 | ksat_prof | Ksat of each SoilGrids layer, as `top-bottom:Ksat/low/high` with depths in cm and Ksat in m/day, separated by `;`. Low and high are Rosetta's log10 Ksat estimate minus and plus one standard deviation of its bootstrap; they are left out when the Rosetta service isn't available. Read by the [Drain spacing recalculator](../drain_spacing_recalc) to work out spacings and spacing ranges for other drain depths. |
 
@@ -81,4 +96,6 @@ Spacings are rounded to the nearest metre.
 
 - Poggio, L., de Sousa, L. M., Batjes, N. H., et al. (2021). SoilGrids 2.0: producing soil information for the globe with quantified spatial uncertainty. *SOIL* 7, 217–240. Data licensed CC BY 4.0.
 - Zhang, Y. and Schaap, M. G. (2017). Weighted recalibration of the Rosetta pedotransfer model with improved estimates of hydraulic parameter distributions and summary statistics (Rosetta3). *Journal of Hydrology* 547, 39–53.
+- USDA-NRCS (2001). National Engineering Handbook Part 624, Chapter 10: Water Table Control.
+- Schaap, M. G. and Leij, F. J. (2000). Improved prediction of unsaturated hydraulic conductivity with the Mualem-van Genuchten model. *Soil Science Society of America Journal* 64, 843–851.
 - Schaap, M. G., Leij, F. J. and van Genuchten, M. Th. (2001). Rosetta: a computer program for estimating soil hydraulic parameters with hierarchical pedotransfer functions. *Journal of Hydrology* 251, 163–176.

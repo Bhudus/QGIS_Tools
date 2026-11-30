@@ -36,6 +36,7 @@ from qgis.PyQt.QtGui import QColor
 
 from .hooghoudt import format_profile, spacing_for_layers
 from .rosetta import ksat_for_layers
+from .upflux import supply_depth_cm, water_levels
 from .soilgrids import IGH_PROJ, SoilGridsError, fetch_layers, post_json, snap_bbox
 from .style import apply_boundary_style
 from .zoning import mean_profile, pixel_profile, zone_key, zone_name
@@ -61,6 +62,8 @@ NUMBER_DOUBLE = _pick(lambda: Qgis.ProcessingNumberParameterType.Double,
 FLAG_ADVANCED = _pick(lambda: Qgis.ProcessingParameterFlag.Advanced,
                       lambda: QgsProcessingParameterDefinition.FlagAdvanced)
 
+SUB_METHODS = ["From soil properties (NEH 624, Chapter 10)", "Values entered below"]
+
 LABEL_CHOICES = [
     ("Soil zone (texture above and below the drains)", '"soil"'),
     ("Drain spacing (m)", "format_number(\"spacing_m\", 0) || ' m'"),
@@ -85,6 +88,9 @@ OUTPUT_FIELDS = [
     ("spacing_m", "int", 6, 0),     # Hooghoudt drain spacing, nearest 1 m
     ("ka_sub", "dbl", 12, 3),       # Ksat of the saturated zone above drains, subirrigation
     ("subirr_m", "int", 6, 0),      # inverse Hooghoudt subirrigation spacing, nearest 1 m
+    ("hw_m", "dbl", 8, 2),          # subirrigation water level over the drains, height above drain
+    ("hm_m", "dbl", 8, 2),          # lowest mid-drain water table, height above drain
+    ("supply_m", "dbl", 8, 2),      # depth below the effective root zone that supplies peak ET
     ("ksat_src", "str", 60, 0),
     ("ksat_prof", "str", 254, 0),   # layer Ksat "top-bottom cm:m/day;…", for the Drain spacing recalculator
 ]
@@ -228,6 +234,9 @@ class SoilGridsDrainageAlgorithm(QgsProcessingAlgorithm):
     DRAIN_DIAM = "DRAIN_DIAM"
     BARRIER = "BARRIER"
     SUB_RATE = "SUB_RATE"
+    SUB_METHOD = "SUB_METHOD"
+    ROOT_EFF = "ROOT_EFF"
+    SAFETY = "SAFETY"
     SUB_HW = "SUB_HW"
     SUB_HM = "SUB_HM"
     OUTPUT = "OUTPUT"
@@ -268,6 +277,13 @@ class SoilGridsDrainageAlgorithm(QgsProcessingAlgorithm):
             "q L² = 8 Kb d (Hw − Hm) + 4 Ka (Hw² − Hm²), where q is the irrigation coefficient, Hw the "
             "water level held at the drains and Hm the water table midway between drains, both in metres "
             "above the drains. Ka (ka_sub) is averaged over the saturated zone above the drains.\n\n"
+            "By default Hw and Hm are set for each zone from its soil properties, following USDA-NRCS "
+            "National Engineering Handbook Part 624, Chapter 10: the water over the drains is held below "
+            "the effective root zone plus a safety zone, and the mid-drain water table may fall to the "
+            "effective root zone plus the depth from which the soil can still supply the irrigation "
+            "coefficient (peak ET) by upward flow (supply_m; the handbook's Figure 10-33, calculated "
+            "here from Rosetta 3 unsaturated conductivity). Choose \"Values entered below\" to use your "
+            "own Hw and Hm for every zone instead.\n\n"
             "SoilGrids has no restrictive-layer data, so enter the depth to the impermeable layer. Below "
             "2 m the 1-2 m layer is assumed to continue down to it. Spacings are rounded to the nearest "
             "metre.\n\n"
@@ -302,11 +318,19 @@ class SoilGridsDrainageAlgorithm(QgsProcessingAlgorithm):
         self.addParameter(QgsProcessingParameterNumber(
             self.SUB_RATE, self.tr("Irrigation coefficient for subirrigation (mm/day)"), NUMBER_DOUBLE,
             defaultValue=6.0, minValue=0.5, maxValue=50.0))
+        self.addParameter(QgsProcessingParameterEnum(
+            self.SUB_METHOD, self.tr("Subirrigation water levels"), options=SUB_METHODS, defaultValue=0))
         self.addParameter(QgsProcessingParameterNumber(
-            self.SUB_HW, self.tr("Subirrigation water level at the drains, height above drain (m)"),
+            self.ROOT_EFF, self.tr("Effective root zone depth (m; about half the root depth)"),
+            NUMBER_DOUBLE, defaultValue=0.30, minValue=0.05, maxValue=2.0))
+        self.addParameter(QgsProcessingParameterNumber(
+            self.SAFETY, self.tr("Safety zone below the effective root zone (m; at least 0.15)"),
+            NUMBER_DOUBLE, defaultValue=0.23, minValue=0.0, maxValue=1.0))
+        self.addParameter(QgsProcessingParameterNumber(
+            self.SUB_HW, self.tr("Entered: water level at the drains, height above drain (m)"),
             NUMBER_DOUBLE, defaultValue=0.6, minValue=0.0, maxValue=5.0))
         self.addParameter(QgsProcessingParameterNumber(
-            self.SUB_HM, self.tr("Subirrigation mid-drain water table, height above drain (m)"),
+            self.SUB_HM, self.tr("Entered: mid-drain water table, height above drain (m)"),
             NUMBER_DOUBLE, defaultValue=0.45, minValue=0.0, maxValue=5.0))
         self.addParameter(QgsProcessingParameterFeatureSink(
             self.OUTPUT, self.tr("Soil zones"), SOURCE_POLYGON))
@@ -316,6 +340,14 @@ class SoilGridsDrainageAlgorithm(QgsProcessingAlgorithm):
 
     def checkParameterValues(self, parameters, context):
         depth = self.parameterAsDouble(parameters, self.DRAIN_DEPTH, context)
+        if self.parameterAsEnum(parameters, self.SUB_METHOD, context) == 0:
+            held = (self.parameterAsDouble(parameters, self.ROOT_EFF, context)
+                    + self.parameterAsDouble(parameters, self.SAFETY, context))
+            if held >= depth:
+                return False, self.tr(
+                    f"The effective root zone plus safety zone ({held:g} m) must be shallower than the "
+                    "drains, so water can be held above them.")
+            return super().checkParameterValues(parameters, context)
         hw = self.parameterAsDouble(parameters, self.SUB_HW, context)
         hm = self.parameterAsDouble(parameters, self.SUB_HM, context)
         if hw <= hm:
@@ -343,13 +375,23 @@ class SoilGridsDrainageAlgorithm(QgsProcessingAlgorithm):
         sub_rate = self.parameterAsDouble(parameters, self.SUB_RATE, context)
         sub_hw = self.parameterAsDouble(parameters, self.SUB_HW, context)
         sub_hm = self.parameterAsDouble(parameters, self.SUB_HM, context)
+        from_soil = self.parameterAsEnum(parameters, self.SUB_METHOD, context) == 0
+        root_eff = self.parameterAsDouble(parameters, self.ROOT_EFF, context)
+        safety = self.parameterAsDouble(parameters, self.SAFETY, context)
         feedback.pushInfo(self.tr(
             f"Drain spacing: drains {drain_depth:g} m deep, drainage coefficient {coef:g} mm/day, "
             f"{diam:g} mm drains, impermeable layer at {barrier:g} m, water table at the surface "
             "midway between drains."))
-        feedback.pushInfo(self.tr(
-            f"Subirrigation spacing: irrigation coefficient {sub_rate:g} mm/day, water held "
-            f"{sub_hw:g} m above the drains, mid-drain water table {sub_hm:g} m above the drains."))
+        if from_soil:
+            feedback.pushInfo(self.tr(
+                f"Subirrigation spacing: irrigation coefficient {sub_rate:g} mm/day; water levels from "
+                f"soil properties (NEH 624-10): effective root zone {root_eff:g} m, safety zone "
+                f"{safety:g} m, so water is held {root_eff + safety:g} m deep, "
+                f"{drain_depth - root_eff - safety:g} m above the drains."))
+        else:
+            feedback.pushInfo(self.tr(
+                f"Subirrigation spacing: irrigation coefficient {sub_rate:g} mm/day, water held "
+                f"{sub_hw:g} m above the drains, mid-drain water table {sub_hm:g} m above the drains."))
         if barrier <= drain_depth:
             feedback.pushWarning(self.tr(
                 "The impermeable layer is not below the drains; spacings use flow above the drains only."))
@@ -436,7 +478,7 @@ class SoilGridsDrainageAlgorithm(QgsProcessingAlgorithm):
             zones[k]["mean"] = mean_profile(zones[k]["profiles"], zones[k]["areas"])
             rows.extend((s, si, c, bd) for _, _, s, si, c, bd in zones[k]["mean"])
         feedback.pushInfo(self.tr(f"Estimating Ksat with Rosetta 3 for {len(keys)} zones…"))
-        ksat, ksat_lo, ksat_hi, ksat_src = ksat_for_layers(rows, post_json)
+        ksat, ksat_lo, ksat_hi, unsat, ksat_src = ksat_for_layers(rows, post_json)
         if not ksat_src.startswith("Rosetta 3"):
             feedback.pushWarning(self.tr(f"Ksat: {ksat_src}"))
 
@@ -449,6 +491,7 @@ class SoilGridsDrainageAlgorithm(QgsProcessingAlgorithm):
             raise QgsProcessingException(self.invalidSinkError(parameters, self.OUTPUT))
 
         zone_no = {}
+        no_sag = {}
         for idx, k in enumerate(keys):
             fid, key = k
             z = zones[k]
@@ -456,8 +499,19 @@ class SoilGridsDrainageAlgorithm(QgsProcessingAlgorithm):
             layers = [(top, bot, kv) for (top, bot, *_), kv in zip(z["mean"], ksat[sl])]
             ranged = [(t, b, k, lo, hi) for (t, b, k), lo, hi in zip(layers, ksat_lo[sl], ksat_hi[sl])]
             dr = spacing_for_layers(layers, barrier, drain_depth, coef, diam)
-            sub = spacing_for_layers(layers, barrier, drain_depth, sub_rate, diam,
-                                     mid_m=sub_hm, drain_level_m=sub_hw)
+            supply = hw = hm = None
+            if from_soil:
+                vg = [(top, bot, prm) for (top, bot, *_), prm in zip(z["mean"], unsat[sl])]
+                supply_cm = supply_depth_cm(vg, root_eff * 100.0, sub_rate / 10.0)
+                hw_cm, hm_cm, note = water_levels(drain_depth * 100.0, root_eff * 100.0, safety * 100.0, supply_cm)
+                supply = supply_cm / 100.0 if supply_cm is not None else None
+                hw, hm = hw_cm / 100.0, (hm_cm / 100.0 if hm_cm is not None else None)
+                if note:
+                    no_sag[note] = no_sag.get(note, 0) + 1
+            else:
+                hw, hm = sub_hw, sub_hm
+            sub = (spacing_for_layers(layers, barrier, drain_depth, sub_rate, diam, mid_m=hm, drain_level_m=hw)
+                   if hm is not None else {"ka": None, "spacing_m": None})
             geom = _polygon_only(QgsGeometry.unaryUnion(z["pieces"]))
             if geom.isEmpty():
                 continue
@@ -479,11 +533,20 @@ class SoilGridsDrainageAlgorithm(QgsProcessingAlgorithm):
                 _round_m(dr["spacing_m"]),
                 _round(sub["ka"], 3),
                 _round_m(sub["spacing_m"]),
+                _round(hw, 2),
+                _round(hm, 2),
+                _round(supply, 2),
                 ksat_src[:60],
                 format_profile(ranged),
             ])
             sink.addFeature(feat, FAST_INSERT)
         feedback.setProgress(100.0)
+        for note, count in no_sag.items():
+            if note == "the water table could drop to drain level midway between drains":
+                feedback.pushInfo(self.tr(
+                    f"{count} zone(s): {note}; the mid-drain water table was set at drain level."))
+            else:
+                feedback.pushWarning(self.tr(f"{count} zone(s): {note}; no subirrigation spacing."))
         feedback.pushInfo(self.tr(f"Wrote {len(keys)} soil zones."))
 
         if context.willLoadLayerOnCompletion(dest_id):

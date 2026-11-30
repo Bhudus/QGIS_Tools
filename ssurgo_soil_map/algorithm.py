@@ -35,7 +35,10 @@ from qgis.PyQt.QtCore import QCoreApplication
 from qgis.PyQt.QtGui import QColor
 
 from .hooghoudt import spacing_for_component
-from .sda import SdaError, clipped_mapunits_sql, horizons_sql, restrictions_sql, run_query
+from .rosetta import ksat_for_layers
+from .texture import classify
+from .upflux import class_params, supply_depth_cm, water_levels
+from .sda import SdaError, clipped_mapunits_sql, horizons_sql, post_json, restrictions_sql, run_query
 from .style import apply_boundary_style
 
 SQ_M_PER_ACRE = 4046.8564224
@@ -56,6 +59,8 @@ NUMBER_DOUBLE = _pick(lambda: Qgis.ProcessingNumberParameterType.Double,
                       lambda: QgsProcessingParameterNumber.Double)
 FLAG_ADVANCED = _pick(lambda: Qgis.ProcessingParameterFlag.Advanced,
                       lambda: QgsProcessingParameterDefinition.FlagAdvanced)
+
+SUB_METHODS = ["From soil properties (NEH 624, Chapter 10)", "Values entered below"]
 
 LABEL_CHOICES = [
     ("Soil name (map unit name)", '"muname"'),
@@ -99,6 +104,9 @@ OUTPUT_FIELDS = [
     ("spacing_ft", "int", 6, 0),   # Hooghoudt drain spacing, nearest 5 ft
     ("ka_sub", "dbl", 12, 3),      # Ksat of the saturated zone above drains, subirrigation
     ("subirr_ft", "int", 6, 0),    # inverse Hooghoudt subirrigation spacing, nearest 5 ft
+    ("hw_ft", "dbl", 8, 2),        # subirrigation water level over the drains, height above drain
+    ("hm_ft", "dbl", 8, 2),        # lowest mid-drain water table, height above drain
+    ("supply_in", "dbl", 8, 1),    # depth below the effective root zone that supplies peak ET
     ("ksat_prof", "str", 254, 0),  # layer Ksat "top-bottom cm:m/day;…", for the Drain spacing recalculator
 ]
 
@@ -262,6 +270,9 @@ class SoilMapAlgorithm(QgsProcessingAlgorithm):
     DRAIN_COEF = "DRAIN_COEF"
     DRAIN_DIAM = "DRAIN_DIAM"
     SUB_RATE = "SUB_RATE"
+    SUB_METHOD = "SUB_METHOD"
+    ROOT_EFF = "ROOT_EFF"
+    SAFETY = "SAFETY"
     SUB_HW = "SUB_HW"
     SUB_HM = "SUB_HM"
     OUTPUT = "OUTPUT"
@@ -304,6 +315,13 @@ class SoilMapAlgorithm(QgsProcessingAlgorithm):
             "Hw the water level held at the drains and Hm the water table midway between drains, both "
             "in feet above the drains. Hw must be higher than Hm and no higher than the drain depth. "
             "Ka here (ka_sub) is averaged over the saturated zone above the drains, Hw deep.\n\n"
+            "By default Hw and Hm are set for each soil from its properties, following USDA-NRCS National "
+            "Engineering Handbook Part 624, Chapter 10: the water over the drains is held below the "
+            "effective root zone plus a safety zone (hw_ft), and the mid-drain water table may fall to the "
+            "effective root zone plus the depth from which the soil can still supply the irrigation "
+            "coefficient (peak ET) by upward flow (supply_in; the handbook's Figure 10-33, calculated here "
+            "from each horizon's sand, silt, clay and bulk density with Rosetta 3) (hm_ft). Choose "
+            "\"Values entered below\" to use your own Hw and Hm for every soil instead.\n\n"
             "Save the output as a .shp file to get a shapefile. A .qml style file with the same name is "
             "written next to it so the colors and labels come back whenever the shapefile is opened.\n\n"
             "Check \"Outline the field boundary on the soil map\" to add the field boundary as a bold "
@@ -337,11 +355,19 @@ class SoilMapAlgorithm(QgsProcessingAlgorithm):
         self.addParameter(QgsProcessingParameterNumber(
             self.SUB_RATE, self.tr("Irrigation coefficient for subirrigation (in/day)"), NUMBER_DOUBLE,
             defaultValue=0.25, minValue=0.01, maxValue=2.0))
+        self.addParameter(QgsProcessingParameterEnum(
+            self.SUB_METHOD, self.tr("Subirrigation water levels"), options=SUB_METHODS, defaultValue=0))
         self.addParameter(QgsProcessingParameterNumber(
-            self.SUB_HW, self.tr("Subirrigation water level at the drains, height above drain (ft)"),
+            self.ROOT_EFF, self.tr("Effective root zone depth (in; about half the root depth, 12 for corn)"),
+            NUMBER_DOUBLE, defaultValue=12.0, minValue=2.0, maxValue=60.0))
+        self.addParameter(QgsProcessingParameterNumber(
+            self.SAFETY, self.tr("Safety zone below the effective root zone (in; at least 6, 9-12 preferred)"),
+            NUMBER_DOUBLE, defaultValue=9.0, minValue=0.0, maxValue=36.0))
+        self.addParameter(QgsProcessingParameterNumber(
+            self.SUB_HW, self.tr("Entered: water level at the drains, height above drain (ft)"),
             NUMBER_DOUBLE, defaultValue=2.0, minValue=0.0, maxValue=15.0))
         self.addParameter(QgsProcessingParameterNumber(
-            self.SUB_HM, self.tr("Subirrigation mid-drain water table, height above drain (ft)"),
+            self.SUB_HM, self.tr("Entered: mid-drain water table, height above drain (ft)"),
             NUMBER_DOUBLE, defaultValue=1.5, minValue=0.0, maxValue=15.0))
 
         self.addParameter(QgsProcessingParameterFeatureSink(
@@ -352,6 +378,14 @@ class SoilMapAlgorithm(QgsProcessingAlgorithm):
 
     def checkParameterValues(self, parameters, context):
         depth = self.parameterAsDouble(parameters, self.DRAIN_DEPTH, context)
+        if self.parameterAsEnum(parameters, self.SUB_METHOD, context) == 0:
+            held = (self.parameterAsDouble(parameters, self.ROOT_EFF, context)
+                    + self.parameterAsDouble(parameters, self.SAFETY, context))
+            if held >= depth * 12.0:
+                return False, self.tr(
+                    f"The effective root zone plus safety zone ({held:g} in) must be shallower than the "
+                    "drains, so water can be held above them.")
+            return super().checkParameterValues(parameters, context)
         hw = self.parameterAsDouble(parameters, self.SUB_HW, context)
         hm = self.parameterAsDouble(parameters, self.SUB_HM, context)
         if hw <= hm:
@@ -385,10 +419,20 @@ class SoilMapAlgorithm(QgsProcessingAlgorithm):
             self.parameterAsDouble(parameters, self.SUB_RATE, context),
             self.parameterAsDouble(parameters, self.SUB_HW, context),
             self.parameterAsDouble(parameters, self.SUB_HM, context),
+            self.parameterAsEnum(parameters, self.SUB_METHOD, context) == 0,
+            self.parameterAsDouble(parameters, self.ROOT_EFF, context),
+            self.parameterAsDouble(parameters, self.SAFETY, context),
         )
-        feedback.pushInfo(self.tr(
-            f"Subirrigation spacing: irrigation coefficient {subirr[0]:g} in/day, water held {subirr[1]:g} ft above the drains, "
-            f"mid-drain water table {subirr[2]:g} ft above the drains."))
+        if subirr[3]:
+            held = subirr[4] + subirr[5]
+            feedback.pushInfo(self.tr(
+                f"Subirrigation spacing: irrigation coefficient {subirr[0]:g} in/day; water levels from soil "
+                f"properties (NEH 624-10): effective root zone {subirr[4]:g} in, safety zone {subirr[5]:g} in, "
+                f"so water is held {held:g} in deep, {drain[0] - held / 12.0:.2f} ft above the drains."))
+        else:
+            feedback.pushInfo(self.tr(
+                f"Subirrigation spacing: irrigation coefficient {subirr[0]:g} in/day, water held {subirr[1]:g} ft "
+                f"above the drains, mid-drain water table {subirr[2]:g} ft above the drains."))
 
         src_crs = source.sourceCrs()
         if not src_crs.isValid():
@@ -478,6 +522,9 @@ class SoilMapAlgorithm(QgsProcessingAlgorithm):
                 _round_to(sp.get("spacing_ft"), 5),
                 _round(sp.get("ka_sub"), 3),
                 _round_to(sp.get("subirr_ft"), 5),
+                _round(sp.get("hw_ft"), 2),
+                _round(sp.get("hm_ft"), 2),
+                _round(sp.get("supply_in"), 1),
                 sp.get("ksat_prof"),
             ])
             sink.addFeature(feat, FAST_INSERT)
@@ -503,7 +550,7 @@ class SoilMapAlgorithm(QgsProcessingAlgorithm):
         cokeys = sorted({k for k in (_to_int(r.get("cokey")) for r in rows) if k is not None})
         if not cokeys:
             return {}
-        horizons, ranges, barriers = {}, {}, {}
+        horizons, ranges, textures, barriers = {}, {}, {}, {}
         feedback.pushInfo(self.tr(f"Getting horizon Ksat and restrictive layers for {len(cokeys)} soils…"))
         try:
             for i in range(0, len(cokeys), 200):
@@ -513,28 +560,85 @@ class SoilMapAlgorithm(QgsProcessingAlgorithm):
                     horizons.setdefault(ck, []).append(
                         (_to_float(h.get("hzdept_r")), _to_float(h.get("hzdepb_r")), _to_float(h.get("ksat_r"))))
                     ranges.setdefault(ck, []).append((_to_float(h.get("ksat_l")), _to_float(h.get("ksat_h"))))
+                    textures.setdefault(ck, []).append(
+                        tuple(_to_float(h.get(f)) for f in ("hzdept_r", "hzdepb_r", "sandtotal_r", "silttotal_r",
+                                                            "claytotal_r", "dbthirdbar_r")))
                 for b in run_query(restrictions_sql(chunk), feedback):
                     barriers[_to_int(b.get("cokey"))] = _to_float(b.get("resdept_r"))
         except SdaError as e:
             feedback.pushWarning(self.tr(f"Drain spacing skipped; horizon data could not be read: {e}"))
             return {}
 
+        rate, hw_in, hm_in, from_soil, root_in, safety_in = subirr
+        levels = self._soil_water_levels(textures, drain_depth_ft, rate, root_in, safety_in, feedback) \
+            if from_soil else {}
+
         result = {}
+        no_sag = {}
         for k in cokeys:
             sp = spacing_for_component(horizons.get(k, []), barriers.get(k), drain_depth_ft, coef_in_day, diam_in,
                                        ranges=ranges.get(k))
-            rate, hw, hm = subirr
-            sub = spacing_for_component(horizons.get(k, []), barriers.get(k), drain_depth_ft, rate, diam_in,
-                                        mid_ft=hm, drain_level_ft=hw)
+            if from_soil:
+                hw, hm, supply_in, note = levels.get(k, (None, None, None, "no soil texture data"))
+                if note:
+                    no_sag[note] = no_sag.get(note, 0) + 1
+            else:
+                hw, hm, supply_in = hw_in, hm_in, None
+            sub = {}
+            if hw is not None and hm is not None:
+                sub = spacing_for_component(horizons.get(k, []), barriers.get(k), drain_depth_ft, rate, diam_in,
+                                            mid_ft=hm, drain_level_ft=hw)
             sp["ka_sub"] = sub.get("ka_ftday")
             sp["subirr_ft"] = sub.get("spacing_ft")
+            sp["hw_ft"], sp["hm_ft"], sp["supply_in"] = hw, hm, supply_in
             result[k] = sp
             b = sp.get("barrier_ft")
             if sp.get("spacing_ft") is not None and b is not None and b <= drain_depth_ft:
                 feedback.pushWarning(self.tr(
                     f"Component {k}: the impermeable layer ({b:.1f} ft) is not below the drains; "
                     "spacing uses flow above the drains only."))
+        for note, count in no_sag.items():
+            if note == "the water table could drop to drain level midway between drains":
+                feedback.pushInfo(self.tr(f"{count} soil(s): {note}; the mid-drain water table was set at drain level."))
+            else:
+                feedback.pushWarning(self.tr(f"{count} soil(s): {note}; no subirrigation spacing."))
         return result
+
+    def _soil_water_levels(self, textures, drain_depth_ft, rate_in_day, root_in, safety_in, feedback):
+        """Subirrigation water levels for each soil, per NEH 624-10, keyed by cokey.
+
+        Returns cokey -> (hw_ft, hm_ft, supply_in, note). Unsaturated parameters for
+        each horizon come from Rosetta 3 (one request for all horizons), or from
+        Rosetta 3 class averages by texture.
+        """
+        rows, keys = [], []
+        for ck, hz in textures.items():
+            for i, (top, bot, sand, silt, clay, bd) in enumerate(hz):
+                if None not in (top, bot, sand, silt, clay) and bot > top and sand + silt + clay > 0:
+                    total = sand + silt + clay
+                    rows.append((100 * sand / total, 100 * silt / total, 100 * clay / total, bd))
+                    keys.append((ck, i))
+        with_bd = [n for n, r in enumerate(rows) if r[3] is not None and r[3] > 0]
+        params = [class_params(classify(*r[:3])) for r in rows]
+        if with_bd:
+            feedback.pushInfo(self.tr(f"Estimating unsaturated conductivity with Rosetta 3 for {len(with_bd)} horizons…"))
+            *_, unsat, src = ksat_for_layers([rows[n] for n in with_bd], post_json)
+            for n, prm in zip(with_bd, unsat):
+                params[n] = prm
+            if not src.startswith("Rosetta 3"):
+                feedback.pushWarning(self.tr(f"Upward flux: {src}"))
+        layers = {}
+        for (ck, i), prm in zip(keys, params):
+            top, bot = textures[ck][i][:2]
+            layers.setdefault(ck, []).append((top, bot, prm))
+        out = {}
+        root_cm, safety_cm, drain_cm = root_in * 2.54, safety_in * 2.54, drain_depth_ft * 30.48
+        for ck in textures:
+            supply = supply_depth_cm(layers.get(ck, []), root_cm, rate_in_day * 2.54)
+            hw, hm, note = water_levels(drain_cm, root_cm, safety_cm, supply)
+            out[ck] = (hw / 30.48, None if hm is None else hm / 30.48,
+                       None if supply is None else supply / 2.54, note)
+        return out
 
     def _write_boundary(self, parameters, context, parts, src_crs, from_wgs, area_calc):
         fields = QgsFields()

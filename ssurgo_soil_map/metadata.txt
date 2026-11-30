@@ -3,8 +3,9 @@ name=SSURGO drainage soil map
 qgisMinimumVersion=3.22
 supportsQt6=True
 description=Clips USDA SSURGO soil map units to your polygons and saves them as a labeled soil map layer.
-version=1.12.0
-changelog=1.12.0 - New label option: drain depth / spacing (e.g. 3.5 ft / 70 ft).
+version=1.13.0
+changelog=1.13.0 - Subirrigation water levels set for each soil from its properties, following NEH Part 624 Chapter 10: water held below the effective root zone plus a safety zone, and the mid-drain water table at the depth from which the soil can supply peak ET by upward flow (Rosetta 3). New fields hw_ft, hm_ft, supply_in. Entered values remain an option.
+    1.12.0 - New label option: drain depth / spacing (e.g. 3.5 ft / 70 ft).
     1.11.0 - ksat_prof now includes the low and high Ksat of each horizon, for spacing ranges in the Drain spacing recalculator.
     1.10.0 - New ksat_prof field (Ksat of each horizon), so the Drain spacing recalculator can recalculate spacings for other drain depths and water levels.
     1.9.1 - Drain and subirrigation spacings reported to the nearest 5 ft.

@@ -59,6 +59,9 @@ The traced field is a temporary layer. To keep it, save the **Field boundary out
 | spacing_ft | Drain spacing (ft) from the Hooghoudt equation, to the nearest 5 ft |
 | ka_sub | Ksat (ft/day) of the saturated zone above the drains during subirrigation |
 | subirr_ft | Subirrigation drain spacing (ft) from the inverse Hooghoudt equation, to the nearest 5 ft |
+| hw_ft | Subirrigation water level held over the drains, height above the drain (ft) |
+| hm_ft | Lowest mid-drain water table during subirrigation, height above the drain (ft) |
+| supply_in | Depth below the effective root zone from which the soil can supply the irrigation coefficient by upward flow (in). Empty with entered water levels. |
 | ksat_prof | Ksat of each horizon, as `top-bottom:Ksat/low/high` with depths in cm and Ksat in m/day (SSURGO representative, low and high values), separated by `;`. Read by the [Drain spacing recalculator](../drain_spacing_recalc) to work out spacings and spacing ranges for other drain depths. |
 
 ## Drain spacing
@@ -78,7 +81,24 @@ q L² = 8 Kb d h + 4 Ka h²
 
 ## Subirrigation spacing
 
-Set **Irrigation coefficient for subirrigation (in/day)** (default 0.25, typically the design peak ET), **Subirrigation water level at the drains** (default 2.0 ft) and **Subirrigation mid-drain water table** (default 1.5 ft). Both water levels are heights above the drains. The level at the drains must be higher than the mid-drain water table and no higher than the drain depth.
+Set **Irrigation coefficient for subirrigation (in/day)** (default 0.25), the design peak ET rate the drains must supply.
+
+### Water levels from soil properties (default)
+
+**Subirrigation water levels** is set to **From soil properties (NEH 624, Chapter 10)** by default. Each soil then gets its own water levels, following USDA-NRCS National Engineering Handbook Part 624, Chapter 10 (Water Table Control):
+
+- **Water level over the drains (`hw_ft`).** It is held below the crop's effective root zone plus a safety zone. Set **Effective root zone depth** (default 12 in, about half the root depth; the handbook uses 12 in for corn) and **Safety zone below the effective root zone** (default 9 in; the handbook asks for at least 6 in and prefers 9 to 12 in). With the defaults, water is held 21 in below the surface, as in the handbook's Examples 10-2 and 10-4.
+- **Lowest mid-drain water table (`hm_ft`).** It may fall to the effective root zone plus the depth from which the soil can still supply the irrigation coefficient (the peak ET) by upward flow from the water table (`supply_in`). The handbook reads this depth from upward-flux curves for 11 soils (Figure 10-33). Here it is calculated for each soil the same way: steady upward flow through each horizon, using van Genuchten–Mualem unsaturated conductivity from Rosetta 3 (sand, silt, clay and bulk density, with Rosetta's unsaturated K0 and L parameters), with the roots holding the root zone at no more than 15,000 cm suction. If Rosetta 3 can't be reached, Rosetta 3 class averages for each horizon's texture are used.
+
+If a soil can't supply the peak ET from below the safety zone, there is no allowable sag and it gets no subirrigation spacing; the log says how many soils this applied to. If the water table could fall below the drains midway between them, the mid-drain water table is set at drain level.
+
+Calculated this way, the supply depth for the handbook's example rate of 0.25 in/day ranges from about 7 in (clay) to 35 in (silt) across the texture classes, the same range as Figure 10-33; a Goldsboro-like sandy loam over sandy clay loam gives 13 in, against 16 in read from the figure.
+
+### Entered water levels
+
+Choose **Values entered below** to use the same **Entered: water level at the drains** (default 2.0 ft) and **Entered: mid-drain water table** (default 1.5 ft) for every soil. Both are heights above the drains. The level at the drains must be higher than the mid-drain water table and no higher than the drain depth.
+
+### Equation
 
 The spacing uses the inverse Hooghoudt equation. Water held at Hw in the drains flows out to the midplane, where the water table is Hm:
 
@@ -96,3 +116,9 @@ Treat the results as a design starting point. SSURGO Ksat values are estimates f
 - Areas outside SSURGO coverage return no soils, and the log shows a warning.
 - Soil Data Access can time out on very large polygons, roughly tens of thousands of acres. Split those first.
 - Soil properties are for each map unit's dominant component, the same simplification Web Soil Survey's "dominant component" option uses.
+
+## References
+
+- USDA-NRCS (2001). National Engineering Handbook Part 624, Chapter 10: Water Table Control.
+- Zhang, Y. and Schaap, M. G. (2017). Weighted recalibration of the Rosetta pedotransfer model with improved estimates of hydraulic parameter distributions and summary statistics (Rosetta3). *Journal of Hydrology* 547, 39–53.
+- Schaap, M. G. and Leij, F. J. (2000). Improved prediction of unsaturated hydraulic conductivity with the Mualem-van Genuchten model. *Soil Science Society of America Journal* 64, 843–851.

@@ -79,7 +79,8 @@ def horizons_sql(cokeys):
     """Horizon depths (cm) and saturated hydraulic conductivity (um/s: representative, low, high)."""
     keys = ",".join(str(int(k)) for k in cokeys)
     return f"""
-select cokey, hzdept_r, hzdepb_r, ksat_r, ksat_l, ksat_h
+select cokey, hzdept_r, hzdepb_r, ksat_r, ksat_l, ksat_h,
+  sandtotal_r, silttotal_r, claytotal_r, dbthirdbar_r
 from chorizon
 where cokey in ({keys})
 order by cokey, hzdept_r
@@ -97,3 +98,19 @@ where cokey in ({keys}) and resdept_r is not null
   and (reskind is null or reskind not in ({not_barriers}))
 group by cokey
 """
+
+
+def post_json(url, payload):
+    """POST JSON through QGIS's network stack and return the parsed reply."""
+    from qgis.core import QgsBlockingNetworkRequest
+    from qgis.PyQt.QtCore import QByteArray, QUrl
+    from qgis.PyQt.QtNetwork import QNetworkRequest
+
+    req = QNetworkRequest(QUrl(url))
+    req.setHeader(_enum(QNetworkRequest, "ContentTypeHeader", "KnownHeaders"), "application/json")
+    blocking = QgsBlockingNetworkRequest()
+    err = blocking.post(req, QByteArray(json.dumps(payload).encode("utf-8")))
+    body = bytes(blocking.reply().content().data()).decode("utf-8", "replace")
+    if err != _enum(QgsBlockingNetworkRequest, "NoError", "ErrorCode"):
+        raise RuntimeError(f"{blocking.errorMessage()} {body[:300]}")
+    return json.loads(body) if body.strip() else {}
