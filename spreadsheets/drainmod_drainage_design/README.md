@@ -1,6 +1,6 @@
 # DRAINMOD Drainage Design
 
-**Workbook:** `DRAINMOD_DrainageDesign.xlsm` · Version 2 ·
+**Workbook:** `DRAINMOD_DrainageDesign.xlsm` · Version 3 ·
 [download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_drainage_design-v2/drainmod_drainage_design.zip)
 
 Runs a DRAINMOD project for every combination of weather set, drain depth and drain
@@ -68,6 +68,28 @@ On the **Setup** sheet:
 **Results** has the averages for each run; the hidden **Yearly** sheet has every year and
 the hidden **Run Log** lists each run (right-click a sheet tab → Unhide).
 
+### Drainage water management (controlled drainage or subirrigation)
+
+The **Drainage water management** block on the Setup sheet (columns H–J) runs the drains
+with controlled drainage or subirrigation instead of free drainage, as in the County
+Simulation workbook:
+
+* **Water management**: Free drainage (default), Controlled drainage or Subirrigation.
+* **Also run free drainage for comparison** (default Yes): every depth and spacing is run
+  both ways. On the charts, controlled drainage or subirrigation has open square markers
+  and dotted lines; free drainage keeps solid lines and filled markers.
+* The outlet is **raised after harvest** and **lowered before planting** (default 1 November
+  to 1 April, 1 ft below the surface) and, if filled in, raised again **during the growing
+  season**. For subirrigation the growing-season level is the water level held in the
+  outlet by pumping, up to the **maximum pumping capacity** (default 1 in/day).
+* DRAINMOD sets the outlet once a month, on the day given; a lowered outlet is at 200 cm
+  (free drainage). The settings go in the .gen copies (drainage-system type 2 = controlled
+  drainage, 3 = subirrigation; monthly outlet line; pumping capacity) and in the
+  *Weir Control* lines of copies of the crop files, `<crop>_wm.cin`, next to the originals,
+  which the runs' projects point to. The POE analysis uses the chosen water management too.
+* The status line warns when the raised outlet is not above the drains at some drain
+  depth (those runs are the same as free drainage).
+
 ### POE analysis (daily drain flow)
 
 1. Under **POE analysis** on the Setup sheet, enter one drain depth and spacing in feet
@@ -109,6 +131,8 @@ P.O.E. or design flow is changed).
 
 ## Versions
 
+* **3** – Drainage water management: controlled drainage or subirrigation with outlet
+  dates and depths, optionally compared with free drainage on the same charts.
 * **2** – POE analysis: **4. Run POE analysis** and the POE Calculator sheet (probability
   of exceedance of daily drain flow, monthly design flows, both weather sets on each
   chart). Design runs no longer write daily, monthly or plot files.

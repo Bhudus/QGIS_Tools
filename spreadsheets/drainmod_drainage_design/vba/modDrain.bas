@@ -6,6 +6,9 @@ Attribute VB_Name = "modDrain"
 '   plots DRAINMOD's average overall relative yield against drain spacing:
 '   one chart per crop, one line per drain depth and weather set.
 '   Drain depths and spacings are entered and reported in feet.
+'   The drains can also be run with drainage water management: controlled
+'   drainage or subirrigation, with the outlet raised and lowered on set
+'   dates, optionally side by side with free drainage.
 '
 '   The user's .prj/.gen are never changed: each run writes
 '   <name>_dsg.prj/.gen next to them (and _dsg2, _dsg3, ... for runs side by
@@ -22,6 +25,7 @@ Private Const SYNC_TERMINATE As Long = &H100001 ' SYNCHRONIZE Or PROCESS_TERMINA
 Private Const WAIT_TIMEOUT As Long = &H102
 Private Const MAXNAME As Integer = 48         ' longest file name DRAINMOD reads for crops
 Private Const CM_PER_FT As Double = 30.48     ' depths and spacings are entered in feet; DRAINMOD uses cm
+Private Const WM_LOWERED As Double = 200     ' outlet depth (cm) for a lowered outlet: free drainage, as in County Simulation
 
 ' running DRAINMOD without blocking Excel, so several runs can go side by side
 #If VBA7 Then
@@ -113,6 +117,17 @@ Private Const PR_HEAD As Long = 14, PR_DAYS As Long = 15, PR_FLOWDAYS As Long = 
 Private Const PR_AVG As Long = 18, PR_MEANANN As Long = 19, PR_POE As Long = 20, PR_DESIGN As Long = 21
 Private Const PR_MHEAD As Long = 23, PR_JAN As Long = 24
 Private poeMbase(12) As Integer
+' drainage water management (Setup): 1 free drainage, 2 controlled drainage,
+' 3 subirrigation (DRAINMOD's drainage-system type in the .gen)
+Private wmMode As Integer
+Private wmCompare As Boolean           ' also run free drainage
+Private runMode As Integer             ' type of the run being written
+Private wmSched As String              ' outlet (weir) settings, 12 x (day, depth cm)
+Private wmPumpCm As Double             ' subirrigation: maximum pumping capacity (cm/day)
+Private wmRaisedCm As Double           ' shallowest raised outlet depth (cm)
+Private nCropFile As Integer
+Private cropKey(1 To NCROPMAX) As String   ' crop file as named in the project (mapped)
+Private cropWM(1 To NCROPMAX) As String    ' its copy with the outlet settings
 Private poeDaily As Boolean            ' the run being written is a POE run: daily summary (.DAY) on
 
 
@@ -577,7 +592,7 @@ End Function
 ' write run slot w's project: weather set s, drain depth dFt, drain spacing spFt (feet)
 Private Sub WriteDesignProject(ByVal w As Integer, ByVal s As Integer, ByVal dFt As Double, ByVal spFt As Double)
     Dim g() As String, i As Long, k As Long, lines As Variant, l As String, sec As String, parts As Variant
-    Dim d As Double, sp As Double
+    Dim d As Double, sp As Double, orig As Variant
     d = dFt * CM_PER_FT
     sp = spFt * CM_PER_FT
     ReDim g(0 To nGen - 1)
@@ -592,8 +607,10 @@ Private Sub WriteDesignProject(ByVal w As Integer, ByVal s As Integer, ByVal dFt
     g(k + 2) = setTempId(s) & " " & setTemp(s)
     SetClimatePeriod g, setY1(s), setM1(s), setY2(s), setM2(s)
     SetPrintout g, poeDaily
+    SetWaterManagement g, runMode
     WriteAllText WorkGenPath(w), Join(g, vbCrLf) & vbCrLf
     lines = SplitLines(prjText)
+    orig = SplitLines(prjText)
     For i = 0 To UBound(lines)
         lines(i) = FitPrjLine(MapText(CStr(lines(i))))
         l = LCase$(Trim$(lines(i)))
@@ -602,6 +619,10 @@ Private Sub WriteDesignProject(ByVal w As Integer, ByVal s As Integer, ByVal dFt
             lines(i) = Left$(lines(i), InStr(lines(i), "=")) & WorkGenPath(w)
         ElseIf sec = "[options]" And Left$(l, 6) = "yield=" Then
             lines(i) = "Yield=1"
+        ElseIf sec = "[analysis]" And Left$(l, 10) = "drainmode=" Then
+            lines(i) = "DrainMode=" & (runMode - 1)
+        ElseIf runMode > 1 And (sec = "[crops]" Or sec = "[cropalias]") And l Like "crop#*=*" Then
+            lines(i) = CropLineWM(MapText(CStr(orig(i))))
         ElseIf sec = "[weather]" And Left$(l, 9) = "rainfall=" Then
             lines(i) = "Rainfall=" & FitName(setRain(s))
         ElseIf sec = "[weather]" And Left$(l, 12) = "temperature=" Then
@@ -1098,8 +1119,11 @@ End Function
 
 '=================================================== runs and slots ====
 ' write slot w's project and start DRAINMOD on it
-Private Sub LaunchJob(ByVal w As Integer, ByVal s As Integer, ByVal d As Double, ByVal sp As Double)
+Private Sub LaunchJob(ByVal w As Integer, ByVal s As Integer, ByVal d As Double, ByVal sp As Double, Optional ByVal mode As Integer = 0)
     Dim op As String
+    If mode = 0 Then mode = wmMode
+    If mode = 0 Then mode = 1
+    runMode = mode
     If wHandle(w) <> 0 Then
         TerminateProcess wHandle(w), 1
         CloseHandle wHandle(w)
@@ -1121,9 +1145,9 @@ Private Sub LaunchJob(ByVal w As Integer, ByVal s As Integer, ByVal d As Double,
 End Sub
 
 ' as LaunchJob, but a failure is noted for the slot; Esc (error 18) is passed on
-Private Sub SafeLaunch(ByVal w As Integer, ByVal s As Integer, ByVal d As Double, ByVal sp As Double)
+Private Sub SafeLaunch(ByVal w As Integer, ByVal s As Integer, ByVal d As Double, ByVal sp As Double, Optional ByVal mode As Integer = 0)
     On Error GoTo Failed
-    LaunchJob w, s, d, sp
+    LaunchJob w, s, d, sp, mode
     Exit Sub
 Failed:
     If Err.Number = 18 Then Err.Raise 18
@@ -1211,11 +1235,12 @@ Private Sub ResultsHeader()
 End Sub
 
 ' write run j (weather set s, depth d, spacing sp) from the yield file just read
-Private Sub RecordJob(ByVal j As Long, ByVal s As Integer, ByVal d As Double, ByVal sp As Double, ByVal note As String)
-    Dim wr As Worksheet, wy As Worksheet, c As Integer, k As Integer, col As Long, q As Integer
+Private Sub RecordJob(ByVal j As Long, ByVal s As Integer, ByVal d As Double, ByVal sp As Double, ByVal note As String, Optional ByVal mode As Integer = 1)
+    Dim wr As Worksheet, wy As Worksheet, c As Integer, k As Integer, col As Long, q As Integer, lbl As String
+    lbl = RunLabel(s, mode)
     Set wr = ThisWorkbook.Worksheets("Results")
     Set wy = ThisWorkbook.Worksheets("Yearly")
-    wr.Cells(j + 1, 1).Value = setName(s)
+    wr.Cells(j + 1, 1).Value = lbl
     wr.Cells(j + 1, 2).Value = d
     wr.Cells(j + 1, 3).Value = sp
     If note = "" Then
@@ -1225,7 +1250,7 @@ Private Sub RecordJob(ByVal j As Long, ByVal s As Integer, ByVal d As Double, By
                 wr.Cells(j + 1, col + q - 1).Value = yAvg(c, q)
             Next q
             For k = 1 To yYears(c)
-                wy.Cells(yearlyRow, 1).Value = setName(s)
+                wy.Cells(yearlyRow, 1).Value = lbl
                 wy.Cells(yearlyRow, 2).Value = d
                 wy.Cells(yearlyRow, 3).Value = sp
                 wy.Cells(yearlyRow, 4).Value = cropName(c)
@@ -1239,18 +1264,199 @@ Private Sub RecordJob(ByVal j As Long, ByVal s As Integer, ByVal d As Double, By
     End If
     With ThisWorkbook.Worksheets("Run Log")
         .Cells(j + 1, 1).Value = j
-        .Cells(j + 1, 2).Value = setName(s)
+        .Cells(j + 1, 2).Value = lbl
         .Cells(j + 1, 3).Value = d
         .Cells(j + 1, 4).Value = sp
         If note = "" Then .Cells(j + 1, 5).Value = "ok" Else .Cells(j + 1, 5).Value = "failed: " & note
     End With
 End Sub
 
+'========================================== drainage water management ====
+' Setup: Free drainage, Controlled drainage or Subirrigation, the dates the
+' outlet is raised and lowered, the raised outlet depth (ft below the surface)
+' and, for subirrigation, the pumping capacity (in/day). As in the County
+' Simulation workbook, the outlet settings go in the "Weir Control" line of
+' copies of the crop files (and in the .gen); DRAINMOD runs the drains as
+' controlled drainage (type 2) or subirrigation (type 3).
+Private Sub ReadWaterManagement()
+    Dim t As String, ev(1 To 4, 1 To 3) As Double, nEv As Integer
+    t = LCase$(Trim$(WMText("WMMode")))
+    If InStr(t, "subirr") > 0 Then
+        wmMode = 3
+    ElseIf InStr(t, "control") > 0 Or InStr(t, "dwm") > 0 Or InStr(t, "manage") > 0 Then
+        wmMode = 2
+    Else
+        wmMode = 1
+    End If
+    wmCompare = IsYes(WMText("WMCompare"))
+    wmPumpCm = 0: wmSched = "": wmRaisedCm = 9999: nCropFile = 0
+    If wmMode = 1 Then Exit Sub
+    ' after harvest to before planting
+    nEv = 0
+    AddWMEvent ev, nEv, "WMRaiseM", "WMRaiseD", "WMLowerM", "WMLowerD", "WMDepth", "outlet raised after harvest", wmMode = 2
+    ' during the growing season
+    AddWMEvent ev, nEv, "WMGRaiseM", "WMGRaiseD", "WMGLowerM", "WMGLowerD", "WMGDepth", "growing-season outlet", wmMode = 3
+    If nEv = 0 Then Err.Raise vbObjectError + 840, "Water management", "Enter when the outlet is raised and lowered, and how deep it is, under Drainage water management on the Setup sheet."
+    wmSched = WeirSchedule(ev, nEv)
+    If wmMode = 3 Then
+        wmPumpCm = CfgOpt("WMPump", 1#) * 2.54
+        If wmPumpCm <= 0 Then Err.Raise vbObjectError + 841, "Water management", "Enter a pumping capacity above zero for subirrigation."
+    End If
+    MakeCropCopies
+End Sub
+
+' text of an optional Setup cell ("" if there is none)
+Private Function WMText(ByVal nm As String) As String
+    On Error Resume Next
+    WMText = CStr(ThisWorkbook.Names(nm).RefersToRange.Value)
+End Function
+
+' one raised period: raise (month, day) to depth, lower (month, day). Blank
+' cells skip the period unless it is required
+Private Sub AddWMEvent(ev() As Double, ByRef nEv As Integer, ByVal rm As String, ByVal rd As String, ByVal lm As String, ByVal ld As String, _
+        ByVal dp As String, ByVal what As String, ByVal required As Boolean)
+    Dim m1 As Double, d1 As Double, m2 As Double, d2 As Double, dFt As Double
+    m1 = CfgOpt(rm, 0): d1 = CfgOpt(rd, 1): m2 = CfgOpt(lm, 0): d2 = CfgOpt(ld, 1): dFt = CfgOpt(dp, -1)
+    If m1 = 0 And m2 = 0 And dFt < 0 Then
+        If required Then Err.Raise vbObjectError + 842, "Water management", "Enter the dates and depth of the " & what & " under Drainage water management on the Setup sheet."
+        Exit Sub
+    End If
+    If m1 < 1 Or m1 > 12 Or m2 < 1 Or m2 > 12 Or m1 <> Int(m1) Or m2 <> Int(m2) Then Err.Raise vbObjectError + 843, "Water management", "The months of the " & what & " must be whole numbers from 1 to 12."
+    If d1 < 1 Or d1 > DaysIn(m1) Or d2 < 1 Or d2 > DaysIn(m2) Or d1 <> Int(d1) Or d2 <> Int(d2) Then Err.Raise vbObjectError + 844, "Water management", "Check the days of the " & what & " (a day of the month)."
+    If dFt < 0 Then Err.Raise vbObjectError + 845, "Water management", "Enter the depth of the " & what & " (ft below the surface)."
+    If m1 = m2 Then Err.Raise vbObjectError + 846, "Water management", "The " & what & " is raised and lowered in the same month; DRAINMOD sets the outlet once a month."
+    ev(nEv + 1, 1) = m1: ev(nEv + 1, 2) = d1: ev(nEv + 1, 3) = dFt * CM_PER_FT
+    ev(nEv + 2, 1) = m2: ev(nEv + 2, 2) = d2: ev(nEv + 2, 3) = WM_LOWERED
+    nEv = nEv + 2
+    If dFt * CM_PER_FT < wmRaisedCm Then wmRaisedCm = dFt * CM_PER_FT
+End Sub
+
+Private Function DaysIn(ByVal m As Double) As Integer
+    DaysIn = Choose(CInt(m), 31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+End Function
+
+' DRAINMOD's 12 monthly outlet settings, 12 x (I2 day, F3.0 depth in cm): from
+' that day of the month the outlet is at that depth. A month with no change
+' keeps the level it had, set from day 1.
+Private Function WeirSchedule(ev() As Double, ByVal nEv As Integer) As String
+    Dim m As Integer, i As Integer, j As Integer, lvl As Double, best As Double, hit As Integer, out As String
+    ' level on 1 January: the last change of the year
+    best = -1
+    For i = 1 To nEv
+        If ev(i, 1) * 100 + ev(i, 2) > best Then best = ev(i, 1) * 100 + ev(i, 2): lvl = ev(i, 3)
+    Next i
+    For m = 1 To 12
+        hit = 0
+        For i = 1 To nEv
+            If ev(i, 1) = m Then
+                If hit > 0 Then Err.Raise vbObjectError + 847, "Water management", "The outlet is changed twice in month " & m & "; DRAINMOD sets the outlet once a month."
+                hit = i
+            End If
+        Next i
+        If hit > 0 Then
+            lvl = ev(hit, 3)
+            out = out & RJ(CStr(CInt(ev(hit, 2))), 2) & RJ(CStr(CLng(lvl)), 3)
+        Else
+            out = out & RJ("1", 2) & RJ(CStr(CLng(lvl)), 3)
+        End If
+    Next m
+    WeirSchedule = out
+End Function
+
+' .gen: drainage-system type, outlet settings and (subirrigation) pumping capacity
+Private Sub SetWaterManagement(g() As String, ByVal mode As Integer)
+    Dim k As Long, t As Variant, j As Integer, out As String
+    k = FindSection(g, "Drainage System Design")
+    If k < 0 Then Exit Sub
+    g(k + 1) = RJ(CStr(mode), 2)
+    If mode = 1 Then Exit Sub
+    If k + 7 > UBound(g) Then Err.Raise vbObjectError + 848, "gen", "The Drainage System Design section of the .gen is shorter than expected."
+    ' line 7 below the title: ditch bottom width, side slope, pumping capacity (cm/day)
+    If mode = 3 Then
+        t = Tokens(g(k + 6))
+        If UBound(t) >= 2 Then
+            t(2) = NumStr(wmPumpCm, 2)
+            out = ""
+            For j = 0 To UBound(t)
+                out = out & RJ(CStr(t(j)), 10)
+            Next j
+            g(k + 6) = out
+        End If
+    End If
+    ' line 8: the 12 monthly outlet settings
+    g(k + 7) = wmSched
+End Sub
+
+' copies of the project's crop files with the outlet settings in their
+' "Weir Control" lines, next to the originals (<crop>_wm.cin)
+Private Sub MakeCropCopies()
+    Dim lines As Variant, i As Long, l As String, sec As String, f As String, c As Variant, k As Long, n As Integer, j As Integer, known As Boolean
+    lines = SplitLines(prjText)
+    For i = 0 To UBound(lines)
+        l = Trim$(lines(i))
+        If Left$(l, 1) = "[" Then
+            sec = LCase$(l)
+        ElseIf (sec = "[crops]" Or sec = "[cropalias]") And LCase$(l) Like "crop#*=*" Then
+            f = MapPath(Trim$(Mid$(l, InStr(l, "=") + 1)))
+            known = False
+            For j = 1 To nCropFile
+                If LCase$(cropKey(j)) = LCase$(f) Then known = True
+            Next j
+            If f <> "" And Not known And nCropFile < NCROPMAX Then
+                If Not FileExists(f) Then Err.Raise vbObjectError + 849, "Water management", "The crop file named in the project was not found: " & f
+                c = SplitLines(ReadAllText(f))
+                For k = 0 To UBound(c)
+                    c(k) = MapText(CStr(c(k)))
+                Next k
+                k = FindSectionV(c, "Weir Control")
+                If k >= 0 And k + 2 <= UBound(c) Then
+                    c(k + 1) = " 1"                 ' the crop's outlet settings are used
+                    c(k + 2) = wmSched
+                End If
+                nCropFile = nCropFile + 1
+                cropKey(nCropFile) = f
+                cropWM(nCropFile) = FolderOf(f) & BaseName(f) & "_wm" & Mid$(f, InStrRev(f, "."))
+                WriteAllText cropWM(nCropFile), Join(c, vbCrLf) & vbCrLf
+            End If
+        End If
+    Next i
+End Sub
+
+Private Function FindSectionV(c As Variant, ByVal title As String) As Long
+    Dim i As Long
+    FindSectionV = -1
+    For i = 0 To UBound(c)
+        If InStr(1, c(i), "***", vbTextCompare) > 0 And InStr(1, c(i), title, vbTextCompare) > 0 Then
+            FindSectionV = i
+            Exit Function
+        End If
+    Next i
+End Function
+
+' a CropN= line of the project, pointing to the crop file's copy
+Private Function CropLineWM(ByVal ln As String) As String
+    Dim f As String, j As Integer
+    CropLineWM = ln
+    f = MapPath(Trim$(Mid$(ln, InStr(ln, "=") + 1)))
+    For j = 1 To nCropFile
+        If LCase$(cropKey(j)) = LCase$(f) Then CropLineWM = Left$(ln, InStr(ln, "=")) & FitName(cropWM(j))
+    Next j
+End Function
+
+Private Function ModeName(ByVal mode As Integer) As String
+    ModeName = Choose(mode, "free drainage", "controlled drainage", "subirrigation")
+End Function
+
+' weather set and, with drainage water management, the type of drainage
+Private Function RunLabel(ByVal s As Integer, ByVal mode As Integer) As String
+    If wmMode > 1 Then RunLabel = setName(s) & " + " & ModeName(mode) Else RunLabel = setName(s)
+End Function
+
 '=========================================================== the run ====
 Public Sub RunDesign()
     Dim depths() As Double, spaces() As Double, nd As Integer, ns As Integer, s As Integer, di As Integer, si As Integer
     Dim nJobs As Long, j As Long, w As Integer, nb As Integer, c As Integer, q As Integer, h As Double
-    Dim jSet() As Integer, jDep() As Double, jSp() As Double, baseY() As Double
+    Dim jSet() As Integer, jDep() As Double, jSp() As Double, baseY() As Double, jMode() As Integer, nm As Integer, m As Integer, wmNote As String
     Dim msg As String, note As String, parNote As String, errText As String, skipped As String
     Dim started As Boolean, ok As Boolean, nFail As Long, t0 As Date
     On Error GoTo Failed
@@ -1272,17 +1478,28 @@ Public Sub RunDesign()
     Next di
     nd = j
     If nd = 0 Then Err.Raise vbObjectError + 830, "Range", "Every drain depth is at or below the impermeable layer (" & NumStr(h / CM_PER_FT, 2) & " ft)."
-    ' runs in chart order: weather set, then depth, then spacing
-    nJobs = CLng(nSet) * nd * ns
-    ReDim jSet(1 To nJobs): ReDim jDep(1 To nJobs): ReDim jSp(1 To nJobs)
+    ReadWaterManagement
+    nm = 1
+    If wmMode > 1 And wmCompare Then nm = 2
+    If wmMode > 1 Then
+        For di = 1 To nd
+            If wmRaisedCm >= depths(di) * CM_PER_FT - 0.5 Then wmNote = wmNote & IIf(wmNote = "", "", ", ") & depths(di)
+        Next di
+    End If
+    ' runs in chart order: weather set, then water management, then depth, then spacing
+    nJobs = CLng(nSet) * nm * nd * ns
+    ReDim jSet(1 To nJobs): ReDim jDep(1 To nJobs): ReDim jSp(1 To nJobs): ReDim jMode(1 To nJobs)
     j = 0
     For s = 1 To nSet
-        For di = 1 To nd
-            For si = 1 To ns
-                j = j + 1
-                jSet(j) = s: jDep(j) = depths(di): jSp(j) = spaces(si)
-            Next si
-        Next di
+        For m = 1 To nm
+            For di = 1 To nd
+                For si = 1 To ns
+                    j = j + 1
+                    jSet(j) = s: jDep(j) = depths(di): jSp(j) = spaces(si)
+                    If nm = 2 And m = 1 Then jMode(j) = 1 Else jMode(j) = wmMode
+                Next si
+            Next di
+        Next m
     Next s
     StartSheets
     ThisWorkbook.Worksheets("Setup").Activate
@@ -1292,7 +1509,7 @@ Public Sub RunDesign()
 
     ' ---- the first run alone: finds the yield file and the crops
     SetStatus "Run 1 of " & nJobs & " ..."
-    LaunchJob 1, jSet(1), jDep(1), jSp(1)
+    LaunchJob 1, jSet(1), jDep(1), jSp(1), jMode(1)
     WaitRuns 1
     If wFail(1) <> "" Then Err.Raise vbObjectError + 831, "DRAINMOD", wFail(1)
     FindYieldFile
@@ -1303,7 +1520,7 @@ Public Sub RunDesign()
         cropName(c) = yName(c)
     Next c
     ResultsHeader
-    RecordJob 1, jSet(1), jDep(1), jSp(1), ""
+    RecordJob 1, jSet(1), jDep(1), jSp(1), "", jMode(1)
     ReDim baseY(1 To nCrop, 1 To 4)
     For c = 1 To nCrop
         For q = 1 To 4
@@ -1323,7 +1540,7 @@ Public Sub RunDesign()
     If nWork > 1 And nJobs > 1 Then
         SetStatus "Checking " & nWork & " DRAINMOD runs side by side ..."
         For w = 1 To nWork
-            SafeLaunch w, jSet(1), jDep(1), jSp(1)
+            SafeLaunch w, jSet(1), jDep(1), jSp(1), jMode(1)
         Next w
         WaitRuns nWork
         ok = True
@@ -1353,7 +1570,7 @@ Public Sub RunDesign()
         nb = nWork
         If nb > nJobs - j Then nb = nJobs - j
         For w = 1 To nb
-            SafeLaunch w, jSet(j + w), jDep(j + w), jSp(j + w)
+            SafeLaunch w, jSet(j + w), jDep(j + w), jSp(j + w), jMode(j + w)
         Next w
         SetStatus "Run " & (j + 1) & IIf(nb > 1, "-" & (j + nb), "") & " of " & nJobs & IIf(nWork > 1, " (" & nWork & " side by side)", "") & _
             ";  failed runs " & nFail & ";  elapsed " & Format$(Now - t0, "h:nn:ss") & "  (press Esc to stop)"
@@ -1361,7 +1578,7 @@ Public Sub RunDesign()
         For w = 1 To nb
             note = CollectYield(w)
             If note <> "" Then nFail = nFail + 1
-            RecordJob j + w, jSet(j + w), jDep(j + w), jSp(j + w), note
+            RecordJob j + w, jSet(j + w), jDep(j + w), jSp(j + w), note, jMode(j + w)
         Next w
         j = j + nb
         Cfg("RunsDone").Value = j
@@ -1375,6 +1592,7 @@ Finish:
     msg = msg & "."
     If skipped <> "" Then msg = msg & " Drain depths at or below the impermeable layer (" & NumStr(ImpDepth(genLines) / CM_PER_FT, 2) & " ft) were left out: " & skipped & " ft."
     If parNote <> "" Then msg = msg & " " & parNote
+    If wmNote <> "" Then msg = msg & " The raised outlet is not above the drains at drain depth " & wmNote & " ft, so those runs are the same as free drainage."
     If Not wTracked(1) Then msg = msg & " (Excel could not follow the DRAINMOD runs directly, so it waited for each yield file to be finished.)"
     SetStatus msg
     Application.StatusBar = False
@@ -1423,7 +1641,8 @@ Public Sub DrawCharts()
     Dim wr As Worksheet, wc As Worksheet, last As Long, lastCol As Long, nc As Integer, c As Integer
     Dim r As Long, r0 As Long, co As ChartObject, sr As Series, col As Long, title As String
     Dim depList(1 To 200) As Double, nDep As Integer, setList(1 To 50) As String, nSets As Integer
-    Dim i As Integer, di As Integer, sIdx As Integer, pal As Variant, clr As Long
+    Dim i As Integer, di As Integer, sIdx As Integer, pal As Variant, clr As Long, lbl As String, managed As Boolean
+    Dim wxList(1 To 50) As String, nWx As Integer
     Dim comp As Integer, compTitle As Variant, compAxis As Variant
     Set wr = ThisWorkbook.Worksheets("Results")
     Set wc = ThisWorkbook.Worksheets("Charts")
@@ -1449,6 +1668,12 @@ Public Sub DrawCharts()
             If setList(i) = CStr(wr.Cells(r, 1).Value) Then sIdx = i
         Next i
         If sIdx = 0 And nSets < 50 Then nSets = nSets + 1: setList(nSets) = CStr(wr.Cells(r, 1).Value)
+        lbl = WxPart(CStr(wr.Cells(r, 1).Value))
+        sIdx = 0
+        For i = 1 To nWx
+            If wxList(i) = lbl Then sIdx = i
+        Next i
+        If sIdx = 0 And nWx < 50 Then nWx = nWx + 1: wxList(nWx) = lbl
     Next r
     ' blue, red, green, purple, aqua, orange, ... (Excel's classic series colours)
     pal = Array(RGB(79, 129, 189), RGB(192, 80, 77), RGB(155, 187, 89), RGB(128, 100, 162), _
@@ -1475,9 +1700,11 @@ Public Sub DrawCharts()
                 For i = 1 To nDep
                     If depList(i) = wr.Cells(r0, 2).Value Then di = i
                 Next i
-                For i = 1 To nSets
-                    If setList(i) = CStr(wr.Cells(r0, 1).Value) Then sIdx = i
+                lbl = CStr(wr.Cells(r0, 1).Value)
+                For i = 1 To nWx
+                    If wxList(i) = WxPart(lbl) Then sIdx = i
                 Next i
+                managed = (InStr(lbl, " + ") > 0 And InStr(lbl, "free drainage") = 0)
                 clr = pal((di - 1) Mod 8)
                 Set sr = .SeriesCollection.NewSeries
                 ' the legend shows the drain depth (ft), and the weather set when there are several
@@ -1496,6 +1723,12 @@ Public Sub DrawCharts()
                 sr.MarkerSize = 7
                 sr.MarkerForegroundColor = clr
                 sr.MarkerBackgroundColor = clr
+                ' controlled drainage / subirrigation: square open markers, dotted line
+                If managed Then
+                    sr.MarkerStyle = xlMarkerStyleSquare
+                    sr.MarkerBackgroundColor = RGB(255, 255, 255)
+                    If sIdx > 1 Then sr.Format.Line.DashStyle = msoLineDashDot Else sr.Format.Line.DashStyle = msoLineRoundDot
+                End If
                 r = r + 1
             Loop
             .HasTitle = True
@@ -1510,6 +1743,11 @@ Public Sub DrawCharts()
         StyleChart co
     Next c
 End Sub
+
+' the weather-set part of a Results label ("Current + controlled drainage" -> "Current")
+Private Function WxPart(ByVal lbl As String) As String
+    If InStr(lbl, " + ") > 0 Then WxPart = Left$(lbl, InStr(lbl, " + ") - 1) Else WxPart = lbl
+End Function
 
 ' the look of the yield charts: yield axis up to 100 by 10 (lower end automatic), spacing axis from 0,
 ' light gray gridlines both ways, bold dark-gray text, blue border
@@ -1921,11 +2159,12 @@ Public Sub RunPOE()
     h = ImpDepth(genLines)
     If dFt * CM_PER_FT >= h Then Err.Raise vbObjectError + 900, "POE", "The drain depth for the POE analysis (" & dFt & _
         " ft) must be above the impermeable layer (" & NumStr(h / CM_PER_FT, 2) & " ft)."
+    ReadWaterManagement
     ThisWorkbook.Worksheets(POE_DATA).Cells.Clear
     yldFolder = "": yldFixed = ""
     poeDaily = True
     For s = 1 To nSet
-        SetStatus "POE analysis: DRAINMOD run " & s & " of " & nSet & " (" & setName(s) & " weather, drain depth " & dFt & _
+        SetStatus "POE analysis: DRAINMOD run " & s & " of " & nSet & " (" & setName(s) & " weather, " & ModeName(wmMode) & ", drain depth " & dFt & _
             " ft, spacing " & spFt & " ft) ...  (press Esc to stop)"
         ClearOldDaily
         LaunchJob 1, s, dFt, spFt
@@ -1941,7 +2180,7 @@ Public Sub RunPOE()
     With ThisWorkbook.Worksheets(POE_SHEET)
         .Range("POEDepthUsed").Value = dFt
         .Range("POESpaceUsed").Value = spFt
-        .Range("POERunInfo").Value = "DRAINMOD runs of " & BaseName(CStr(Cfg("PrjFile").Value)) & ".prj, " & Format$(Now, "yyyy-mm-dd hh:nn")
+        .Range("POERunInfo").Value = "DRAINMOD runs of " & BaseName(CStr(Cfg("PrjFile").Value)) & ".prj (" & ModeName(wmMode) & "), " & Format$(Now, "yyyy-mm-dd hh:nn")
     End With
     Application.EnableEvents = False
     PoeCalculate True
