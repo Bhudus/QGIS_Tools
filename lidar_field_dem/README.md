@@ -14,7 +14,7 @@ Processing: keep ground points (ASPRS class 2 by default) → crop → reproject
 - The **PDAL** command-line program (`pdal` / `pdal.exe`). With OSGeo4W it is in `C:\OSGeo4W\bin`. Check with `pdal --version` in the OSGeo4W Shell.
 
 ## Install
-1. Download [`lidar_field_dem.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/lidar_field_dem/lidar_field_dem.zip).
+1. Download [`lidar_field_dem.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/lidar_field_dem-v0.4.5/lidar_field_dem.zip).
 2. In QGIS: **Plugins → Manage and Install Plugins… → Install from ZIP**.
 3. Choose `lidar_field_dem.zip`, click **Install Plugin**.
 4. Click the toolbar button (or **Raster → LiDAR Field DEM → Find LiDAR collections and build DEM…**).

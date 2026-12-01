@@ -4,7 +4,7 @@ Creates a print layout of the current map in one step. Supply a print layout tem
 
 ## Install
 
-1. Download [`layout_from_template.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/layout_from_template/layout_from_template.zip).
+1. Download [`layout_from_template.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/layout_from_template-v1.4.0/layout_from_template.zip).
 2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Choose `layout_from_template.zip` and click **Install Plugin**.
 4. QGIS may warn that installing plugins from ZIP can be unsafe. Accept the warning to continue.

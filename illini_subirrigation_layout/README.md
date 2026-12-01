@@ -19,7 +19,7 @@ Requires QGIS 3.34 LTR or newer. Uses only QGIS, GDAL and numpy.
 
 ## Install
 
-1. Download [`illini_subirrigation_layout.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/illini_subirrigation_layout/illini_subirrigation_layout.zip).
+1. Download [`illini_subirrigation_layout.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/illini_subirrigation_layout-v0.5.3/illini_subirrigation_layout.zip).
 2. In QGIS: **Plugins ▸ Manage and Install Plugins ▸ Install from ZIP**.
 3. Pick `illini_subirrigation_layout.zip` and install. (Enable *Show also
    experimental plugins* under Settings if QGIS hides it.)

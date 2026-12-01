@@ -1,7 +1,7 @@
 # DRAINMOD Calibration
 
 **Workbook:** `DRAINMOD_Calibration.xlsm` · Version 1.4 ·
-[download zip](https://github.com/Bhudus/QGIS_Tools/raw/main/spreadsheets/drainmod_calibration/drainmod_calibration.zip)
+[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_calibration-v1.4/drainmod_calibration.zip)
 
 Calibrates a DRAINMOD project to measured daily drain flow, water table depth or both,
 by maximizing the Kling-Gupta efficiency (KGE). The search is Dynamically Dimensioned

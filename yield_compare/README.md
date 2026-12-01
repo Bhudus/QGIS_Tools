@@ -3,7 +3,7 @@
 Compares crop yields from two or more yield-monitor point layers (up to 8 fields, years or treatments), and checks whether yield drops midway between tile drains. Started as a QGIS 3.22+ / QGIS 4 port of the University of Illinois VB6 + MapWinGIS **Yield Statistics** program (`prjYields.vbp`).
 
 ## Install
-1. Download [`yield_compare.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/yield_compare/yield_compare.zip).
+1. Download [`yield_compare.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/yield_compare-v0.5.1/yield_compare.zip).
    In QGIS: **Plugins → Manage and Install Plugins… → Install from ZIP**, then choose the zip.
 2. Open it from **Vector → Tile Drainage → Compare Field Yields…** or the toolbar icon.
 

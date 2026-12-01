@@ -1,7 +1,7 @@
 # County Simulations
 
 **Workbook:** `County_Simulations.xlsm` · Version 2.2.1 ·
-[download zip](https://github.com/Bhudus/QGIS_Tools/raw/main/spreadsheets/county_simulations/county_simulations.zip)
+[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/county_simulations-v2.2.1/county_simulations.zip)
 
 Runs DRAINMOD for a county and soil over a range of drain depths and spacings, for
 observed weather or for projected (future) climate, and charts corn and soybean relative

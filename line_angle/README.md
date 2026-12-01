@@ -11,7 +11,7 @@ angle (counter-clockwise from east) to the compass azimuth (clockwise from
 north) that Tile Drainage Layout uses.
 
 ## Install
-1. Download [`line_angle.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/line_angle/line_angle.zip).
+1. Download [`line_angle.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/line_angle-v2.0.0/line_angle.zip).
 2. In QGIS: **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Choose `line_angle.zip`, click **Install Plugin**. It replaces Line Angle if
    that is installed (the plugin keeps its folder name, `line_angle`).

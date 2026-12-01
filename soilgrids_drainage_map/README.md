@@ -6,7 +6,7 @@ SoilGrids values are machine-learning predictions on a 250 m grid, not mapped so
 
 ## Install
 
-1. Download [`soilgrids_drainage_map.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/soilgrids_drainage_map/soilgrids_drainage_map.zip).
+1. Download [`soilgrids_drainage_map.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/soilgrids_drainage_map-v0.5.0/soilgrids_drainage_map.zip).
 2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Choose `soilgrids_drainage_map.zip` and click **Install Plugin**.
 4. QGIS may warn that installing plugins from ZIP can be unsafe. Accept the warning to continue.

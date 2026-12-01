@@ -1,7 +1,7 @@
 # Tile Slopes
 
 **Workbook:** `TileSlopes.xlsm` · Version 2 ·
-[download zip](https://github.com/Bhudus/QGIS_Tools/raw/main/spreadsheets/tile_slopes/tile_slopes.zip)
+[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/tile_slopes-v2/tile_slopes.zip)
 
 Sets the tile elevation along a main or a lateral from the ground profile, keeping the
 tile within the depth and slope limits, and charts surface, depth limits and tile.

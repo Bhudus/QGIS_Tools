@@ -12,7 +12,7 @@ GDAL and numpy.
 
 ## Install
 
-1. Download [`crop_history.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/crop_history/crop_history.zip).
+1. Download [`crop_history.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/crop_history-v0.1.0/crop_history.zip).
 2. In QGIS: **Plugins ▸ Manage and Install Plugins ▸ Install from ZIP**, then pick
    the zip. (Enable *Show also experimental plugins* under Settings if QGIS hides it.)
 3. Run it from the toolbar button, **Vector → Tile Drainage**, **Raster → Tile

@@ -1,7 +1,7 @@
 # Illinois Drain Spacing Calculator
 
 **Workbook:** `Illinois_Drain_Spacing.xlsm` · Version 1 ·
-[download zip](https://github.com/Bhudus/QGIS_Tools/raw/main/spreadsheets/illinois_drain_spacing/illinois_drain_spacing.zip)
+[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/illinois_drain_spacing-v1/illinois_drain_spacing.zip)
 
 Drain spacing for Illinois soils. Pick a soil and the workbook fills in its drainage group,
 hydraulic conductivity, drainable porosity and profile depth from a table of 237 Illinois

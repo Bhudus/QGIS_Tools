@@ -1,7 +1,7 @@
 # Economic Analysis
 
 **Workbook:** `Economic_Analysis.xlsm` · Version 1 ·
-[download zip](https://github.com/Bhudus/QGIS_Tools/raw/main/spreadsheets/economic_analysis/economic_analysis.zip)
+[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/economic_analysis-v1/economic_analysis.zip)
 
 After-tax economic analysis of a drainage system, per acre, converted from the Visual Basic
 program Econ_Analysis. From the cost of the system, the yield increases and crop prices, it gives

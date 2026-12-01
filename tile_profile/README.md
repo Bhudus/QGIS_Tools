@@ -11,7 +11,7 @@ Requires QGIS 3.34 LTR or newer. Uses only QGIS.
 
 ## Install
 
-1. Download [`tile_profile.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/tile_profile/tile_profile.zip).
+1. Download [`tile_profile.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/tile_profile-v0.9.0/tile_profile.zip).
 2. In QGIS: **Plugins ▸ Manage and Install Plugins ▸ Install from ZIP**.
 3. Pick `tile_profile.zip` and install. (Enable *Show also experimental
    plugins* under Settings if QGIS hides it.)

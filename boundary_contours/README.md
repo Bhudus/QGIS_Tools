@@ -9,7 +9,7 @@ Contour lines from a DEM, like **Raster ▸ Extraction ▸ Contour**, plus:
 - **Auto-style**: index lines are drawn thicker and labelled with their elevation. Intermediate lines are thin.
 
 ## Install
-1. Download [`boundary_contours.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/boundary_contours/boundary_contours.zip).
+1. Download [`boundary_contours.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/boundary_contours-v1.3.0/boundary_contours.zip).
 2. In QGIS: **Plugins ▸ Manage and Install Plugins ▸ Install from ZIP**.
 3. Choose `boundary_contours.zip` and click **Install Plugin**.
 

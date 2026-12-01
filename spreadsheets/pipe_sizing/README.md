@@ -1,7 +1,7 @@
 # Pipe Sizing
 
 **Workbook:** `Pipe_Sizing.xlsm` · Version 1 ·
-[download zip](https://github.com/Bhudus/QGIS_Tools/raw/main/spreadsheets/pipe_sizing/pipe_sizing.zip)
+[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/pipe_sizing-v1/pipe_sizing.zip)
 
 Drain pipe sizing with Manning's equation for a pipe flowing full, with an optional layer of
 sediment in the bottom of the pipe. Give any two of tile size, slope, flow rate, velocity and

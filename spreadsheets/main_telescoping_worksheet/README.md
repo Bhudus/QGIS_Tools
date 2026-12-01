@@ -1,7 +1,7 @@
 # Main Telescoping Worksheet
 
 **Workbook:** `Main_Telescoping_Worksheet.xlsm` · Version 1.2 ·
-[download zip](https://github.com/Bhudus/QGIS_Tools/raw/main/spreadsheets/main_telescoping_worksheet/main_telescoping_worksheet.zip)
+[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/main_telescoping_worksheet-v1.2/main_telescoping_worksheet.zip)
 
 Sizes each section of a telescoping main (M1, M2, …, from the upper end down) from the
 flow it carries, and gives the actual and nominal pipe size of each section.

@@ -71,7 +71,7 @@ defaults to latitude and longitude truncated to 0.1°, e.g. 35.78, −78.68 →
 
 ## Install
 
-1. Download [`drainmod_climate.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/drainmod_climate/drainmod_climate.zip).
+1. Download [`drainmod_climate.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_climate-v0.3.1/drainmod_climate.zip).
 2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Choose `drainmod_climate.zip` and click **Install Plugin**.
 4. QGIS may warn that installing plugins from ZIP can be unsafe. Accept the warning to continue.

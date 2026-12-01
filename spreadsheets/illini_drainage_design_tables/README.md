@@ -1,7 +1,7 @@
 # Illini Drainage Design Tables and Calculators
 
 **Workbook:** `Illini_Drainage_Design_Tables_and_Calculators.xlsm` · Version 3 ·
-[download zip](https://github.com/Bhudus/QGIS_Tools/raw/main/spreadsheets/illini_drainage_design_tables/illini_drainage_design_tables.zip)
+[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/illini_drainage_design_tables-v3/illini_drainage_design_tables.zip)
 
 Drainage design tables and small calculators, one per sheet, converted from the University of
 Illinois Agricultural Engineering (AGENG) Visual Basic programs. Values and equations are

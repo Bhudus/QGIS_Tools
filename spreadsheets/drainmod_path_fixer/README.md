@@ -1,7 +1,7 @@
 # DRAINMOD Path Fixer
 
 **Workbook:** `DRAINMOD_PathFixer.xlsm` · Version 1 ·
-[download zip](https://github.com/Bhudus/QGIS_Tools/raw/main/spreadsheets/drainmod_path_fixer/drainmod_path_fixer.zip)
+[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_path_fixer-v1/drainmod_path_fixer.zip)
 
 Points a moved or copied DRAINMOD project at where it is now. DRAINMOD writes full paths
 into a project's .prj and .gen and into some input files (.cin crop files, .dmn, .dmp,

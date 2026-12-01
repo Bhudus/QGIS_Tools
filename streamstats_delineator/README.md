@@ -24,7 +24,7 @@ Right-click a layer › *Make Permanent* to save it.
 
 ## Install
 
-1. Download [`streamstats_delineator.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/streamstats_delineator/streamstats_delineator.zip).
+1. Download [`streamstats_delineator.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/streamstats_delineator-v0.3.0/streamstats_delineator.zip).
 2. QGIS › *Plugins › Manage and Install Plugins › Install from ZIP*, choose the
    zip and install.
 3. A toolbar button (blue basin, red outlet) appears. Settings are under

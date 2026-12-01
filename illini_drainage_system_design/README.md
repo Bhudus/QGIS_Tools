@@ -57,7 +57,7 @@ To re-bury a layout after changing it (moving, adding or deleting pipes):
 Every line is treated as drained tile, as in the layout. The pipes are rebuilt from the outlet up the longest branches; the lines nothing drains into come out as laterals (`kind`), as in the layout. Where the longest branch runs up a drawn lateral, that lateral carries on the main or submain and the rest of the line it joined becomes a lateral.
 
 ## Install
-Download [`illini_drainage_system_design.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/illini_drainage_system_design/illini_drainage_system_design.zip), then in QGIS use
+Download [`illini_drainage_system_design.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/illini_drainage_system_design-v3.0.4/illini_drainage_system_design.zip), then in QGIS use
 `Plugins → Manage and Install Plugins → Install from ZIP`, choose `illini_drainage_system_design.zip`, tick the plugin.
 Requires QGIS ≥ 3.16. No SAGA or other add-on Processing provider is needed.
 If the earlier **Illini System Design** plugin is installed, uninstall it first; this version replaces it.

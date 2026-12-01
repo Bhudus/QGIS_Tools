@@ -11,7 +11,7 @@ Requires QGIS 3.34 LTR or newer. Uses only QGIS, GDAL and numpy.
 
 ## Install
 
-1. Download [`water_management_zones.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/water_management_zones/water_management_zones.zip).
+1. Download [`water_management_zones.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/water_management_zones-v0.1.0/water_management_zones.zip).
 2. In QGIS: **Plugins ▸ Manage and Install Plugins ▸ Install from ZIP**.
 3. Pick the zip and install. (Enable *Show also experimental plugins* under
    Settings if QGIS hides it.)

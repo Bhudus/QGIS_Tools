@@ -15,7 +15,7 @@ Requires QGIS 3.34 LTR or newer. Uses only QGIS, GDAL and numpy.
 
 ## Install
 
-1. Download [`illini_subsurface_drain_layout.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/illini_subsurface_drain_layout/illini_subsurface_drain_layout.zip).
+1. Download [`illini_subsurface_drain_layout.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/illini_subsurface_drain_layout-v0.23.3/illini_subsurface_drain_layout.zip).
 2. In QGIS: **Plugins ▸ Manage and Install Plugins ▸ Install from ZIP**.
 3. Pick `illini_subsurface_drain_layout.zip` and install. (Enable *Show also
    experimental plugins* under Settings if QGIS hides it.)

@@ -15,7 +15,7 @@ Requires QGIS 3.34 LTR or newer. Uses only QGIS.
 
 ## Install
 
-1. Download [`tile_size_calculator.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/tile_size_calculator/tile_size_calculator.zip).
+1. Download [`tile_size_calculator.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/tile_size_calculator-v0.2.3/tile_size_calculator.zip).
 2. In QGIS: **Plugins ▸ Manage and Install Plugins… ▸ Install from ZIP**, choose
    the file and click **Install Plugin**.
 3. Open it with the toolbar button, **Plugins ▸ Tile Size Calculator** or

@@ -1,7 +1,7 @@
 # Tile Outlet Flows
 
 **Workbook:** `TileOutletFlows.xlsm` · Version 1 ·
-[download zip](https://github.com/Bhudus/QGIS_Tools/raw/main/spreadsheets/tile_outlet_flows/tile_outlet_flows.zip)
+[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/tile_outlet_flows-v1/tile_outlet_flows.zip)
 
 Gives the flow from a tile drainage system for each of a column of stream depths, from the
 rating curve of the QGIS plugin [Tile Outlet Submergence](../../tile_outlet_submergence/),

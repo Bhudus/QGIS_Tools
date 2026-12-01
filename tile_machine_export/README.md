@@ -8,7 +8,7 @@ Requires QGIS 3.34 LTR or newer. Uses only QGIS and numpy.
 
 ## Install
 
-1. Download [`tile_machine_export.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/tile_machine_export/tile_machine_export.zip).
+1. Download [`tile_machine_export.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/tile_machine_export-v0.1.0/tile_machine_export.zip).
 2. In QGIS: **Plugins ▸ Manage and Install Plugins ▸ Install from ZIP**, then pick
    the zip. (Enable *Show also experimental plugins* under Settings if QGIS hides it.)
 3. Run it from the toolbar button, **Vector → Tile Drainage**, **Raster → Tile

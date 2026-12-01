@@ -12,7 +12,7 @@ Maps the depressions and laylines (flow channels) in a field from a LiDAR DEM, f
 - A bare-earth DEM of the field. The **LiDAR Field DEM** plugin builds one from ISGS or USGS 3DEP LiDAR, with the filled DEM as well.
 
 ## Install
-1. Download [`depressions_laylines.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/depressions_laylines/depressions_laylines.zip).
+1. Download [`depressions_laylines.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/depressions_laylines-v0.4.0/depressions_laylines.zip).
 2. In QGIS: **Plugins → Manage and Install Plugins… → Install from ZIP**, choose the zip, click **Install Plugin**.
 3. Click the toolbar button, or **Raster → Depressions and Laylines → Depressions and laylines for a field…**, or Processing Toolbox → *Depressions and Laylines → Subsurface drainage*.
 

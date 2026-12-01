@@ -8,7 +8,7 @@ Requires QGIS 3.34 LTR or newer. Uses only QGIS, GDAL and numpy.
 
 ## Install
 
-1. Download [`field_runon.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/field_runon/field_runon.zip).
+1. Download [`field_runon.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/field_runon-v0.1.0/field_runon.zip).
 2. In QGIS: **Plugins ▸ Manage and Install Plugins ▸ Install from ZIP**, then pick
    the zip. (Enable *Show also experimental plugins* under Settings if QGIS hides it.)
 3. Run it from the toolbar button, **Vector → Tile Drainage**, **Raster → Tile

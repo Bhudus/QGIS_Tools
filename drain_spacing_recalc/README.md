@@ -9,7 +9,7 @@ It works offline, from the Ksat values stored on each soil polygon.
 
 ## Install
 
-1. Download [`drain_spacing_recalc.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/drain_spacing_recalc/drain_spacing_recalc.zip).
+1. Download [`drain_spacing_recalc.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/drain_spacing_recalc-v0.3.0/drain_spacing_recalc.zip).
 2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Choose `drain_spacing_recalc.zip` and click **Install Plugin**.
 4. QGIS may warn that installing plugins from ZIP can be unsafe. Accept the warning to continue.
