@@ -1,0 +1,35 @@
+# Attach every tool zip to a GitHub release so its downloads are counted,
+# and point the download links on the site and in the READMEs at the release.
+name: Release downloads
+
+on:
+  push:
+    branches: [main]
+    paths: ["**.zip", "index.html", "**.md", ".github/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-downloads
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish changed zips and update links
+        id: rel
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 .github/scripts/release_downloads.py
+      - name: Commit updated links
+        if: steps.rel.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Download links point to the latest releases"
+          git pull --rebase origin main
+          git push origin HEAD:main
