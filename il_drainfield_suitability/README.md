@@ -1,0 +1,86 @@
+# Illinois Drainfield Suitability (QGIS plugin)
+
+This plugin adds a Processing tool that screens for areas where a septic
+**seepage bed** could meet the Illinois Private Sewage Disposal Code
+(77 Ill. Adm. Code 905). The tool is
+**Processing Toolbox → Illinois drainfield suitability → Illinois drainfield suitability (77 IAC 905)**.
+
+It is a screening tool only. Before a site can be permitted it still needs a
+soil investigation by a qualified person (905.55), and the local health
+department's permit decides the actual site. Many county ordinances add
+larger setbacks, reserve areas or other rules, so check yours.
+
+## Install
+
+1. Download [`il_drainfield_suitability.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/il_drainfield_suitability/il_drainfield_suitability.zip).
+2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**.
+3. Choose `il_drainfield_suitability.zip` and click **Install Plugin**.
+4. QGIS may warn that installing plugins from ZIP can be unsafe. Accept the warning to continue.
+5. If the tool doesn't show up in the Processing Toolbox, restart QGIS.
+
+The plugin works with QGIS 3.16 and later, including QGIS 4 (Qt6).
+
+## What it checks
+
+| Check | Rule used | Code reference |
+|---|---|---|
+| Soil suitability | Design Groups I and XIII, a loading rate of 0, or a perc time under 18 or over 360 min are rejected | Illus. M Exh. A; Illus. H Exh. A |
+| Field size per bedroom | Group II 200 sq ft … Group XII 1,000 sq ft. Perc basis: 200–385 sq ft. Loading-rate basis: 200 gpd ÷ rate | Illus. M, Illus. H, Illus. A |
+| Seepage bed size | 1.5 × the field area × number of bedrooms. Commercial: gpd ÷ rate × 1.5. Optional county reserve % is added on top | 905.60(e) |
+| Vertical separation | (limiting-layer depth − bed-bottom depth) must be ≥ 3 ft for Groups I–VI or rates > 0.62 gal/sq ft/day, and ≥ 2 ft otherwise | 905.60(a)(7) |
+| Setbacks (defaults, ft) | Well / cistern / suction line 75 · pressure water line 25 · lake, stream, in-ground pool 25 · dwelling 10 · property line 5 · artificial drain 10 | Illus. D, "Subsurface Seepage System" row |
+| Texture flag | Sand and gravel textures are flagged, because the Illus. D setbacks cover clay, silt and loam only | Illus. D note 1 |
+| Slope (optional) | User-set limit. The state code sets no slope limit for beds; 10% applies only to fill placement | 905.60(a)(9) |
+
+## Inputs
+
+- **Soils layer (required).** A polygon layer in a **projected** CRS, such as
+  NAD83 / Illinois East (ftUS) or West, or UTM 16N. Its attribute table needs
+  a field holding one of these:
+  - the Illinois Design Group, as `VII`, `7` or `Group VII` (`NR` is rejected)
+  - a loading rate in gal/sq ft/day, from the Illustration M Exhibit B key
+  - a perc time: minutes for the last 6 inches to fall. Since 2014 this is
+    informational only, and the output flags it.
+- **Depth to limiting layer (strongly recommended).** The shallowest of the
+  seasonal high water table, bedrock, fragipan or dense till, in inches, feet
+  or cm. If you leave it out, vertical separation is not checked and the log
+  warns you.
+  - From SSURGO you can use the minimum of `wtdepannmin` (cm) and
+    `brockdepmin` (cm), and of the restriction depth if you have it. Build
+    the field with the Field Calculator, for example
+    `min("wtdepannmin", "brockdepmin")`.
+- **Planned bed-bottom depth.** Default 24 in below grade.
+- **Texture field (optional).** Used for the sand/gravel flag.
+- **Bedrooms**, or a **commercial design flow** in gal/day.
+- **Optional layers:** study area, parcels, wells, water lines, surface water
+  and pools, dwellings, artificial drains, and an "other exclusions" layer
+  (floodplain, easements, driveways). Each layer has its own setback distance.
+- **DEM plus maximum slope %** (optional).
+
+## Outputs
+
+- **Candidate seepage bed areas.** One polygon per contiguous piece, split
+  by parcel. Fields:
+  - `sqft_br`, `load_rate`
+  - `req_sep_in`, `limit_in`, `avail_sep` (inches)
+  - `req_sqft`: the bed bottom area needed
+  - `area_sqft`: the polygon's area
+  - `big_enough`: 1 or 0
+  - `flags`
+- **Rejected soil units.** Each one lists the reason it was rejected.
+- **Setback exclusion zones.** The merged buffers.
+
+"Drop areas narrower than" (default 10 ft) removes slivers that a bed
+couldn't fit into. `big_enough` compares total area only, so look at the
+polygon's shape before relying on it.
+
+## Limitations
+
+- The rating is done per soil map unit. A bed is never sized across two
+  different soils.
+- SSURGO map units are mapped at 1:12,000–1:24,000 scale, which is too coarse
+  for siting a bed. Use the result to choose where to dig soil pits, not to
+  replace them.
+- The tables are transcribed from 77 IAC 905 Appendix A as amended at 37 Ill.
+  Reg. 14994 (eff. Aug 28, 2013). If the code is amended, edit `rules.py`
+  (all tables are at the top of that file).

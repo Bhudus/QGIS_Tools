@@ -1,0 +1,20 @@
+[general]
+name=Illinois Drainfield Suitability
+qgisMinimumVersion=3.16
+qgisMaximumVersion=4.99
+supportsQt6=True
+description=Screens for suitable septic seepage bed sites under the Illinois Private Sewage Disposal Code (77 Ill. Adm. Code 905).
+version=0.1.0
+changelog=0.1.0 - First release: soils rated by Design Group, loading rate or perc time; vertical separation to the limiting layer; Illustration D setbacks; seepage bed sized at 1.5 times the field area; optional slope limit and county reserve area.
+author=Richard Cooke
+email=raccooke@gmail.com
+about=Adds a Processing algorithm that rates soil polygons by Design Group, loading rate or perc time, checks vertical separation to the limiting layer, applies the Illustration D setbacks to wells, water lines, surface water, dwellings, property lines and drains, and flags areas large enough for a seepage bed sized at 1.5 times the field area. A screening tool only; the local health department's permit governs.
+tags=septic,seepage bed,drainfield,onsite wastewater,private sewage,Illinois,soils,suitability,setbacks
+category=Analysis
+icon=icon.png
+experimental=True
+deprecated=False
+hasProcessingProvider=yes
+homepage=https://bhudus.github.io/QGIS_Tools/
+repository=https://github.com/Bhudus/QGIS_Tools
+tracker=https://github.com/Bhudus/QGIS_Tools/issues
