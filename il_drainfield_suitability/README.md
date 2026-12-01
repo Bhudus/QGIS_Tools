@@ -12,7 +12,7 @@ larger setbacks, reserve areas or other rules, so check yours.
 
 ## Install
 
-1. Download [`il_drainfield_suitability.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/il_drainfield_suitability/il_drainfield_suitability.zip).
+1. Download [`il_drainfield_suitability.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/il_drainfield_suitability-v0.1.0/il_drainfield_suitability.zip).
 2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Choose `il_drainfield_suitability.zip` and click **Install Plugin**.
 4. QGIS may warn that installing plugins from ZIP can be unsafe. Accept the warning to continue.
