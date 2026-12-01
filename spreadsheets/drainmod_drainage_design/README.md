@@ -1,7 +1,7 @@
 # DRAINMOD Drainage Design
 
 **Workbook:** `DRAINMOD_DrainageDesign.xlsm` · Version 3 ·
-[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_drainage_design-v2/drainmod_drainage_design.zip)
+[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_drainage_design-v3/drainmod_drainage_design.zip)
 
 Runs a DRAINMOD project for every combination of weather set, drain depth and drain
 spacing, and plots DRAINMOD's average relative yield against drain spacing: one chart per
