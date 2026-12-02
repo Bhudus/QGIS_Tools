@@ -15,7 +15,7 @@ limiting layer.
 
 ## Install
 
-1. Download [`ssurgo_septic_soil.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/ssurgo_septic_soil/ssurgo_septic_soil.zip).
+1. Download [`ssurgo_septic_soil.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/ssurgo_septic_soil-v0.1.0/ssurgo_septic_soil.zip).
 2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Choose `ssurgo_septic_soil.zip` and click **Install Plugin**.
 4. QGIS may warn that installing plugins from ZIP can be unsafe. Accept the warning to continue.
