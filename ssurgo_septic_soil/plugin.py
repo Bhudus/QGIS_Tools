@@ -27,8 +27,16 @@ class SsurgoSepticSoilPlugin:
     def initProcessing(self):
         if self.provider is not None:
             return
-        self.provider = SepticSoilProvider()
-        QgsApplication.processingRegistry().addProvider(self.provider)
+        registry = QgsApplication.processingRegistry()
+        stale = registry.providerById("ssurgosepticsoil")
+        if stale is not None:
+            try:
+                registry.removeProvider(stale)  # left over from an earlier load
+            except RuntimeError:
+                pass
+        provider = SepticSoilProvider()
+        if registry.addProvider(provider):
+            self.provider = provider
 
     def initGui(self):
         self.initProcessing()
@@ -61,7 +69,10 @@ class SsurgoSepticSoilPlugin:
                 self.iface.removeToolBarIcon(act)
         self.action = self.trace_action = self.trace_tool = None
         if self.provider:
-            QgsApplication.processingRegistry().removeProvider(self.provider)
+            try:
+                QgsApplication.processingRegistry().removeProvider(self.provider)
+            except RuntimeError:
+                pass  # already deleted by QGIS
             self.provider = None
 
     def run(self, _checked=False, params=None):

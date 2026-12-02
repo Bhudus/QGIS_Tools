@@ -24,10 +24,21 @@ class SeepageSuitabilityPlugin(object):
         self.action = None
 
     def initProcessing(self):
+        # QGIS calls this itself because metadata.txt has hasProcessingProvider=yes.
+        # Guard so a second call can't register a duplicate provider (QGIS would
+        # reject and delete it, leaving a dead reference behind).
         if self.provider is not None:
             return
-        self.provider = SeepageProvider()
-        QgsApplication.processingRegistry().addProvider(self.provider)
+        registry = QgsApplication.processingRegistry()
+        stale = registry.providerById("ilseepage")
+        if stale is not None:
+            try:
+                registry.removeProvider(stale)  # left over from an earlier version
+            except RuntimeError:
+                pass
+        provider = SeepageProvider()
+        if registry.addProvider(provider):
+            self.provider = provider
 
     def initGui(self):
         self.initProcessing()
@@ -39,11 +50,17 @@ class SeepageSuitabilityPlugin(object):
 
     def unload(self):
         if self.action is not None:
-            self.iface.removePluginVectorMenu(TILE_DRAINAGE_MENU, self.action)
-            self.iface.removePluginVectorMenu(MENU, self.action)
+            for menu in (TILE_DRAINAGE_MENU, MENU):
+                try:
+                    self.iface.removePluginVectorMenu(menu, self.action)
+                except RuntimeError:
+                    pass
             self.action = None
         if self.provider is not None:
-            QgsApplication.processingRegistry().removeProvider(self.provider)
+            try:
+                QgsApplication.processingRegistry().removeProvider(self.provider)
+            except RuntimeError:
+                pass  # already deleted by QGIS
             self.provider = None
 
     def run(self, _checked=False):
