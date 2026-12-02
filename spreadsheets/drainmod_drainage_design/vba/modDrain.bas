@@ -1642,7 +1642,7 @@ Public Sub DrawCharts()
     Dim r As Long, r0 As Long, co As ChartObject, sr As Series, col As Long, title As String
     Dim depList(1 To 200) As Double, nDep As Integer, setList(1 To 50) As String, nSets As Integer
     Dim i As Integer, di As Integer, sIdx As Integer, pal As Variant, clr As Long, lbl As String, managed As Boolean
-    Dim wxList(1 To 50) As String, nWx As Integer
+    Dim wxList(1 To 50) As String, nWx As Integer, hasWM As Boolean, nCh As Integer, ch As Integer, wxName As String
     Dim comp As Integer, compTitle As Variant, compAxis As Variant
     Set wr = ThisWorkbook.Worksheets("Results")
     Set wc = ThisWorkbook.Worksheets("Charts")
@@ -1674,16 +1674,22 @@ Public Sub DrawCharts()
             If wxList(i) = lbl Then sIdx = i
         Next i
         If sIdx = 0 And nWx < 50 Then nWx = nWx + 1: wxList(nWx) = lbl
+        If InStr(CStr(wr.Cells(r, 1).Value), " + ") > 0 Then hasWM = True
     Next r
+    ' with drainage water management: one chart per crop for each weather set
+    ' (free drainage and water management together), current above future
+    If hasWM Then nCh = nWx Else nCh = 1
     ' blue, red, green, purple, aqua, orange, ... (Excel's classic series colours)
     pal = Array(RGB(79, 129, 189), RGB(192, 80, 77), RGB(155, 187, 89), RGB(128, 100, 162), _
                 RGB(75, 172, 198), RGB(247, 150, 70), RGB(44, 77, 117), RGB(119, 44, 42))
+    For ch = 1 To nCh
+    If hasWM Then wxName = wxList(ch) Else wxName = ""
     For c = 1 To nc
         col = 4 + (c - 1) * 4
         title = CStr(wr.Cells(1, col).Value)
         col = col + comp - 1          ' Results: overall, excess water, drought, planting delay
         If InStr(title, ":") > 0 Then title = Left$(title, InStr(title, ":") - 1)
-        Set co = wc.ChartObjects.Add(10 + (c - 1) * 615, 46, 600, 380)     ' side by side, one per crop
+        Set co = wc.ChartObjects.Add(10 + (c - 1) * 615, 46 + (ch - 1) * 395, 600, 380)  ' side by side, one per crop
         With co.Chart
             .ChartType = xlXYScatterLines
             Do While .SeriesCollection.Count > 0
@@ -1705,10 +1711,17 @@ Public Sub DrawCharts()
                     If wxList(i) = WxPart(lbl) Then sIdx = i
                 Next i
                 managed = (InStr(lbl, " + ") > 0 And InStr(lbl, "free drainage") = 0)
+                If hasWM Then
+                    If WxPart(lbl) <> wxName Then GoTo NextGroup     ' another weather set's chart
+                    sIdx = 1
+                End If
                 clr = pal((di - 1) Mod 8)
                 Set sr = .SeriesCollection.NewSeries
                 ' the legend shows the drain depth (ft), and the weather set when there are several
-                If nSets > 1 Then
+                ' (with water management: the type of drainage)
+                If hasWM Then
+                    sr.Name = wr.Cells(r0, 2).Value & " (" & Mid$(lbl, InStr(lbl, " + ") + 3) & ")"
+                ElseIf nSets > 1 Then
                     sr.Name = wr.Cells(r0, 2).Value & " (" & wr.Cells(r0, 1).Value & ")"
                 Else
                     sr.Name = CStr(wr.Cells(r0, 2).Value)
@@ -1729,10 +1742,12 @@ Public Sub DrawCharts()
                     sr.MarkerBackgroundColor = RGB(255, 255, 255)
                     If sIdx > 1 Then sr.Format.Line.DashStyle = msoLineDashDot Else sr.Format.Line.DashStyle = msoLineRoundDot
                 End If
+NextGroup:
                 r = r + 1
             Loop
             .HasTitle = True
             .ChartTitle.Text = compTitle(comp - 1) & " for " & UCase$(Left$(title, 1)) & Mid$(title, 2)
+            If hasWM Then .ChartTitle.Text = .ChartTitle.Text & ", " & wxName & " weather"
             .Axes(xlCategory).HasTitle = True
             .Axes(xlCategory).AxisTitle.Text = "Spacing (ft)"
             .Axes(xlValue).HasTitle = True
@@ -1742,6 +1757,7 @@ Public Sub DrawCharts()
         End With
         StyleChart co
     Next c
+    Next ch
 End Sub
 
 ' the weather-set part of a Results label ("Current + controlled drainage" -> "Current")

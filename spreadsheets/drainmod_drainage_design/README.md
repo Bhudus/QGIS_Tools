@@ -1,6 +1,6 @@
 # DRAINMOD Drainage Design
 
-**Workbook:** `DRAINMOD_DrainageDesign.xlsm` · Version 3 ·
+**Workbook:** `DRAINMOD_DrainageDesign.xlsm` · Version 3.1 ·
 [download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_drainage_design-v3/drainmod_drainage_design.zip)
 
 Runs a DRAINMOD project for every combination of weather set, drain depth and drain
@@ -76,8 +76,9 @@ Simulation workbook:
 
 * **Water management**: Free drainage (default), Controlled drainage or Subirrigation.
 * **Also run free drainage for comparison** (default Yes): every depth and spacing is run
-  both ways. On the charts, controlled drainage or subirrigation has open square markers
-  and dotted lines; free drainage keeps solid lines and filled markers.
+  both ways. Each crop then gets two charts, one for each weather set (current above
+  future), with free drainage (solid lines, filled markers) and controlled drainage or
+  subirrigation (dotted lines, open squares) on the same chart.
 * The outlet is **raised after harvest** and **lowered before planting** (default 1 November
   to 1 April, 1 ft below the surface) and, if filled in, raised again **during the growing
   season**. For subirrigation the growing-season level is the water level held in the
@@ -131,6 +132,8 @@ P.O.E. or design flow is changed).
 
 ## Versions
 
+* **3.1** – With drainage water management, two charts per crop: current weather and
+  future weather, each comparing free drainage with the managed drains.
 * **3** – Drainage water management: controlled drainage or subirrigation with outlet
   dates and depths, optionally compared with free drainage on the same charts.
 * **2** – POE analysis: **4. Run POE analysis** and the POE Calculator sheet (probability
