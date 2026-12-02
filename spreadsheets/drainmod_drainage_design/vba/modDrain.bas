@@ -1329,9 +1329,9 @@ Private Sub ReadWaterManagement()
     If wmMode = 1 Then Exit Sub
     ' after harvest to before planting
     nEv = 0
-    AddWMEvent ev, nEv, "WMRaiseM", "WMRaiseD", "WMLowerM", "WMLowerD", "WMDepth", "outlet raised after harvest", wmMode = 2
+    AddWMEvent ev, nEv, "WMRaiseM", "WMRaiseD", "WMLowerM", "WMLowerD", "WMDepth", "outlet raised after harvest", wmMode = 2, CM_PER_FT, "ft"
     ' during the growing season
-    AddWMEvent ev, nEv, "WMGRaiseM", "WMGRaiseD", "WMGLowerM", "WMGLowerD", "WMGDepth", "growing-season / subirrigation water level", wmMode = 3
+    AddWMEvent ev, nEv, "WMGRaiseM", "WMGRaiseD", "WMGLowerM", "WMGLowerD", "WMGDepth", "growing-season / subirrigation water level", wmMode = 3, 2.54, "inches"
     If nEv = 0 Then Err.Raise vbObjectError + 840, "Water management", "Enter when the outlet is raised and lowered, and how deep it is, under Drainage water management on the Setup sheet."
     wmSched = WeirSchedule(ev, nEv)
     If wmMode = 3 Then
@@ -1350,21 +1350,21 @@ End Function
 ' one raised period: raise (month, day) to depth, lower (month, day). Blank
 ' cells skip the period unless it is required
 Private Sub AddWMEvent(ev() As Double, ByRef nEv As Integer, ByVal rm As String, ByVal rd As String, ByVal lm As String, ByVal ld As String, _
-        ByVal dp As String, ByVal what As String, ByVal required As Boolean)
-    Dim m1 As Double, d1 As Double, m2 As Double, d2 As Double, dFt As Double
-    m1 = CfgOpt(rm, 0): d1 = CfgOpt(rd, 1): m2 = CfgOpt(lm, 0): d2 = CfgOpt(ld, 1): dFt = CfgOpt(dp, -1)
-    If m1 = 0 And m2 = 0 And dFt < 0 Then
+        ByVal dp As String, ByVal what As String, ByVal required As Boolean, ByVal cmPer As Double, ByVal unitName As String)
+    Dim m1 As Double, d1 As Double, m2 As Double, d2 As Double, dVal As Double
+    m1 = CfgOpt(rm, 0): d1 = CfgOpt(rd, 1): m2 = CfgOpt(lm, 0): d2 = CfgOpt(ld, 1): dVal = CfgOpt(dp, -1)
+    If m1 = 0 And m2 = 0 And dVal < 0 Then
         If required Then Err.Raise vbObjectError + 842, "Water management", "Enter the dates and depth of the " & what & " under Drainage water management on the Setup sheet."
         Exit Sub
     End If
     If m1 < 1 Or m1 > 12 Or m2 < 1 Or m2 > 12 Or m1 <> Int(m1) Or m2 <> Int(m2) Then Err.Raise vbObjectError + 843, "Water management", "The months of the " & what & " must be whole numbers from 1 to 12."
     If d1 < 1 Or d1 > DaysIn(m1) Or d2 < 1 Or d2 > DaysIn(m2) Or d1 <> Int(d1) Or d2 <> Int(d2) Then Err.Raise vbObjectError + 844, "Water management", "Check the days of the " & what & " (a day of the month)."
-    If dFt < 0 Then Err.Raise vbObjectError + 845, "Water management", "Enter the depth of the " & what & " (ft below the soil surface)."
+    If dVal < 0 Then Err.Raise vbObjectError + 845, "Water management", "Enter the depth of the " & what & " (" & unitName & " below the soil surface)."
     If m1 = m2 Then Err.Raise vbObjectError + 846, "Water management", "The " & what & " is raised and lowered in the same month; DRAINMOD sets the outlet once a month."
-    ev(nEv + 1, 1) = m1: ev(nEv + 1, 2) = d1: ev(nEv + 1, 3) = dFt * CM_PER_FT
+    ev(nEv + 1, 1) = m1: ev(nEv + 1, 2) = d1: ev(nEv + 1, 3) = dVal * cmPer
     ev(nEv + 2, 1) = m2: ev(nEv + 2, 2) = d2: ev(nEv + 2, 3) = WM_LOWERED
     nEv = nEv + 2
-    If dFt * CM_PER_FT < wmRaisedCm Then wmRaisedCm = dFt * CM_PER_FT
+    If dVal * cmPer < wmRaisedCm Then wmRaisedCm = dVal * cmPer
 End Sub
 
 Private Function DaysIn(ByVal m As Double) As Integer
@@ -3085,6 +3085,8 @@ Private Sub DfCharts(ws As Worksheet, ByVal fFt As Double, ByVal col As Long, By
         Next s
         .HasTitle = True
         .ChartTitle.Text = "Average annual water table depth below the drain field"
+        .Axes(xlValue).ReversePlotOrder = True          ' deeper below the drain field = lower on the chart
+        .Axes(xlValue).Crosses = xlMaximum              ' years along the bottom
         .Axes(xlValue).HasTitle = True
         .Axes(xlValue).AxisTitle.Text = "Depth below the drain field (ft)"
         .Axes(xlCategory).HasTitle = True

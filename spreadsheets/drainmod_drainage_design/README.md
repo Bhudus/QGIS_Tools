@@ -1,6 +1,6 @@
 # DRAINMOD Drainage Design
 
-**Workbook:** `DRAINMOD_DrainageDesign.xlsm` · Version 3.3 ·
+**Workbook:** `DRAINMOD_DrainageDesign.xlsm` · Version 3.4 ·
 [download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_drainage_design-v3.3/drainmod_drainage_design.zip)
 
 Runs a DRAINMOD project for every combination of weather set, drain depth and drain
@@ -82,7 +82,8 @@ Simulation workbook:
   subirrigation (dotted lines, open squares) on the same chart.
 * The outlet is **raised after harvest** and **lowered before planting** (default 1 November
   to 1 April, 1 ft below the surface) and, if filled in, raised again **during the growing
-  season**. For subirrigation the growing-season level is the water level held in the
+  season**. The growing-season level is entered in inches below the soil surface. For
+  subirrigation it is the water level held in the
   outlet by pumping, up to the **maximum pumping capacity** (default 1 in/day).
 * DRAINMOD sets the outlet once a month, on the day given; a lowered outlet is at 200 cm
   (free drainage). The settings go in the .gen copies (drainage-system type 2 = controlled
@@ -125,7 +126,7 @@ The statistics follow MonthlyPOE step by step, so they match it for the same dai
    bottom of the drain field) and the days per year the water table is above it; the
    average water table depth for each day of the year; and each year's averages. Charts:
    the average water table depth through the year with the drain field bottom, and the
-   yearly average depth below the drain field. Partial years are listed but left out of
+   yearly average depth below the drain field (axis reversed: deeper is lower). Partial years are listed but left out of
    the averages.
 
 ### DRAINMOD output files
@@ -150,6 +151,8 @@ P.O.E. or design flow is changed).
 
 ## Versions
 
+* **3.4** – Growing-season / subirrigation water level entered in inches; reversed
+  axis on the yearly depth-below-drain-field chart.
 * **3.3** – Depth below drain field: average daily water table depth and average annual
   depth below the bottom of a drain field for one depth and spacing (Drain Field sheet);
   the outlet and subirrigation depths are labelled as depths below the soil surface.
