@@ -94,6 +94,14 @@ rules off. If the lookup fails, the tool uses the name in **County name**.
 | Douglas | State code | No county ordinance found online |
 | Vermilion | Not read | The county has its own ordinance, but I couldn't open it, so state minimums are used |
 | Edgar | Not found | No ordinance text found online, so state minimums are used |
+| Fulton | Read | Nothing that changes the map. Notes: a permit may be refused if a sewer is within 200 ft; curtain drains must follow the 2014 Illinois Soil Classifiers Association guidance; limits on aerobic units |
+| Peoria | Read | Minimum seepage area of 200 sq ft. Notes: sewer within 300 ft or 1,000 ft; each lot in a new subdivision needs a full replacement area |
+| Knox | Read | Minimum seepage area of 200 sq ft, and a 100% reserve because every lot with a seepage field needs a replacement area. Both come from the ordinance that takes effect January 1, 2027 |
+| Tazewell | Read | Nothing that changes the map. Notes: 10–25 ft from buried sprinkler systems; aerobic unit inspections |
+| McDonough | State code | No county ordinance text found online |
+| Mason | State code | No county ordinance text found online. Note: the system area must be protected during construction |
+| Schuyler | Not found | No ordinance text found online, so state minimums are used |
+| Warren | Not found | The county health ordinance's sewage text isn't online, so state minimums are used |
 
 Counties that aren't in the table get the state minimums, and the log says
 so. To add a county, add a row to `counties.csv`. Setbacks are in feet,

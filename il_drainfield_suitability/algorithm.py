@@ -111,7 +111,7 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
             "larger setbacks or a reserve area.\n\n"
             "County rules: by default the tool finds the county from the location "
             "(US Census geocoder, internet needed) and looks it up in counties.csv, "
-            "which holds the checked ordinances of Champaign and its neighbors. Each "
+            "which holds the checked ordinances of Champaign, Fulton and their neighboring counties. Each "
             "setback and the reserve area are the larger of the value entered here and "
             "the county's; a county minimum field area or minimum loading rate is also "
             "applied. The log lists the county, its source and its notes. Counties "

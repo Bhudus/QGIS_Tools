@@ -4,8 +4,9 @@ qgisMinimumVersion=3.16
 qgisMaximumVersion=4.99
 supportsQt6=True
 description=Screens for suitable septic seepage bed sites under the Illinois Private Sewage Disposal Code (77 Ill. Adm. Code 905).
-version=0.2.1
-changelog=0.2.1 - Fixed "wrapped C/C++ object of type SeepageProvider has been deleted" when upgrading or reinstalling.
+version=0.2.2
+changelog=0.2.2 - County table adds Fulton County and its neighbors: Peoria, Knox, Tazewell, McDonough, Mason, Schuyler and Warren.
+    0.2.1 - Fixed "wrapped C/C++ object of type SeepageProvider has been deleted" when upgrading or reinstalling.
     0.2.0 - County rules: finds the county from the location (US Census geocoder) and applies its private sewage rules from counties.csv: larger setbacks, reserve area, minimum field area and minimum loading rate, with the ordinance source and notes in the log. Champaign, McLean, Piatt, Ford, Douglas, Vermilion and Edgar counties are in the table. Soil fields default to those of SSURGO septic soil map (design_grp, limit_in, texture). Also listed under Vector → Tile Drainage with the other drainage tools, and under Vector → Illinois Drainfield Suitability.
     0.1.0 - First release: soils rated by Design Group, loading rate or perc time; vertical separation to the limiting layer; Illustration D setbacks; seepage bed sized at 1.5 times the field area; optional slope limit and county reserve area.
 author=Richard Cooke
