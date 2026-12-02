@@ -1,6 +1,6 @@
 # DRAINMOD Drainage Design
 
-**Workbook:** `DRAINMOD_DrainageDesign.xlsm` · Version 3.2 ·
+**Workbook:** `DRAINMOD_DrainageDesign.xlsm` · Version 3.3 ·
 [download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_drainage_design-v3.2/drainmod_drainage_design.zip)
 
 Runs a DRAINMOD project for every combination of weather set, drain depth and drain
@@ -111,12 +111,29 @@ Simulation workbook:
 
 The statistics follow MonthlyPOE step by step, so they match it for the same daily data.
 
+### Depth below drain field (water table)
+
+1. Under **Depth below drain field** on the Setup sheet (columns H–I, rows 24–27), enter
+   one drain depth and spacing and the depth of the bottom of the drain field, in feet
+   below the soil surface (defaults 3.5 ft, 80 ft and 2 ft).
+2. Click **5. Run depth below drain field**. DRAINMOD runs once per weather set with that
+   drain (and the drainage water management chosen on the Setup sheet), and the daily
+   water table depth (DTWT) is read from the run's daily summary (`.DAY`).
+3. The **Drain Field** sheet shows, for each weather set: the average daily water table
+   depth, the average annual water table depth below the bottom of the drain field
+   (water table depth minus drain field depth; below zero the water table is above the
+   bottom of the drain field) and the days per year the water table is above it; the
+   average water table depth for each day of the year; and each year's averages. Charts:
+   the average water table depth through the year with the drain field bottom, and the
+   yearly average depth below the drain field. Partial years are listed but left out of
+   the averages.
+
 ### DRAINMOD output files
 
 Whatever the project's own output settings, the runs set them in their copies of the
 `.gen` (the Printout and Input Control line): design runs write no daily (`.DAY`),
-monthly (`.MON`) or plot (`.PLT`) files, and POE runs write `.DAY` (and, with it,
-`.MON`) but no `.PLT`.
+monthly (`.MON`) or plot (`.PLT`) files, POE and drain field runs write `.DAY` (and,
+with it, `.MON`) but no `.PLT`.
 
 ## Your files
 
@@ -133,6 +150,9 @@ P.O.E. or design flow is changed).
 
 ## Versions
 
+* **3.3** – Depth below drain field: average daily water table depth and average annual
+  depth below the bottom of a drain field for one depth and spacing (Drain Field sheet);
+  the outlet and subirrigation depths are labelled as depths below the soil surface.
 * **3.2** – Station IDs are taken from the weather files, so the runs' .gen climate lines
   match the files.
 * **3.1** – With drainage water management, two charts per crop: current weather and

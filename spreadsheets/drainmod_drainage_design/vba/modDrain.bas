@@ -109,6 +109,7 @@ Private newRoot As String
 ' match MonthlyPOE.exe for the same daily file.
 Private Const POE_SHEET As String = "POE Calculator"
 Private Const POE_DATA As String = "POE Daily"
+Private Const DF_SHEET As String = "Drain Field"   ' depth below a drain field (end of the module)
 Private Const POE_STRIDE As Long = 5        ' POE Daily columns per weather set
 Public Const POE_MODE_VALUE As String = "Calculate Value Given P.O.E."
 Public Const POE_MODE_POE As String = "Calculate P.O.E. Given Value"
@@ -146,6 +147,7 @@ Public Sub EnsureButtons()
     AddButton ws, "btnRun", "2. Run design analysis", "RunDesign", ws.Range("D16"), 210
     AddButton ws, "btnCharts", "3. Redraw charts", "DrawCharts", ws.Range("D18"), 210
     AddButton ws, "btnPOE", "4. Run POE analysis", "RunPOE", ws.Range("D24"), 210
+    AddButton ws, "btnDrainField", "5. Run depth below drain field", "RunDrainField", ws.Range("J25"), 210
     EnsureChartOptions
     On Error Resume Next
     Set ws = Nothing
@@ -1307,7 +1309,7 @@ End Sub
 
 '========================================== drainage water management ====
 ' Setup: Free drainage, Controlled drainage or Subirrigation, the dates the
-' outlet is raised and lowered, the raised outlet depth (ft below the surface)
+' outlet is raised and lowered, the raised outlet depth (ft below the soil surface)
 ' and, for subirrigation, the pumping capacity (in/day). As in the County
 ' Simulation workbook, the outlet settings go in the "Weir Control" line of
 ' copies of the crop files (and in the .gen); DRAINMOD runs the drains as
@@ -1329,7 +1331,7 @@ Private Sub ReadWaterManagement()
     nEv = 0
     AddWMEvent ev, nEv, "WMRaiseM", "WMRaiseD", "WMLowerM", "WMLowerD", "WMDepth", "outlet raised after harvest", wmMode = 2
     ' during the growing season
-    AddWMEvent ev, nEv, "WMGRaiseM", "WMGRaiseD", "WMGLowerM", "WMGLowerD", "WMGDepth", "growing-season outlet", wmMode = 3
+    AddWMEvent ev, nEv, "WMGRaiseM", "WMGRaiseD", "WMGLowerM", "WMGLowerD", "WMGDepth", "growing-season / subirrigation water level", wmMode = 3
     If nEv = 0 Then Err.Raise vbObjectError + 840, "Water management", "Enter when the outlet is raised and lowered, and how deep it is, under Drainage water management on the Setup sheet."
     wmSched = WeirSchedule(ev, nEv)
     If wmMode = 3 Then
@@ -1357,7 +1359,7 @@ Private Sub AddWMEvent(ev() As Double, ByRef nEv As Integer, ByVal rm As String,
     End If
     If m1 < 1 Or m1 > 12 Or m2 < 1 Or m2 > 12 Or m1 <> Int(m1) Or m2 <> Int(m2) Then Err.Raise vbObjectError + 843, "Water management", "The months of the " & what & " must be whole numbers from 1 to 12."
     If d1 < 1 Or d1 > DaysIn(m1) Or d2 < 1 Or d2 > DaysIn(m2) Or d1 <> Int(d1) Or d2 <> Int(d2) Then Err.Raise vbObjectError + 844, "Water management", "Check the days of the " & what & " (a day of the month)."
-    If dFt < 0 Then Err.Raise vbObjectError + 845, "Water management", "Enter the depth of the " & what & " (ft below the surface)."
+    If dFt < 0 Then Err.Raise vbObjectError + 845, "Water management", "Enter the depth of the " & what & " (ft below the soil surface)."
     If m1 = m2 Then Err.Raise vbObjectError + 846, "Water management", "The " & what & " is raised and lowered in the same month; DRAINMOD sets the outlet once a month."
     ev(nEv + 1, 1) = m1: ev(nEv + 1, 2) = d1: ev(nEv + 1, 3) = dFt * CM_PER_FT
     ev(nEv + 2, 1) = m2: ev(nEv + 2, 2) = d2: ev(nEv + 2, 3) = WM_LOWERED
@@ -2805,3 +2807,290 @@ End Function
 Private Function PoeTxt(ByVal x As Single) As Double
     PoeTxt = Val(Str(x))
 End Function
+
+'======================================== depth below a drain field ====
+' Setup sheet button "5. Run depth below drain field". Like the POE analysis,
+' DRAINMOD runs once per weather set for one drain depth and spacing (Setup,
+' "Depth below drain field"), with the daily summary (.DAY) on. Its daily
+' water table depth (DTWT, cm) gives, on the Drain Field sheet:
+'   - the average daily water table depth over the simulated days, and its
+'     average for each day of the year (chart);
+'   - for each year, the average water table depth below the bottom of the
+'     drain field (water table depth - drain field depth; below zero the water
+'     table is above the bottom of the drain field) and the number of days the
+'     water table is above it (chart).
+' Depths are in feet below the soil surface.
+
+Public Sub RunDrainField()
+    Dim dFt As Double, spFt As Double, fFt As Double, s As Integer, p As String, errText As String, errNum As Long, h As Double
+    Dim ws As Worksheet, n As Long, yr() As Long, doy() As Integer, wt() As Double
+    Dim c As Integer, r As Long, i As Long, y0 As Long, y1 As Long, k As Long
+    Dim doySum() As Double, doyN() As Long, yrSum() As Double, yrN() As Long, yrAbove() As Long, tot As Double
+    Dim nFull As Long, sumAnn As Double, sumAbove As Double, maxRow As Long, col As Long
+    On Error GoTo Failed
+    Application.EnableCancelKey = xlErrorHandler
+    LoadProject
+    LoadSets
+    dFt = DfSetting("DFDepth", 3.5, "drain depth")
+    spFt = DfSetting("DFSpace", 80, "drain spacing")
+    fFt = DfSetting("DFField", 2, "depth of the bottom of the drain field")
+    h = ImpDepth(genLines)
+    If dFt * CM_PER_FT >= h Then Err.Raise vbObjectError + 920, "Drain field", "The drain depth (" & dFt & _
+        " ft) must be above the impermeable layer (" & NumStr(h / CM_PER_FT, 2) & " ft)."
+    ReadWaterManagement
+    Set ws = DfSheet()
+    ws.Cells.Clear
+    Do While ws.ChartObjects.Count > 0
+        ws.ChartObjects(1).Delete
+    Loop
+    ws.Range("A1").Value = "Water table depth below a drain field"
+    ws.Range("A1").Font.Bold = True: ws.Range("A1").Font.Size = 14
+    ws.Range("A2").Value = "DRAINMOD runs of " & BaseName(CStr(Cfg("PrjFile").Value)) & ".prj (" & ModeName(wmMode) & "), drain depth " & dFt & _
+        " ft, drain spacing " & spFt & " ft; bottom of the drain field " & fFt & " ft below the soil surface. " & Format$(Now, "yyyy-mm-dd hh:nn")
+    ws.Range("A3").Value = "Depths in feet below the soil surface. Depth below the drain field = water table depth - " & fFt & _
+        " ft; below zero the water table is above the bottom of the drain field."
+    ' summary block (rows 5-9), daily block (from row 12), yearly block (to the right)
+    ws.Range("A5").Value = "Summary": ws.Range("A5").Font.Bold = True
+    ws.Range("A6:A9").Value = Application.Transpose(Array("Average daily water table depth (ft)", _
+        "Average annual water table depth below the drain field (ft)", "Days per year with the water table above the drain field", "Years (complete)"))
+    ws.Range("A11").Value = "Average water table depth (ft) for each day of the year": ws.Range("A11").Font.Bold = True
+    ws.Range("A12").Value = "Day"
+    col = 3 + nSet + 1
+    ws.Cells(11, col).Value = "Each year": ws.Cells(11, col).Font.Bold = True
+    yldFolder = "": yldFixed = ""
+    poeDaily = True
+    For s = 1 To nSet
+        SetStatus "Depth below drain field: DRAINMOD run " & s & " of " & nSet & " (" & setName(s) & " weather, " & ModeName(wmMode) & _
+            ", drain depth " & dFt & " ft, spacing " & spFt & " ft) ...  (press Esc to stop)"
+        ClearOldDaily
+        LaunchJob 1, s, dFt, spFt
+        WaitRuns 1
+        If wFail(1) <> "" Then Err.Raise vbObjectError + 921, "DRAINMOD", wFail(1)
+        p = FindDailyFile()
+        If Not WaitFileDone(p) Then Err.Raise vbObjectError + 922, "DRAINMOD", "DRAINMOD did not finish writing " & p & " within the time limit."
+        n = ReadDailyWT(p, yr, doy, wt)
+        If n < 1 Then Err.Raise vbObjectError + 923, "DRAINMOD", "No daily water table depths (DTWT) in " & p
+        ' averages: all days, each day of the year (1-366, 29 February = 60), each year
+        y0 = yr(1): y1 = yr(n)
+        ReDim doySum(1 To 366): ReDim doyN(1 To 366)
+        ReDim yrSum(y0 To y1): ReDim yrN(y0 To y1): ReDim yrAbove(y0 To y1)
+        tot = 0
+        For i = 1 To n
+            tot = tot + wt(i)
+            doySum(doy(i)) = doySum(doy(i)) + wt(i): doyN(doy(i)) = doyN(doy(i)) + 1
+            yrSum(yr(i)) = yrSum(yr(i)) + wt(i): yrN(yr(i)) = yrN(yr(i)) + 1
+            If wt(i) < fFt Then yrAbove(yr(i)) = yrAbove(yr(i)) + 1
+        Next i
+        ' daily block: column 2 + s
+        ws.Cells(12, 2 + s).Value = setName(s) & " weather"
+        For k = 1 To 366
+            ws.Cells(12 + k, 1).Value = k
+            ws.Cells(12 + k, 2).Value = DateSerial(2000, 1, k)
+            If doyN(k) > 0 Then ws.Cells(12 + k, 2 + s).Value = doySum(k) / doyN(k)
+        Next k
+        ' yearly block: Year, average depth (ft), below drain field (ft), days above, days simulated
+        c = col + (s - 1) * 6
+        ws.Cells(12, c).Resize(1, 5).Value = Array("Year (" & setName(s) & ")", "Average water table depth (ft)", _
+            "Average depth below the drain field (ft)", "Days water table above the drain field", "Days simulated")
+        r = 12: nFull = 0: sumAnn = 0: sumAbove = 0
+        For k = y0 To y1
+            If yrN(k) > 0 Then
+                r = r + 1
+                ws.Cells(r, c).Value = k
+                ws.Cells(r, c + 1).Value = yrSum(k) / yrN(k)
+                ws.Cells(r, c + 2).Value = yrSum(k) / yrN(k) - fFt
+                ws.Cells(r, c + 3).Value = yrAbove(k)
+                ws.Cells(r, c + 4).Value = yrN(k)
+                If yrN(k) >= 365 Then
+                    nFull = nFull + 1: sumAnn = sumAnn + yrSum(k) / yrN(k) - fFt: sumAbove = sumAbove + yrAbove(k)
+                End If
+            End If
+        Next k
+        If r > maxRow Then maxRow = r
+        ws.Range(ws.Cells(13, c + 1), ws.Cells(r, c + 2)).NumberFormat = "0.00"
+        ' summary
+        ws.Cells(5, 1 + s).Value = setName(s) & " weather"
+        ws.Cells(6, 1 + s).Value = tot / n
+        If nFull > 0 Then
+            ws.Cells(7, 1 + s).Value = sumAnn / nFull
+            ws.Cells(8, 1 + s).Value = sumAbove / nFull
+        End If
+        ws.Cells(9, 1 + s).Value = nFull
+    Next s
+    poeDaily = False
+    KillRuns
+    ws.Range(ws.Cells(5, 2), ws.Cells(12, 1 + nSet)).Font.Bold = False
+    ws.Range(ws.Cells(5, 2), ws.Cells(5, 1 + nSet)).Font.Bold = True
+    ws.Range(ws.Cells(6, 2), ws.Cells(7, 1 + nSet)).NumberFormat = "0.00"
+    ws.Range(ws.Cells(8, 2), ws.Cells(8, 1 + nSet)).NumberFormat = "0.0"
+    ws.Range(ws.Cells(13, 2), ws.Cells(378, 2)).NumberFormat = "mmm d"
+    ws.Range(ws.Cells(13, 3), ws.Cells(378, 2 + nSet)).NumberFormat = "0.00"
+    ws.Rows(12).Font.Bold = True
+    ws.Rows(12).WrapText = True
+    ws.Columns("A").ColumnWidth = 58
+    ws.Range(ws.Columns(2), ws.Columns(col + nSet * 6)).ColumnWidth = 13
+    DfCharts ws, fFt, col, maxRow
+    SetStatus "Depth below drain field finished: " & nSet & " weather set(s), drain depth " & dFt & " ft, spacing " & spFt & _
+        " ft, drain field " & fFt & " ft deep (see the Drain Field sheet)."
+    Application.StatusBar = False
+    Application.EnableCancelKey = xlInterrupt
+    ws.Activate
+    Exit Sub
+Failed:
+    errNum = Err.Number
+    errText = Err.Description
+    poeDaily = False
+    If errNum = 18 Then
+        If MsgBox("Stop the drain field analysis?", vbYesNo + vbQuestion) = vbNo Then Resume
+        errText = "stopped (Esc)"
+    End If
+    KillRuns
+    SetStatus "Depth below drain field stopped: " & errText
+    Application.StatusBar = False
+    Application.EnableCancelKey = xlInterrupt
+    If errNum <> 18 Then MsgBox "Depth below drain field stopped: " & errText, vbExclamation
+End Sub
+
+' a depth or spacing (ft) for the drain field runs; blank = the default
+Private Function DfSetting(ByVal nm As String, ByVal dflt As Double, ByVal label As String) As Double
+    Dim v As Variant
+    v = Cfg(nm).Value
+    If IsEmpty(v) Or Trim$(CStr(v)) = "" Then
+        DfSetting = dflt
+        Cfg(nm).Value = dflt
+    ElseIf Not IsNumeric(v) Then
+        Err.Raise vbObjectError + 925, "Drain field", "Enter the " & label & " in feet under ""Depth below drain field"" on the Setup sheet."
+    Else
+        DfSetting = CDbl(v)
+    End If
+    If DfSetting <= 0 Then Err.Raise vbObjectError + 926, "Drain field", "The " & label & " must be above zero."
+End Function
+
+' the Drain Field sheet, added after the POE Calculator if missing
+Private Function DfSheet() As Worksheet
+    Dim ws As Worksheet
+    On Error Resume Next
+    Set ws = ThisWorkbook.Worksheets(DF_SHEET)
+    On Error GoTo 0
+    If ws Is Nothing Then
+        Set ws = ThisWorkbook.Worksheets.Add(After:=ThisWorkbook.Worksheets(ThisWorkbook.Worksheets.Count))
+        ws.Name = DF_SHEET
+    End If
+    Set DfSheet = ws
+End Function
+
+' daily water table depth (ft) of a .DAY file (monthly blocks: a "year month"
+' line, then DAY RAIN INFIL ET DRAIN TVOL DDZ DTWT ... rows, DTWT in cm), with
+' each day's year and day of the year (1-366, 29 February = 60). Returns the
+' number of days
+Private Function ReadDailyWT(ByVal path As String, yr() As Long, doy() As Integer, wt() As Double) As Long
+    Dim f As Integer, ln As String, t As Variant, n As Long, pass As Integer, y As Long, mo As Long, dy As Long
+    For pass = 1 To 2
+        If pass = 2 Then
+            If n = 0 Then Exit Function
+            ReDim yr(1 To n): ReDim doy(1 To n): ReDim wt(1 To n)
+        End If
+        n = 0: y = 0: mo = 0
+        f = FreeFile
+        Open path For Input Access Read As #f
+        Do While Not EOF(f)
+            Line Input #f, ln
+            t = Tokens(ln)
+            If UBound(t) = 1 Then
+                If IsIntTok(CStr(t(0))) And IsIntTok(CStr(t(1))) And Len(CStr(t(0))) = 4 Then
+                    If CLng(t(1)) >= 1 And CLng(t(1)) <= 12 Then y = CLng(t(0)): mo = CLng(t(1))
+                End If
+            ElseIf UBound(t) >= 7 And y > 0 Then
+                If IsIntTok(CStr(t(0))) And PoeIsNum(CStr(t(7))) Then
+                    dy = CLng(t(0))
+                    If dy >= 1 And dy <= 31 Then
+                        n = n + 1
+                        If pass = 2 Then
+                            yr(n) = y
+                            doy(n) = DateSerial(2000, mo, dy) - DateSerial(2000, 1, 1) + 1
+                            wt(n) = Val(t(7)) / CM_PER_FT
+                        End If
+                    End If
+                End If
+            End If
+        Loop
+        Close #f
+    Next pass
+    ReadDailyWT = n
+End Function
+
+' charts: average water table depth by day of year, with the drain field
+' bottom, and the yearly average depth below the drain field
+Private Sub DfCharts(ws As Worksheet, ByVal fFt As Double, ByVal col As Long, ByVal maxRow As Long)
+    Dim co As ChartObject, sr As Series, s As Integer, c As Long, last As Long, pal As Variant
+    pal = Array(RGB(31, 119, 180), RGB(214, 39, 40), RGB(44, 160, 44), RGB(148, 103, 189))
+    ' 1. day of the year
+    Set co = ws.ChartObjects.Add(ws.Cells(1, col + nSet * 6 + 1).Left, ws.Rows(2).Top, 620, 340)
+    co.Name = "chtDfDaily"
+    With co.Chart
+        .ChartType = xlXYScatterLinesNoMarkers
+        Do While .SeriesCollection.Count > 0
+            .SeriesCollection(1).Delete
+        Loop
+        For s = 1 To nSet
+            Set sr = .SeriesCollection.NewSeries
+            sr.Name = setName(s) & " weather"
+            sr.XValues = ws.Range(ws.Cells(13, 2), ws.Cells(378, 2))
+            sr.Values = ws.Range(ws.Cells(13, 2 + s), ws.Cells(378, 2 + s))
+            sr.Format.Line.ForeColor.RGB = pal((s - 1) Mod 4)
+            sr.Format.Line.Weight = 2
+        Next s
+        Set sr = .SeriesCollection.NewSeries
+        sr.Name = "Bottom of the drain field"
+        sr.XValues = Array(CDbl(DateSerial(2000, 1, 1)), CDbl(DateSerial(2000, 12, 31)))
+        sr.Values = Array(fFt, fFt)
+        sr.Format.Line.ForeColor.RGB = RGB(120, 72, 0)
+        sr.Format.Line.DashStyle = msoLineDash
+        sr.Format.Line.Weight = 2
+        .HasTitle = True
+        .ChartTitle.Text = "Average water table depth for each day of the year"
+        .Axes(xlValue).ReversePlotOrder = True
+        .Axes(xlValue).MinimumScale = 0
+        .Axes(xlValue).HasTitle = True
+        .Axes(xlValue).AxisTitle.Text = "Water table depth (ft below the soil surface)"
+        .Axes(xlCategory).MinimumScale = CDbl(DateSerial(2000, 1, 1))
+        .Axes(xlCategory).MaximumScale = CDbl(DateSerial(2000, 12, 31))
+        .Axes(xlCategory).MajorUnit = 30.5
+        .Axes(xlCategory).TickLabels.NumberFormat = "mmm"
+        .HasLegend = True
+        .Legend.Position = xlLegendPositionBottom
+    End With
+    ' 2. each year
+    Set co = ws.ChartObjects.Add(ws.Cells(1, col + nSet * 6 + 1).Left, ws.Rows(2).Top + 360, 620, 340)
+    co.Name = "chtDfYearly"
+    With co.Chart
+        .ChartType = xlXYScatterLines
+        Do While .SeriesCollection.Count > 0
+            .SeriesCollection(1).Delete
+        Loop
+        For s = 1 To nSet
+            c = col + (s - 1) * 6
+            last = ws.Cells(ws.Rows.Count, c).End(xlUp).Row
+            If last >= 13 Then
+                Set sr = .SeriesCollection.NewSeries
+                sr.Name = setName(s) & " weather"
+                sr.XValues = ws.Range(ws.Cells(13, c), ws.Cells(last, c))
+                sr.Values = ws.Range(ws.Cells(13, c + 2), ws.Cells(last, c + 2))
+                sr.Format.Line.ForeColor.RGB = pal((s - 1) Mod 4)
+                sr.MarkerStyle = xlMarkerStyleCircle
+                sr.MarkerSize = 5
+                sr.MarkerForegroundColor = pal((s - 1) Mod 4)
+                sr.MarkerBackgroundColor = pal((s - 1) Mod 4)
+            End If
+        Next s
+        .HasTitle = True
+        .ChartTitle.Text = "Average annual water table depth below the drain field"
+        .Axes(xlValue).HasTitle = True
+        .Axes(xlValue).AxisTitle.Text = "Depth below the drain field (ft)"
+        .Axes(xlCategory).HasTitle = True
+        .Axes(xlCategory).AxisTitle.Text = "Year"
+        .Axes(xlCategory).TickLabels.NumberFormat = "0"
+        .HasLegend = True
+        .Legend.Position = xlLegendPositionBottom
+    End With
+End Sub
