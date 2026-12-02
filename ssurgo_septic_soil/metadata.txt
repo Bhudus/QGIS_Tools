@@ -1,0 +1,19 @@
+[general]
+name=SSURGO septic soil map
+qgisMinimumVersion=3.22
+supportsQt6=True
+description=Clips USDA SSURGO soil map units to your polygons and rates each soil for a septic seepage field or bed under the Illinois Private Sewage Disposal Code.
+version=0.1.0
+changelog=0.1.0 - First release: depth to the limiting layer (seasonal high water table, restrictive layers, fragipan, dense till, bedrock), Illustration M texture row, estimated loading rate and Design Group, required separation and deepest allowed bed bottom, and the NRCS septic tank absorption field rating, ready for Illinois Drainfield Suitability.
+author=Richard Cooke
+email=raccooke@gmail.com
+about=Give it a lot or field boundary, or trace one by clicking on the map. It sends each polygon to USDA-NRCS Soil Data Access, the database behind Web Soil Survey, and returns the soil map units clipped to the boundary with, for the dominant soil of each: the seasonal high water table, restrictive layers and depth to the limiting layer; the texture, structure, consistence and parent material of the most limiting horizon below the bed; its Illustration M texture row; a loading rate and Design Group estimated from Ksat within the range allowed for that texture; the separation 905.60(a)(7) requires and the deepest allowed bed bottom; and the NRCS Septic Tank Absorption Fields rating. The layer is colored by Design Group and is ready to use as the soils layer of Illinois Drainfield Suitability. Screening estimates only; a soil investigation sets the real values. Requires an internet connection.
+tags=septic,seepage field,seepage bed,drainfield,onsite wastewater,private sewage,soil,ssurgo,web soil survey,usda,nrcs,illinois
+category=Vector
+icon=icon.png
+experimental=True
+deprecated=False
+hasProcessingProvider=yes
+homepage=https://bhudus.github.io/QGIS_Tools/
+repository=https://github.com/Bhudus/QGIS_Tools
+tracker=https://github.com/Bhudus/QGIS_Tools/issues

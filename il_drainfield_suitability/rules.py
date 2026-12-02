@@ -211,17 +211,21 @@ def rate_soil(value, method):
     return r
 
 
-def required_bed_area_sqft(rating, bedrooms=0, commercial_gpd=0.0, reserve_pct=0.0):
+def required_bed_area_sqft(rating, bedrooms=0, commercial_gpd=0.0, reserve_pct=0.0,
+                          min_field_sqft=0.0):
     """Bottom area of a seepage bed in sq ft, including any reserve area.
 
     Residential: sq ft/bedroom x bedrooms x 1.5.
-    Commercial/institutional (commercial_gpd > 0): gpd / rate x 1.5."""
+    Commercial/institutional (commercial_gpd > 0): gpd / rate x 1.5.
+    min_field_sqft: a county minimum seepage area, applied to the field area
+    before the 1.5 bed factor."""
     if not rating.suitable:
         return None
     if commercial_gpd and commercial_gpd > 0:
         base = commercial_gpd / rating.loading_rate
     else:
         base = rating.sqft_per_bedroom * max(int(bedrooms), 1)
+    base = max(base, min_field_sqft or 0.0)
     return base * SEEPAGE_BED_FACTOR * (1.0 + max(reserve_pct, 0.0) / 100.0)
 
 

@@ -2,8 +2,13 @@
 
 This plugin adds a Processing tool that screens for areas where a septic
 **seepage bed** could meet the Illinois Private Sewage Disposal Code
-(77 Ill. Adm. Code 905). The tool is
-**Processing Toolbox → Illinois drainfield suitability → Illinois drainfield suitability (77 IAC 905)**.
+(77 Ill. Adm. Code 905). You can open it from any of these:
+
+- **Vector → Tile Drainage → Illinois Drainfield Suitability…**, the menu
+  shared by the drainage tools in this repository
+- **Vector → Illinois Drainfield Suitability → Illinois Drainfield Suitability…**
+- **Processing Toolbox → Illinois drainfield suitability → Illinois
+  drainfield suitability (77 IAC 905)**
 
 It is a screening tool only. Before a site can be permitted it still needs a
 soil investigation by a qualified person (905.55), and the local health
@@ -35,8 +40,11 @@ The plugin works with QGIS 3.16 and later, including QGIS 4 (Qt6).
 ## Inputs
 
 - **Soils layer (required).** A polygon layer in a **projected** CRS, such as
-  NAD83 / Illinois East (ftUS) or West, or UTM 16N. Its attribute table needs
-  a field holding one of these:
+  NAD83 / Illinois East (ftUS) or West, or UTM 16N. The
+  [SSURGO septic soil map](../ssurgo_septic_soil) plugin makes this layer
+  from SSURGO. Its `design_grp`, `limit_in` and `texture` fields are picked
+  by default, so you only need to save it in a projected CRS. Otherwise, the
+  attribute table needs a field holding one of these:
   - the Illinois Design Group, as `VII`, `7` or `Group VII` (`NR` is rejected)
   - a loading rate in gal/sq ft/day, from the Illustration M Exhibit B key
   - a perc time: minutes for the last 6 inches to fall. Since 2014 this is
@@ -56,6 +64,42 @@ The plugin works with QGIS 3.16 and later, including QGIS 4 (Qt6).
   and pools, dwellings, artificial drains, and an "other exclusions" layer
   (floodplain, easements, driveways). Each layer has its own setback distance.
 - **DEM plus maximum slope %** (optional).
+
+## County rules
+
+By default, the tool finds which county the site is in and applies that
+county's rules on top of the state code:
+
+1. It sends the center of the study area (or of the soils layer) to the US
+   Census geocoder, with the FCC area service as a fallback. This step needs
+   an internet connection.
+2. It looks the county up in `counties.csv`, which ships with the plugin.
+3. For each setback and for the reserve area, it uses the larger of the value
+   you entered and the county's value. If the county sets a minimum seepage
+   area or a minimum loading rate, those are applied too.
+4. The log names the county and the ordinance source, says which values were
+   raised, and shows the county's notes. The notes cover rules the tool
+   can't map, such as public sewer availability, flood zones, or wells for
+   multi-family buildings.
+
+Under **County rules** you can also apply a county you name, or turn county
+rules off. If the lookup fails, the tool uses the name in **County name**.
+
+| County | Status | What the table adds to the state code |
+|---|---|---|
+| Champaign | Read | Nothing that changes the map. Notes: no permit if a public sewer is within 300 ft; flood-zone limits; 200 ft from a well for multi-family dwellings; plat rules for lots under 5 acres |
+| McLean | Read | Minimum seepage area of 300 sq ft. Notes: aerobic units get no ⅔ size reduction; 15 ft from geothermal loops |
+| Piatt | Read | Minimum loading rate of 0.45, because the DeWitt-Piatt application's sizing table stops there. Note: 1-acre minimum residential lot (zoning) |
+| Ford | Read | Nothing. Note: the county guide recommends a field 25% larger than required |
+| Douglas | State code | No county ordinance found online |
+| Vermilion | Not read | The county has its own ordinance, but I couldn't open it, so state minimums are used |
+| Edgar | Not found | No ordinance text found online, so state minimums are used |
+
+Counties that aren't in the table get the state minimums, and the log says
+so. To add a county, add a row to `counties.csv`. Setbacks are in feet,
+`reserve_pct` is a percentage, `min_field_sqft` is in sq ft and
+`min_load_rate` is in gal/sq ft/day. Then reinstall the plugin, or copy the
+file into the installed plugin folder.
 
 ## Outputs
 

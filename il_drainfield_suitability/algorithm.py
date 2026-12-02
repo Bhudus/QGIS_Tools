@@ -12,9 +12,12 @@ from qgis.core import (QgsFeature, QgsFeatureRequest, QgsField,
                        QgsProcessingParameterField,
                        QgsProcessingParameterNumber,
                        QgsProcessingParameterRasterLayer,
+                       QgsProcessingParameterString,
+                       QgsCoordinateReferenceSystem, QgsCoordinateTransform,
                        QgsProcessingUtils, QgsSpatialIndex, QgsVectorLayer)
 
 from . import compat as C
+from . import counties as CO
 from . import rules as R
 
 SEGMENTS = 8
@@ -32,6 +35,8 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
     BEDROOMS = "BEDROOMS"
     COMMERCIAL_GPD = "COMMERCIAL_GPD"
     RESERVE_PCT = "RESERVE_PCT"
+    COUNTY_MODE = "COUNTY_MODE"
+    COUNTY = "COUNTY"
     MIN_WIDTH = "MIN_WIDTH"
     STUDY_AREA = "STUDY_AREA"
     PARCELS = "PARCELS"
@@ -47,6 +52,10 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
     OUTPUT = "OUTPUT"
     REJECTED = "REJECTED"
     EXCLUSIONS = "EXCLUSIONS"
+
+    COUNTY_KEY = {"SB_WELLS": "sb_wells", "SB_WATER_LINES": "sb_water_lines",
+                  "SB_SURFACE_WATER": "sb_surface_water", "SB_DWELLINGS": "sb_dwellings",
+                  "SB_DRAINS": "sb_drains"}
 
     # (input key, setback key, label, default ft)
     SETBACK_LAYERS = [
@@ -94,10 +103,19 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
             "Setbacks: default distances are the 'Subsurface Seepage System' "
             "row of Illustration D, which applies to clay, silt and loam only. "
             "Polygons on sandy or gravelly texture are flagged.\n\n"
+            "A soils layer from SSURGO septic soil map works as is: its design_grp, "
+            "limit_in (inches) and texture fields are picked by default.\n\n"
             "Inputs must be in a projected CRS. The result is a screening tool; "
             "a soil investigation (905.55) and the local health department's "
             "permit decide the actual site. Check your county ordinance for "
-            "larger setbacks or a reserve area."
+            "larger setbacks or a reserve area.\n\n"
+            "County rules: by default the tool finds the county from the location "
+            "(US Census geocoder, internet needed) and looks it up in counties.csv, "
+            "which holds the checked ordinances of Champaign and its neighbors. Each "
+            "setback and the reserve area are the larger of the value entered here and "
+            "the county's; a county minimum field area or minimum loading rate is also "
+            "applied. The log lists the county, its source and its notes. Counties "
+            "not in the table get the state minimums."
         )
 
     # ------------------------------------------------------------------ params
@@ -112,10 +130,11 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
             defaultValue=0))
         self.addParameter(QgsProcessingParameterField(
             self.SOIL_FIELD, "Field holding the design group, loading rate or perc time",
-            parentLayerParameterName=self.SOILS, type=C.FIELD_ANY))
+            parentLayerParameterName=self.SOILS, type=C.FIELD_ANY, defaultValue="design_grp"))
         self.addParameter(QgsProcessingParameterField(
             self.DEPTH_FIELD, "Depth to limiting layer field (water table, bedrock, fragipan, dense till)",
-            parentLayerParameterName=self.SOILS, type=C.FIELD_NUMERIC, optional=True))
+            parentLayerParameterName=self.SOILS, type=C.FIELD_NUMERIC, defaultValue="limit_in",
+            optional=True))
         self.addParameter(QgsProcessingParameterEnum(
             self.DEPTH_UNITS, "Units of the depth field",
             options=["inches", "feet", "centimeters"], defaultValue=0))
@@ -124,7 +143,7 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
             type=C.NUM_DOUBLE, defaultValue=24.0, minValue=0.0))
         self.addParameter(QgsProcessingParameterField(
             self.TEXTURE_FIELD, "Soil texture field (to flag sand/gravel)",
-            parentLayerParameterName=self.SOILS, type=C.FIELD_ANY, optional=True))
+            parentLayerParameterName=self.SOILS, type=C.FIELD_ANY, defaultValue="texture", optional=True))
         self.addParameter(QgsProcessingParameterNumber(
             self.BEDROOMS, "Number of bedrooms", type=C.NUM_INTEGER,
             defaultValue=3, minValue=1))
@@ -134,6 +153,15 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
         self.addParameter(QgsProcessingParameterNumber(
             self.RESERVE_PCT, "Extra reserve/replacement area required by county (%)",
             type=C.NUM_DOUBLE, defaultValue=0.0, minValue=0.0))
+        self.addParameter(QgsProcessingParameterEnum(
+            self.COUNTY_MODE, "County rules",
+            options=["Find the county from the location and apply its rules (internet)",
+                     "Apply the rules of the county named below",
+                     "Use only the values entered here"],
+            defaultValue=0))
+        self.addParameter(QgsProcessingParameterString(
+            self.COUNTY, "County name (for the second option, or if the lookup fails)",
+            optional=True))
         self.addParameter(QgsProcessingParameterNumber(
             self.MIN_WIDTH, "Drop areas narrower than (ft, 0 = off)",
             type=C.NUM_DOUBLE, defaultValue=10.0, minValue=0.0))
@@ -276,6 +304,56 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
         feedback.pushInfo("Slope: %d steep patches above %.1f%%." % (len(geoms), max_slope))
         return geoms
 
+    def _county_limits(self, parameters, context, feedback, entered, soils, study, crs):
+        """Setbacks and limits after applying the county table; logs what was used."""
+        mode = self.parameterAsEnum(parameters, self.COUNTY_MODE, context)
+        typed = (self.parameterAsString(parameters, self.COUNTY, context) or "").strip()
+        if mode == 2:
+            feedback.pushInfo("County rules: not applied; using the values entered.")
+            return dict(entered)
+        name = fips = service = None
+        if mode == 0:
+            rect = study.boundingBox() if study is not None else soils.sourceExtent()
+            pt = QgsGeometry.fromPointXY(rect.center())
+            try:
+                pt.transform(QgsCoordinateTransform(crs, QgsCoordinateReferenceSystem("EPSG:4326"),
+                                                    context.transformContext()))
+                p = pt.asPoint()
+                feedback.pushInfo("Finding the county at %.5f, %.5f ..." % (p.y(), p.x()))
+                name, fips, service = CO.detect_county(p.x(), p.y(), feedback)
+            except Exception as e:  # transform or network failure
+                feedback.pushWarning("County lookup failed: %s" % e)
+            if name:
+                feedback.pushInfo("Location is in %s County (FIPS %s), from the %s." % (name, fips, service))
+            else:
+                feedback.pushWarning("Could not find the county from the location (no internet?).")
+        if not name and typed:
+            name = typed
+            feedback.pushInfo("Using the county entered: %s." % typed)
+        if not name:
+            feedback.pushWarning("No county: using the values entered (state minimums by default). "
+                                 "Type the county name to apply its rules.")
+            return dict(entered)
+        row = CO.lookup(name, fips)
+        values, raised = CO.combine(entered, row)
+        feedback.pushInfo("County rules for %s County: status '%s'%s." % (
+            row.get("county") or name, row.get("status"),
+            (", checked " + row["checked"]) if row.get("checked") else ""))
+        if row.get("notes"):
+            feedback.pushWarning("County notes: " + row["notes"])
+        if row.get("source"):
+            feedback.pushInfo("County source: " + row["source"])
+        labels = {"sb_wells": "well setback", "sb_water_lines": "water line setback",
+                  "sb_surface_water": "surface water setback", "sb_dwellings": "dwelling setback",
+                  "sb_property": "property line setback", "sb_drains": "drain setback",
+                  "reserve_pct": "reserve area (%)", "min_field_sqft": "minimum field area (sq ft)",
+                  "min_load_rate": "minimum loading rate (gal/sq ft/day)"}
+        for k in raised:
+            feedback.pushInfo("  %s raised to %g by the county table." % (labels[k], values[k]))
+        if not raised:
+            feedback.pushInfo("  The county table raises none of the values entered.")
+        return values
+
     # ------------------------------------------------------------------- main
     def processAlgorithm(self, parameters, context, feedback):
         soils = self.parameterAsSource(parameters, self.SOILS, context)
@@ -314,6 +392,14 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
             if geoms:
                 study = QgsGeometry.unaryUnion(geoms)
 
+        # County rules -----------------------------------------------------
+        entered = {"reserve_pct": reserve, "min_field_sqft": 0.0, "min_load_rate": 0.0,
+                   "sb_property": self.parameterAsDouble(parameters, "SB_PROPERTY", context)}
+        for sb_key, ck in self.COUNTY_KEY.items():
+            entered[ck] = self.parameterAsDouble(parameters, sb_key, context)
+        limits = self._county_limits(parameters, context, feedback, entered, soils, study, crs)
+        reserve = limits["reserve_pct"]
+
         # 1. Rate soils ----------------------------------------------------
         out_sink, out_id = self.parameterAsSink(
             parameters, self.OUTPUT, context, self._fields_output(), C.WKB_POLYGON, crs)
@@ -346,6 +432,11 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
             reason = rating.reason
             avail = None
             flags = list(rating.flags)
+            if rating.suitable and limits["min_load_rate"] > 0 and \
+                    rating.loading_rate < limits["min_load_rate"] - 1e-9:
+                rating.suitable = False
+                reason = ("Loading rate %.2f is below the county minimum of %.2f gal/sq ft/day "
+                          "for a conventional field" % (rating.loading_rate, limits["min_load_rate"]))
             if rating.suitable and depth_field:
                 ok, avail = R.check_separation(limit_in, bed_depth, rating.required_sep_in)
                 if ok is None:
@@ -379,7 +470,7 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
         exclusion_geoms = []
         parcels = []
         parcel_src = self.parameterAsSource(parameters, self.PARCELS, context)
-        sb_prop = self.parameterAsDouble(parameters, "SB_PROPERTY", context) * ft
+        sb_prop = limits["sb_property"] * ft
         if parcel_src is not None:
             grow = extent.buffered(sb_prop + 1)
             for pid, g in self._read_geoms(parcel_src, crs, context, grow):
@@ -395,7 +486,8 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
             src = self.parameterAsSource(parameters, key, context)
             if src is None:
                 continue
-            dist = self.parameterAsDouble(parameters, sb_key, context) * ft
+            dist = (limits[self.COUNTY_KEY[sb_key]] if sb_key in self.COUNTY_KEY
+                    else self.parameterAsDouble(parameters, sb_key, context)) * ft
             grow = extent.buffered(dist + 1)
             n = 0
             for _, g in self._read_geoms(src, crs, context, grow):
@@ -443,7 +535,8 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
             else:
                 pieces.append((None, geom))
 
-            req_sqft = R.required_bed_area_sqft(rating, bedrooms, commercial, reserve)
+            req_sqft = R.required_bed_area_sqft(rating, bedrooms, commercial, reserve,
+                                                limits["min_field_sqft"])
             for pid, piece in pieces:
                 if exclusion is not None and piece.intersects(exclusion):
                     piece = piece.difference(exclusion)
