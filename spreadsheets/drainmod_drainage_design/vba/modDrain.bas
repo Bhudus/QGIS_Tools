@@ -273,7 +273,36 @@ Private Sub BrowseWeather(ByVal r As Integer, ByVal c As Integer, ByVal filt As 
     If f = False Then Exit Sub
     Cfg("WeatherTable").Cells(r, c).Value = f
     Cfg("WeatherTable").Cells(r, 8).Value = ""
+    ' the station ID of the new file
+    If StationId(CStr(f)) <> "" Then
+        Cfg("WeatherTable").Cells(r, c + 2).NumberFormat = "@"
+        Cfg("WeatherTable").Cells(r, c + 2).Value = StationId(CStr(f))
+    End If
 End Sub
+
+' station ID of a DRAINMOD weather file: the first number of its first data
+' line ("" if it cannot be read). DRAINMOD checks it against the ID that goes
+' with the file in the .gen climate section.
+Private Function StationId(ByVal path As String) As String
+    Dim fh As Integer, ln As String, t As Variant, n As Long
+    On Error GoTo Done
+    If Not FileExists(path) Then Exit Function
+    fh = FreeFile
+    Open path For Input As #fh
+    Do While Not EOF(fh) And n < 50
+        Line Input #fh, ln
+        n = n + 1
+        t = Tokens(ln)
+        If UBound(t) >= 2 Then
+            If IsIntTok(CStr(t(0))) And IsIntTok(CStr(t(1))) Then
+                StationId = CStr(t(0))
+                Exit Do
+            End If
+        End If
+    Loop
+Done:
+    If fh > 0 Then Close #fh
+End Function
 
 Public Sub BrowseRain1()
     BrowseWeather 1, 2, "DRAINMOD rainfall (*.rai),*.rai,All files (*.*),*.*", "Rainfall file of weather set 1"
@@ -759,6 +788,11 @@ Private Sub LoadSets()
             If nSet >= NSETMAX Then Err.Raise vbObjectError + 802, "Weather", "At most " & NSETMAX & " weather sets."
             nSet = nSet + 1
             setName(nSet) = nm: setRain(nSet) = rf: setTemp(nSet) = tf
+            ' station IDs from the weather files themselves, so the .gen copies match them
+            p = StationId(rf)
+            If p <> "" Then tbl.Cells(r, 4).NumberFormat = "@": tbl.Cells(r, 4).Value = p
+            p = StationId(tf)
+            If p <> "" Then tbl.Cells(r, 5).NumberFormat = "@": tbl.Cells(r, 5).Value = p
             If Trim$(CStr(tbl.Cells(r, 4).Value)) = "" Then tbl.Cells(r, 4).Value = defR
             If Trim$(CStr(tbl.Cells(r, 5).Value)) = "" Then tbl.Cells(r, 5).Value = defT
             setRainId(nSet) = Trim$(CStr(tbl.Cells(r, 4).Value))

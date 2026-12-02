@@ -1,6 +1,6 @@
 # DRAINMOD Drainage Design
 
-**Workbook:** `DRAINMOD_DrainageDesign.xlsm` · Version 3.1 ·
+**Workbook:** `DRAINMOD_DrainageDesign.xlsm` · Version 3.2 ·
 [download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_drainage_design-v3.1/drainmod_drainage_design.zip)
 
 Runs a DRAINMOD project for every combination of weather set, drain depth and drain
@@ -52,7 +52,8 @@ On the **Setup** sheet:
 1. Select the DRAINMOD project. `dmhydro.exe` is filled in from the project's Program
    folder if it has one.
 2. Choose the rainfall and temperature files of the current and the future weather.
-   Station IDs default to those in the project. Leave the Future row empty to run only
+   The station IDs are read from the weather files
+   themselves and written with them into the runs' .gen copies, so they always match. Leave the Future row empty to run only
    the current weather.
 3. Click **1. Read project and weather files**. Each set's simulation years come from its
    files; type a first and last year to override them.
@@ -132,6 +133,8 @@ P.O.E. or design flow is changed).
 
 ## Versions
 
+* **3.2** – Station IDs are taken from the weather files, so the runs' .gen climate lines
+  match the files.
 * **3.1** – With drainage water management, two charts per crop: current weather and
   future weather, each comparing free drainage with the managed drains.
 * **3** – Drainage water management: controlled drainage or subirrigation with outlet
