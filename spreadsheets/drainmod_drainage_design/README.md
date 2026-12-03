@@ -1,6 +1,6 @@
 # DRAINMOD Drainage Design
 
-**Workbook:** `DRAINMOD_DrainageDesign.xlsm` · Version 3.4 ·
+**Workbook:** `DRAINMOD_DrainageDesign.xlsm` · Version 3.5 ·
 [download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_drainage_design-v3.4/drainmod_drainage_design.zip)
 
 Runs a DRAINMOD project for every combination of weather set, drain depth and drain
@@ -118,7 +118,8 @@ The statistics follow MonthlyPOE step by step, so they match it for the same dai
    one drain depth and spacing and the depth of the bottom of the drain field, in feet
    below the soil surface (defaults 3.5 ft, 80 ft and 2 ft).
 2. Click **5. Run depth below drain field**. DRAINMOD runs once per weather set with that
-   drain (and the drainage water management chosen on the Setup sheet), and the daily
+   drain and free drainage (it sets **Water management** on the Setup sheet to Free
+   drainage), and the daily
    water table depth (DTWT) is read from the run's daily summary (`.DAY`).
 3. The **Drain Field** sheet shows, for each weather set: the average daily water table
    depth, the average annual water table depth below the bottom of the drain field
@@ -151,6 +152,8 @@ P.O.E. or design flow is changed).
 
 ## Versions
 
+* **3.5** – The depth below drain field analysis runs with free drainage and sets
+  Water management to Free drainage.
 * **3.4** – Growing-season / subirrigation water level entered in inches; reversed
   axis on the yearly depth-below-drain-field chart.
 * **3.3** – Depth below drain field: average daily water table depth and average annual

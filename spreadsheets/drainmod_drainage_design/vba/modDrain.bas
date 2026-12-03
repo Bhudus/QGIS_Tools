@@ -2811,7 +2811,8 @@ End Function
 '======================================== depth below a drain field ====
 ' Setup sheet button "5. Run depth below drain field". Like the POE analysis,
 ' DRAINMOD runs once per weather set for one drain depth and spacing (Setup,
-' "Depth below drain field"), with the daily summary (.DAY) on. Its daily
+' "Depth below drain field"), with free drainage (Water management on the
+' Setup sheet is set to Free drainage) and the daily summary (.DAY) on. Its daily
 ' water table depth (DTWT, cm) gives, on the Drain Field sheet:
 '   - the average daily water table depth over the simulated days, and its
 '     average for each day of the year (chart);
@@ -2837,6 +2838,8 @@ Public Sub RunDrainField()
     h = ImpDepth(genLines)
     If dFt * CM_PER_FT >= h Then Err.Raise vbObjectError + 920, "Drain field", "The drain depth (" & dFt & _
         " ft) must be above the impermeable layer (" & NumStr(h / CM_PER_FT, 2) & " ft)."
+    ' the drain field is analysed with free drainage: Water management is set to it
+    Cfg("WMMode").Value = "Free drainage"
     ReadWaterManagement
     Set ws = DfSheet()
     ws.Cells.Clear
