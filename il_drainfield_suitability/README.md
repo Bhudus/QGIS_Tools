@@ -17,7 +17,7 @@ larger setbacks, reserve areas or other rules, so check yours.
 
 ## Install
 
-1. Download [`il_drainfield_suitability.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/il_drainfield_suitability-v0.3.0/il_drainfield_suitability.zip).
+1. Download [`il_drainfield_suitability.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/il_drainfield_suitability-v0.3.1/il_drainfield_suitability.zip).
 2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Choose `il_drainfield_suitability.zip` and click **Install Plugin**.
 4. QGIS may warn that installing plugins from ZIP can be unsafe. Accept the warning to continue.
@@ -88,7 +88,7 @@ rules off. If the lookup fails, the tool uses the name in **County name**.
 The table has a row for all 102 Illinois counties. The rows below have been
 checked. Every other county is marked **not read**: its row names the local
 health department and uses state minimums until its ordinance is entered.
-McHenry, Woodford, Coles, Ogle, Adams and Macoupin are known to have county
+Woodford, Coles, Ogle, Adams and Macoupin are known to have county
 rules that aren't entered yet, and their notes say so.
 
 | County | Status | What the table adds to the state code |
@@ -108,6 +108,12 @@ rules that aren't entered yet, and their notes say so.
 | Mason | State code | No county ordinance text found online. Note: the system area must be protected during construction |
 | Schuyler | Not found | No ordinance text found online, so state minimums are used |
 | Warren | Not found | The county health ordinance's sewage text isn't online, so state minimums are used |
+| McHenry | Read | Seepage beds only in moderately rapid or faster soils (minimum loading rate 0.84); 50 ft from surface water, 20 ft from dwellings and from field or curtain drains. Notes: no systems on slopes over 25% or in the 100-year floodplain; half an acre of non-critical soils on newer small parcels; 25 ft from in-ground pools and easements |
+| Lake | Read | 100% reserve area. Notes: 20 ft from a building with a footing drain; slope 25% or less; not below the base flood elevation; 25 ft from wetlands and pools |
+| Will | Read | Minimum seepage area of 900 sq ft. Notes: 25 ft from in-ground pools, ponds and irrigation; 2.5-acre lots for subdivisions near a sewer; the county's own setback table isn't online |
+| Cook | State code | The county health department applies the state code. Note: Barrington Hills, Inverness, Palos Park and South Barrington have their own ordinances |
+| Kane | Not found | The county ordinance's siting sections couldn't be opened online, so state minimums are used |
+| DuPage | Not found | The county ordinance's design section couldn't be opened online, so state minimums are used |
 
 For a "not read" county, the log names its health department and says state
 minimums were used. To add a county, add a row to `counties.csv`. Setbacks are in feet,
