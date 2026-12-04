@@ -21,7 +21,7 @@ Requires QGIS 3.34 LTR or newer and an internet connection. Works in the lower
 
 ## Install
 
-1. Download [`wetland_screen.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/wetland_screen/wetland_screen.zip).
+1. Download [`wetland_screen.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/wetland_screen-v0.2.0/wetland_screen.zip).
 2. In QGIS: **Plugins ▸ Manage and Install Plugins ▸ Install from ZIP**, then pick
    the zip. (Enable *Show also experimental plugins* under Settings if QGIS hides it.)
 3. Run it from the toolbar button, **Vector → Tile Drainage**, **Raster → Tile
