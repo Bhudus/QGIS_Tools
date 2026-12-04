@@ -15,6 +15,7 @@ code as text (`vba/`) so you can read the macros before running them.
 | [Illinois Drain Spacing Calculator](illinois_drain_spacing/) | Looks up an Illinois soil's properties and gives the drain spacing from the Hooghoudt or Kirkham (steady state), van Schilfgaarde (transient) or NRCS subirrigation equation |
 | [Main Telescoping Worksheet](main_telescoping_worksheet/) | Sizes the sections of a telescoping main from the laterals, upstream area, attached pipes, inflows and inlets it carries |
 | [Pipe Sizing](pipe_sizing/) | Manning's equation for drain pipe with optional sediment: drained area, standard tile size, slope, flow rate or velocity from any two of the others, with a pipe capacity chart |
+| [Tile Flow Net](tile_flownet/) | Steady 2-D flow to parallel tile drains with a free water table: the recharge for a given mid-drain water table, compared with Hooghoudt's equation, and the flow net (streamlines and equipotentials) drawn on the sheet with a vertical exaggeration |
 | [Tile Outlet Flows](tile_outlet_flows/) | Gives the flow from a tile system for each of a column of stream depths, from the rating curve of the Tile Outlet Submergence plugin, with a chart of stream depth against flow |
 | [Tile Slopes](tile_slopes/) | Sets tile depths and grades along a main or lateral from a surface profile, within depth and slope limits |
 
