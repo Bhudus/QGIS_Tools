@@ -85,6 +85,12 @@ county's rules on top of the state code:
 Under **County rules** you can also apply a county you name, or turn county
 rules off. If the lookup fails, the tool uses the name in **County name**.
 
+The table has a row for all 102 Illinois counties. The rows below have been
+checked. Every other county is marked **not read**: its row names the local
+health department and uses state minimums until its ordinance is entered.
+McHenry, Woodford, Coles, Ogle, Adams and Macoupin are known to have county
+rules that aren't entered yet, and their notes say so.
+
 | County | Status | What the table adds to the state code |
 |---|---|---|
 | Champaign | Read | Nothing that changes the map. Notes: no permit if a public sewer is within 300 ft; flood-zone limits; 200 ft from a well for multi-family dwellings; plat rules for lots under 5 acres |
@@ -103,8 +109,8 @@ rules off. If the lookup fails, the tool uses the name in **County name**.
 | Schuyler | Not found | No ordinance text found online, so state minimums are used |
 | Warren | Not found | The county health ordinance's sewage text isn't online, so state minimums are used |
 
-Counties that aren't in the table get the state minimums, and the log says
-so. To add a county, add a row to `counties.csv`. Setbacks are in feet,
+For a "not read" county, the log names its health department and says state
+minimums were used. To add a county, add a row to `counties.csv`. Setbacks are in feet,
 `reserve_pct` is a percentage, `min_field_sqft` is in sq ft and
 `min_load_rate` is in gal/sq ft/day. Then reinstall the plugin, or copy the
 file into the installed plugin folder.

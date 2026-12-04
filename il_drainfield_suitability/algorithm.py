@@ -111,7 +111,7 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
             "larger setbacks or a reserve area.\n\n"
             "County rules: by default the tool finds the county from the location "
             "(US Census geocoder, internet needed) and looks it up in counties.csv, "
-            "which holds the checked ordinances of Champaign, Fulton and their neighboring counties. Each "
+            "which has a row for every Illinois county: checked ordinances for Champaign, Fulton and their neighbors, and the health department and state minimums for the rest. Each "
             "setback and the reserve area are the larger of the value entered here and "
             "the county's; a county minimum field area or minimum loading rate is also "
             "applied. The log lists the county, its source and its notes. Counties "
@@ -338,7 +338,11 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
         values, raised = CO.combine(entered, row)
         feedback.pushInfo("County rules for %s County: status '%s'%s." % (
             row.get("county") or name, row.get("status"),
-            (", checked " + row["checked"]) if row.get("checked") else ""))
+            ((", row added " if row.get("status") in ("not read", "not found") else ", checked ")
+             + row["checked"]) if row.get("checked") else ""))
+        if row.get("status") in ("not read", "not found", "state minimums"):
+            feedback.pushWarning("%s County's own rules are not in the table yet; state minimums are "
+                                 "used. Check with its health department." % (row.get("county") or name))
         if row.get("notes"):
             feedback.pushWarning("County notes: " + row["notes"])
         if row.get("source"):
