@@ -21,7 +21,7 @@ Private Sub Workbook_Open()
 
     ' Soil list: in-cell drop-down on the Soil Name cell, fed by the Soils table
     Sheet9.EnsureSoilDropdown
-    i = 56   ' Drummer
+    i = Sheet9.SoilIndex("Drummer")
     Sheet9.LoadSoil i
 
     PictureForm.picSteady.Visible = False

@@ -116,6 +116,17 @@ Private Sub cmdSbCalculate_Click()
        MsgBox ("Depth to impermeable layer must be greater than drain depth")
        Exit Sub
     End If
+    ' Water levels from the soil's properties (NEH 624, Chapter 10), unless
+    ' "Values entered in the calculator" is chosen on the Spacing sheet
+    If Sheet9.SubFromSoil() Then
+        Dim hwFt As Double, hmFt As Double, why As String
+        If Not Sheet9.NehLevels(DDepth, Val(txtICoeff.Text), hwFt, hmFt, why) Then
+            MsgBox why, vbExclamation, "Subirrigation water levels"
+            Exit Sub
+        End If
+        txtOverDrain.Text = Trim$(Str$(Round(hwFt, 2)))
+        txtMidDrain.Text = Trim$(Str$(Round(hmFt, 2)))
+    End If
     y0 = Val(txtOverDrain.Text): txtSbY0.Text = Str(y0)
     m = Val(txtMidDrain.Text) - y0: txtSbM.Text = txtMidDrain.Text
     If m >= 0 Then

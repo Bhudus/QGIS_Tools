@@ -1,10 +1,10 @@
 # Illinois Drain Spacing Calculator
 
-**Workbook:** `Illinois_Drain_Spacing.xlsm` · Version 2 ·
+**Workbook:** `Illinois_Drain_Spacing.xlsm` · Version 3 ·
 [download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/illinois_drain_spacing-v2/illinois_drain_spacing.zip)
 
 Drain spacing for Illinois soils. Pick a soil and the workbook fills in its drainage group,
-hydraulic conductivity, drainable porosity and profile depth from a table of 237 Illinois
+hydraulic conductivity, drainable porosity and profile depth from a table of 252 Illinois
 soils, or takes the conductivity, drainable porosity and profile depth from SSURGO. It then
 calculates subsurface drain spacing three ways:
 
@@ -29,7 +29,10 @@ On the **Spacing** sheet:
    (see [SSURGO soil properties](#ssurgo-soil-properties)).
 2. Optionally tick **Adjust Profile Depth** to enter a site-specific depth to the
    impermeable layer.
-3. Click **Calculate Drain Spacing** and choose the Steady State, Transient or
+3. Under **Subirrigation water levels**, keep **From soil properties (NEH 624, Chapter 10)**
+   (the default) or choose **Values entered in the calculator**; see
+   [Subirrigation water levels](#subirrigation-water-levels).
+4. Click **Calculate Drain Spacing** and choose the Steady State, Transient or
    Sub Irrigation tab.
 
 **Navigate to Official Soil Series Description** opens the soil's USDA description,
@@ -66,6 +69,34 @@ SSURGO's drainable porosity is often higher than the table's (Drummer: 0.14 agai
 which matters most for the transient spacing. SSURGO values are estimates for a soil
 series, not field measurements.
 
+## Subirrigation water levels
+
+By default (**From soil properties (NEH 624, Chapter 10)**), clicking **Calculate** on the
+Sub Irrigation tab sets the two water levels for the soil, the drain depth and the
+irrigation coefficient entered there, following USDA-NRCS National Engineering Handbook
+Part 624, Chapter 10 (Water Table Control), the same way as the
+[SSURGO drainage soil map](../../ssurgo_soil_map/) plugin:
+
+* **Water level over the drains**: held below the effective root zone plus a safety zone,
+  entered on the Spacing sheet (defaults 12 in and 9 in, as in the handbook's Examples 10-2
+  and 10-4).
+* **Lowest mid-drain water table**: the effective root zone plus the depth below it from
+  which the soil can still supply the irrigation coefficient (the peak ET) by upward flow
+  (the handbook reads it from Figure 10-33). It is calculated from the soil's SSURGO profile
+  (its most extensive component in Illinois): steady upward flow through each horizon, with
+  van Genuchten–Mualem unsaturated conductivity from Rosetta 3 (sand, silt, clay and bulk
+  density, with Rosetta's unsaturated K0 and L), or Rosetta 3 class averages by texture if
+  Rosetta can't be reached, and the roots holding the root zone at no more than 15,000 cm
+  suction.
+
+The levels go into the calculator's water-level boxes, and the cell under the safety zone
+reports them with the supply depth and the profile used (Drummer, 3.5 ft drains,
+0.25 in/day: 1.75 ft over the drains, 1.16 ft midway, supplied from 16.1 in below the root
+zone). If the soil can't supply the irrigation coefficient from below the safety zone,
+the drains are shallower than the root zone plus the safety zone, or there is no SSURGO
+profile or internet connection, a message says so; choose **Values entered in the
+calculator** to type the levels instead. An internet connection is needed.
+
 ## Opening the workbook
 
 Windows blocks macros in downloaded files: before opening, right-click the zip →
@@ -84,13 +115,19 @@ ActiveX by default.
 * `formSpacing.frm`: the calculator window, with the spacing equations
   (`cmdCalculate_Click`, `cmdTCal_Click`, `cmdSbCalculate_Click`) and the equivalent
   depth (`effdpt2`).
-* `Spacing_Sheet9.cls`: the Spacing sheet's controls, soil lookup, SSURGO soil properties
-  and splash screen.
+* `Spacing_Sheet9.cls`: the Spacing sheet's controls, soil lookup, SSURGO soil properties,
+  subirrigation water levels from soil properties (NEH 624-10) and splash screen.
 * `ThisWorkbook.cls`: sets up the controls, soil list and splash screen when the
   workbook opens.
 
 ## Versions
 
+* **3** – Subirrigation water levels from soil properties (NEH 624, Chapter 10) by default,
+  with the effective root zone and safety zone on the Spacing sheet. 15 hydric Illinois
+  series added to the Soils table (Copperas, Ettrick, Kalmarville, Kerston, Melvin, Mudhen,
+  Newton, Northbend, Quiver, Ragsdale, Rubio, Selmass, Sepo, Tallmadge, Willette), each with
+  the drainage group, representative soil and properties of its closest table analog by
+  taxonomy; the six mapped in Illinois only as minor components have no soil number.
 * **2** – B11 chooses the soil properties: **Representative Soil** (the soils table) or
   **SSURGO Soil Properties** (hydraulic conductivity, drainable porosity and profile depth
   from USDA-NRCS Soil Data Access).
