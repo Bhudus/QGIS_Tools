@@ -1,0 +1,22 @@
+[general]
+name=Wetland Screen
+qgisMinimumVersion=3.34
+description=Screens fields for wetland, stream and floodplain issues before drainage design, from National Wetlands Inventory wetlands, SSURGO hydric soils, NHD streams and ditches, FEMA flood zones and your own certified wetland determinations, with lateral effect setbacks and a planned tile check, a High / Moderate / Low rating, reasons, next steps and a printable report.
+about=For the "Drainage needed?" step of drainage design, in the lower 48 states. For each field it downloads, from public web services, National Wetlands Inventory wetlands, SSURGO soil map units with their hydric percentage (Soil Data Access), NHD large-scale flowlines and FEMA National Flood Hazard Layer zones, and overlays them with the field and a search distance around it, together with an optional layer of your own NRCS certified wetland determination polygons. Each field is rated High (mapped wetland in the field), Moderate (hydric soils, nearby wetlands, streams or ditches, floodplain or floodway) or Low, with the reasons, next steps (AD-1026 and certified wetland determination, Section 404, floodplain permits) and the features found, in a styled layer set and a printable HTML report. This is a screen of public maps, not a wetland determination. Uses only QGIS.
+version=0.2.0
+author=Richard Cooke
+email=raccooke@gmail.com
+
+tracker=https://github.com/Bhudus/QGIS_Tools/issues
+repository=https://github.com/Bhudus/QGIS_Tools
+homepage=https://bhudus.github.io/QGIS_Tools/
+
+changelog=0.2.0 - Lateral effect setbacks around the wetlands to keep (NEH 650 Chapter 19 with SSURGO and Rosetta, NRCS organic soil table, optional state setback table) and a planned tile check (in wetland, within setback, clear), with new layers and report sections.
+  0.1.0 - First release: NWI, hydric soil, NHD and FEMA screen with optional determination layer, rating, next steps and HTML report; settings kept while the project is open.
+tags=wetlands,lateral effect,setback,nwi,hydric soils,ssurgo,swampbuster,wetland determination,nhd,fema,floodplain,compliance,drainage,permits
+category=Vector
+experimental=True
+deprecated=False
+hasProcessingProvider=yes
+icon=icon.png
+license=GPL-3.0-or-later
