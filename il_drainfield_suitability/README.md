@@ -17,7 +17,7 @@ larger setbacks, reserve areas or other rules, so check yours.
 
 ## Install
 
-1. Download [`il_drainfield_suitability.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/il_drainfield_suitability-v0.3.1/il_drainfield_suitability.zip).
+1. Download [`il_drainfield_suitability.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/il_drainfield_suitability-v0.3.2/il_drainfield_suitability.zip).
 2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Choose `il_drainfield_suitability.zip` and click **Install Plugin**.
 4. QGIS may warn that installing plugins from ZIP can be unsafe. Accept the warning to continue.
@@ -88,8 +88,6 @@ rules off. If the lookup fails, the tool uses the name in **County name**.
 The table has a row for all 102 Illinois counties. The rows below have been
 checked. Every other county is marked **not read**: its row names the local
 health department and uses state minimums until its ordinance is entered.
-Woodford, Coles, Ogle, Adams and Macoupin are known to have county
-rules that aren't entered yet, and their notes say so.
 
 | County | Status | What the table adds to the state code |
 |---|---|---|
@@ -114,6 +112,15 @@ rules that aren't entered yet, and their notes say so.
 | Cook | State code | The county health department applies the state code. Note: Barrington Hills, Inverness, Palos Park and South Barrington have their own ordinances |
 | Kane | Not found | The county ordinance's siting sections couldn't be opened online, so state minimums are used |
 | DuPage | Not found | The county ordinance's design section couldn't be opened online, so state minimums are used |
+| Coles | Read | Nothing that changes the map. Notes: sewer within 300 ft or 1,000 ft; curtain drains may correct a high water table |
+| Ogle | Read | Nothing that changes the map. Notes: new subdivision lots need 9,000–18,000 sq ft of good soils reserved for a primary and a replacement system; 1,200-gal tank minimum |
+| Adams | Read | Nothing that changes the map. Notes: 20,000 sq ft minimum for newly platted lots; sewer within 200 ft or 1,000 ft |
+| Macoupin | Read | 100% reserve, because every lot needs room for a second system. Notes: 1-acre lots with a private well; sewer within 300 ft or 1,000 ft |
+| Kendall | Read | Nothing that changes the map. Notes: no systems on farmed land; interceptor drain spacing; full replacement area for non-residential sites |
+| DeKalb | Read | Nothing that changes the map. Notes: sewer within 300 ft or 1,000 ft; the old 25 ft distance from farm tile was dropped in the 2026 code |
+| Grundy | State code | The county health department applies the state code. Notes: no seepage fields in ponded or flooded areas; fill rules |
+| Woodford | Not found | The county ordinance is posted as an unreadable scan, so state minimums are used |
+| Kankakee | Not found | No county ordinance text found online, so state minimums are used |
 
 For a "not read" county, the log names its health department and says state
 minimums were used. To add a county, add a row to `counties.csv`. Setbacks are in feet,
