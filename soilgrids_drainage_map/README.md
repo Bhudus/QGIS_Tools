@@ -17,7 +17,7 @@ Requires QGIS 3.22 or newer and an internet connection. The plugin is listed und
 
 1. Load your field boundary, or any polygon layer with a CRS. You can also click **Trace Field and Get Drainage Soil Zones (SoilGrids)** on the toolbar and click the field corners on the map. Right-click or press Enter to finish.
 2. Open **Vector → SoilGrids drainage soil map → Get Drainage Soil Zones for Polygons (SoilGrids)…**, or find the tool in the Processing Toolbox.
-3. Enter the drainage and subirrigation design values (see below), and choose what to label the zones with: the zone name, the drain or subirrigation spacing, the zone name with either spacing, or drain depth / spacing (e.g. 1.2 m / 21 m).
+3. Enter the drainage and subirrigation design values (see below), and choose what to label the zones with: the zone name, the drain or subirrigation spacing, the zone name with either spacing, drain depth / spacing (e.g. 1.2 m / 21 m), the drain envelope (sock), or the zone name and drain envelope.
 4. Under **Soil zones**, click **…**, choose **Save to File**, and pick a `.shp` file name if you want to keep the result. A `.qml` style file with the same name is saved next to it.
 5. Click **Run**.
 
@@ -91,9 +91,31 @@ If a zone can't supply the peak ET from below the safety zone, there is no allow
 | supply_m | Depth below the effective root zone from which the soil can supply the irrigation coefficient by upward flow (m). Empty with entered water levels. |
 | ksat_src | Rosetta 3, or Rosetta class averages if the service was unavailable |
 | ksat_prof | Ksat of each SoilGrids layer, as `top-bottom:Ksat/low/high` with depths in cm and Ksat in m/day, separated by `;`. Low and high are Rosetta's log10 Ksat estimate minus and plus one standard deviation of its bootstrap; they are left out when the Rosetta service isn't available. Read by the [Drain spacing recalculator](../drain_spacing_recalc) to work out spacings and spacing ranges for other drain depths. |
+| env_rec | Drain envelope (sock) recommendation for the soil at drain depth: No envelope, Knit sock optional, Knit sock, Knit sock, fine (Type H), Sand sock or Not rated. See [Drain envelope](#drain-envelope-sock). |
+| env_why | The criteria that set the recommendation and the SoilGrids layer, in cm. |
+| env_d90 | Estimated d90 (µm) of that layer. |
+| env_aos | Largest sock opening O90 (µm), 2.5 × d90, for soils with less than 10% clay. |
+
+## Drain envelope (sock)
+
+`env_rec` recommends whether the drains need an envelope, and which kind, from the soil around them: the riskiest layer from 0.3 m above the drain depth to 0.15 m below it. The criteria are the published ones for the need for an envelope (FAO Irrigation and Drainage Paper 60, Chapter 6; MSU Extension bulletin E3467):
+
+| Recommendation | When |
+|---|---|
+| No envelope | 30% clay or more. |
+| Knit sock optional | 20–30% clay that is cohesive: sedimentation is unlikely, but possible. |
+| Knit sock | Less than 20% clay (or less than 10% clay where 2.5 × d90 is 600 µm or more). A standard knit sock (ASTM D6707 Type A, largest opening 0.600 mm) is enough, because soils with some clay bridge over its openings. |
+| Knit sock, fine (Type H) | Less than 10% clay, where 2.5 × d90 is 425–600 µm: a Type H knit sock (0.425 mm). |
+| Sand sock | Less than 10% clay, where 2.5 × d90 is under 425 µm (fine and very fine sands, coarse silts): a finer geotextile sock with its opening O90 at or below `env_aos`. |
+| Not rated | No particle size data at drain depth. |
+
+Soils with less than 10% clay have little cohesion, so the sock itself has to hold them back. Its largest opening, O90, should be no more than 2.5 times the soil's d90 (Dierickx's criterion for thin envelopes, FAO 60 Chapter 3); `env_aos` gives that limit in µm. `env_why` lists the criteria that set the recommendation and the layer; `env_d90` is the layer's d90 (estimated from sand, silt and clay alone, as SoilGrids has no sand fractions or plasticity index; treat it as a rough guide). Confirm the soil with a particle size analysis at drain depth, and check the sock's apparent opening size (AOS) with the supplier.
 
 ## Data sources
 
+- Stuyt, L. C. P. M., Dierickx, W. and Martínez Beltrán, J. (2005). *Materials for subsurface land drainage systems*. FAO Irrigation and Drainage Paper 60 Rev. 1, Chapters 3 and 6.
+- Ghane, E. Knitted-sock or sand-slot. Michigan State University Extension bulletin E3467.
+- ASTM D6707, Standard Specification for Circular-Knit Geotextile for Use in Subsurface Drainage Applications (Type A AOS 0.600 mm, Type H 0.425 mm).
 - Poggio, L., de Sousa, L. M., Batjes, N. H., et al. (2021). SoilGrids 2.0: producing soil information for the globe with quantified spatial uncertainty. *SOIL* 7, 217–240. Data licensed CC BY 4.0.
 - Zhang, Y. and Schaap, M. G. (2017). Weighted recalibration of the Rosetta pedotransfer model with improved estimates of hydraulic parameter distributions and summary statistics (Rosetta3). *Journal of Hydrology* 547, 39–53.
 - USDA-NRCS (2001). National Engineering Handbook Part 624, Chapter 10: Water Table Control.

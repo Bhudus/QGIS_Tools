@@ -34,6 +34,7 @@ from qgis.core import (
 from qgis.PyQt.QtCore import QCoreApplication
 from qgis.PyQt.QtGui import QColor
 
+from .envelope import rate_profile
 from .hooghoudt import spacing_for_component
 from .rosetta import ksat_for_layers
 from .texture import classify
@@ -73,6 +74,8 @@ LABEL_CHOICES = [
     ("Soil name and subirrigation spacing", "\"muname\" || '\\n' || format_number(\"subirr_ft\", 0) || ' ft'"),
     # {depth} is replaced with the drain depth entered for the run.
     ("Drain depth / spacing (e.g. 3.5 ft / 70 ft)", "'{depth} ft / ' || format_number(\"spacing_ft\", 0) || ' ft'"),
+    ("Drain envelope (sock)", '"env_rec"'),
+    ("Soil name and drain envelope", "\"muname\" || '\\n' || \"env_rec\""),
 ]
 
 # Series names that are two words, so "Du Page silt loam" gives "Du Page", not "Du".
@@ -108,6 +111,10 @@ OUTPUT_FIELDS = [
     ("hm_ft", "dbl", 8, 2),        # lowest mid-drain water table, height above drain
     ("supply_in", "dbl", 8, 1),    # depth below the effective root zone that supplies peak ET
     ("ksat_prof", "str", 254, 0),  # layer Ksat "top-bottom cm:m/day;…", for the Drain spacing recalculator
+    ("env_rec", "str", 30, 0),     # drain envelope: none, knit sock (optional), fine knit sock, sand sock
+    ("env_why", "str", 254, 0),    # the criteria that set it, and the horizon (cm)
+    ("env_d90", "int", 6, 0),      # d90 (um) of the governing horizon
+    ("env_aos", "int", 6, 0),      # largest sock opening O90 (um) = 2.5 d90, for soils with < 10% clay
 ]
 
 
@@ -322,6 +329,17 @@ class SoilMapAlgorithm(QgsProcessingAlgorithm):
             "coefficient (peak ET) by upward flow (supply_in; the handbook's Figure 10-33, calculated here "
             "from each horizon's sand, silt, clay and bulk density with Rosetta 3) (hm_ft). Choose "
             "\"Values entered below\" to use your own Hw and Hm for every soil instead.\n\n"
+            "Drain envelope (env_rec) is the sock recommendation for the soil around the drains, the riskiest "
+            "horizon from 30 cm (1 ft) above the drain depth to 15 cm below it, by the published criteria for "
+            "the need for an envelope (FAO Irrigation and Drainage Paper 60, Chapter 6; MSU Extension E3467): "
+            "No envelope with 30% clay or more or a plasticity index of 12 or more; Knit sock optional with "
+            "20-30% clay that is cohesive; Knit sock with less than 20% clay, a plasticity index under 6 or a "
+            "clay/silt (2-20 um) ratio under 0.5. Soils with less than 10% clay have little cohesion, so the "
+            "sock must hold them back: its largest opening O90 should be no more than 2.5 times the soil's d90 "
+            "(env_aos, um), which gives a knit sock to ASTM D6707 Type A (0.600 mm) or Type H (0.425 mm), or a "
+            "sand sock for finer soils. env_why gives the criteria and the horizon; env_d90 the horizon's d90 "
+            "from its SSURGO sand and silt fractions. Confirm with a particle size analysis at drain depth, "
+            "and check the sock's AOS with the supplier.\n\n"
             "Save the output as a .shp file to get a shapefile. A .qml style file with the same name is "
             "written next to it so the colors and labels come back whenever the shapefile is opened.\n\n"
             "Check \"Outline the field boundary on the soil map\" to add the field boundary as a bold "
@@ -526,6 +544,10 @@ class SoilMapAlgorithm(QgsProcessingAlgorithm):
                 _round(sp.get("hm_ft"), 2),
                 _round(sp.get("supply_in"), 1),
                 sp.get("ksat_prof"),
+                sp.get("env_rec"),
+                sp.get("env_why"),
+                _to_int(sp.get("env_d90")),
+                _to_int(sp.get("env_aos")),
             ])
             sink.addFeature(feat, FAST_INSERT)
             written += 1
@@ -550,7 +572,7 @@ class SoilMapAlgorithm(QgsProcessingAlgorithm):
         cokeys = sorted({k for k in (_to_int(r.get("cokey")) for r in rows) if k is not None})
         if not cokeys:
             return {}
-        horizons, ranges, textures, barriers = {}, {}, {}, {}
+        horizons, ranges, textures, barriers, env_layers = {}, {}, {}, {}, {}
         feedback.pushInfo(self.tr(f"Getting horizon Ksat and restrictive layers for {len(cokeys)} soils…"))
         try:
             for i in range(0, len(cokeys), 200):
@@ -563,6 +585,12 @@ class SoilMapAlgorithm(QgsProcessingAlgorithm):
                     textures.setdefault(ck, []).append(
                         tuple(_to_float(h.get(f)) for f in ("hzdept_r", "hzdepb_r", "sandtotal_r", "silttotal_r",
                                                             "claytotal_r", "dbthirdbar_r")))
+                    sub = {k[:-2]: _to_float(h.get(k)) for k in (
+                        "sandvc_r", "sandco_r", "sandmed_r", "sandfine_r", "sandvf_r", "siltco_r", "siltfine_r")}
+                    sub = {k: v for k, v in sub.items() if v is not None}
+                    env_layers.setdefault(ck, []).append(
+                        tuple(_to_float(h.get(f)) for f in ("hzdept_r", "hzdepb_r", "sandtotal_r", "silttotal_r",
+                                                            "claytotal_r", "pi_r")) + (sub or None,))
                 for b in run_query(restrictions_sql(chunk), feedback):
                     barriers[_to_int(b.get("cokey"))] = _to_float(b.get("resdept_r"))
         except SdaError as e:
@@ -591,6 +619,14 @@ class SoilMapAlgorithm(QgsProcessingAlgorithm):
             sp["ka_sub"] = sub.get("ka_ftday")
             sp["subirr_ft"] = sub.get("spacing_ft")
             sp["hw_ft"], sp["hm_ft"], sp["supply_in"] = hw, hm, supply_in
+            env = rate_profile(env_layers.get(k, []), drain_depth_ft * 30.48)
+            sp["env_rec"] = env["rec"]
+            why = env.get("why", "")
+            if env.get("depth"):
+                why = f"{why} (horizon {env['depth']} cm)"
+            sp["env_why"] = why[:254]
+            sp["env_d90"] = env.get("d90")
+            sp["env_aos"] = env.get("aos")
             result[k] = sp
             b = sp.get("barrier_ft")
             if sp.get("spacing_ft") is not None and b is not None and b <= drain_depth_ft:

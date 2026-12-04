@@ -76,11 +76,13 @@ _NOT_BARRIERS = ("Abrupt textural change", "Strongly contrasting textural strati
 
 
 def horizons_sql(cokeys):
-    """Horizon depths (cm) and saturated hydraulic conductivity (um/s: representative, low, high)."""
+    """Horizon depths (cm), saturated hydraulic conductivity (um/s: representative, low, high),
+    particle sizes (percent: totals and sand and silt fractions) and plasticity index."""
     keys = ",".join(str(int(k)) for k in cokeys)
     return f"""
 select cokey, hzdept_r, hzdepb_r, ksat_r, ksat_l, ksat_h,
-  sandtotal_r, silttotal_r, claytotal_r, dbthirdbar_r
+  sandtotal_r, silttotal_r, claytotal_r, dbthirdbar_r,
+  sandvc_r, sandco_r, sandmed_r, sandfine_r, sandvf_r, siltco_r, siltfine_r, pi_r
 from chorizon
 where cokey in ({keys})
 order by cokey, hzdept_r

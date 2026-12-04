@@ -20,7 +20,7 @@ The plugin is also listed under **Vector → Tile Drainage**, a menu shared by t
    - **Vector → SSURGO drainage soil map → Get Soil Map for Polygons…**
    - The soil-layers toolbar button.
    - In the Processing Toolbox, **SSURGO drainage soil map → Soils → Get soil map for polygons (SSURGO)**.
-3. Pick the input layer and choose what to label the soils with: the soil name, the map unit symbol, both, the series name only (e.g. Drummer), the drain spacing, soil name and drain spacing, the subirrigation spacing, soil name and subirrigation spacing, or drain depth / spacing (e.g. 3.5 ft / 70 ft). Enter the drain depth and drainage coefficient (see [Drain spacing](#drain-spacing)).
+3. Pick the input layer and choose what to label the soils with: the soil name, the map unit symbol, both, the series name only (e.g. Drummer), the drain spacing, soil name and drain spacing, the subirrigation spacing, soil name and subirrigation spacing, drain depth / spacing (e.g. 3.5 ft / 70 ft), the drain envelope (sock), or soil name and drain envelope. Enter the drain depth and drainage coefficient (see [Drain spacing](#drain-spacing)).
 4. Under **Soil map**, click **…**, choose **Save to File**, and pick a `.shp` file name.
 5. Click **Run**.
 
@@ -63,6 +63,10 @@ The traced field is a temporary layer. To keep it, save the **Field boundary out
 | hm_ft | Lowest mid-drain water table during subirrigation, height above the drain (ft) |
 | supply_in | Depth below the effective root zone from which the soil can supply the irrigation coefficient by upward flow (in). Empty with entered water levels. |
 | ksat_prof | Ksat of each horizon, as `top-bottom:Ksat/low/high` with depths in cm and Ksat in m/day (SSURGO representative, low and high values), separated by `;`. Read by the [Drain spacing recalculator](../drain_spacing_recalc) to work out spacings and spacing ranges for other drain depths. |
+| env_rec | Drain envelope (sock) recommendation for the soil at drain depth: No envelope, Knit sock optional, Knit sock, Knit sock, fine (Type H), Sand sock or Not rated. See [Drain envelope](#drain-envelope-sock). |
+| env_why | The criteria that set the recommendation (clay, plasticity index, clay/silt ratio, d50, sock opening) and the horizon, in cm. |
+| env_d90 | d90 (µm) of that horizon, from its SSURGO sand and silt fractions. |
+| env_aos | Largest sock opening O90 (µm), 2.5 × d90, for soils with less than 10% clay. |
 
 ## Drain spacing
 
@@ -110,6 +114,21 @@ q L² = 8 Kb d (Hw − Hm) + 4 Ka (Hw² − Hm²)
 
 Treat the results as a design starting point. SSURGO Ksat values are estimates for a soil series, not field measurements.
 
+## Drain envelope (sock)
+
+`env_rec` recommends whether the drains need an envelope, and which kind, from the soil around them: the riskiest horizon from 30 cm (1 ft) above the drain depth to 15 cm below it. The criteria are the published ones for the need for an envelope (FAO Irrigation and Drainage Paper 60, Chapter 6; MSU Extension bulletin E3467):
+
+| Recommendation | When |
+|---|---|
+| No envelope | 30% clay or more or a plasticity index of 12 or more. |
+| Knit sock optional | 20–30% clay that is cohesive (plasticity index 6 or more, clay/silt ratio 0.5 or more): sedimentation is unlikely, but possible. |
+| Knit sock | Less than 20% clay, a plasticity index under 6, or a clay/silt (2–20 µm) ratio under 0.5 (or less than 10% clay where 2.5 × d90 is 600 µm or more). A standard knit sock (ASTM D6707 Type A, largest opening 0.600 mm) is enough, because soils with some clay bridge over its openings. |
+| Knit sock, fine (Type H) | Less than 10% clay, where 2.5 × d90 is 425–600 µm: a Type H knit sock (0.425 mm). |
+| Sand sock | Less than 10% clay, where 2.5 × d90 is under 425 µm (fine and very fine sands, coarse silts): a finer geotextile sock with its opening O90 at or below `env_aos`. |
+| Not rated | No particle size data at drain depth. |
+
+Soils with less than 10% clay have little cohesion, so the sock itself has to hold them back. Its largest opening, O90, should be no more than 2.5 times the soil's d90 (Dierickx's criterion for thin envelopes, FAO 60 Chapter 3); `env_aos` gives that limit in µm. `env_why` lists the criteria that set the recommendation and the horizon; `env_d90` is the horizon's d90 (log-linear between SSURGO's clay, fine silt, silt and five sand fractions). Confirm the soil with a particle size analysis at drain depth, and check the sock's apparent opening size (AOS) with the supplier.
+
 ## Notes
 
 - An internet connection is required. The plugin uses QGIS's network settings, so a proxy set in QGIS Options applies.
@@ -119,6 +138,9 @@ Treat the results as a design starting point. SSURGO Ksat values are estimates f
 
 ## References
 
+- Stuyt, L. C. P. M., Dierickx, W. and Martínez Beltrán, J. (2005). *Materials for subsurface land drainage systems*. FAO Irrigation and Drainage Paper 60 Rev. 1, Chapters 3 and 6.
+- Ghane, E. Knitted-sock or sand-slot. Michigan State University Extension bulletin E3467.
+- ASTM D6707, Standard Specification for Circular-Knit Geotextile for Use in Subsurface Drainage Applications (Type A AOS 0.600 mm, Type H 0.425 mm).
 - USDA-NRCS (2001). National Engineering Handbook Part 624, Chapter 10: Water Table Control.
 - Zhang, Y. and Schaap, M. G. (2017). Weighted recalibration of the Rosetta pedotransfer model with improved estimates of hydraulic parameter distributions and summary statistics (Rosetta3). *Journal of Hydrology* 547, 39–53.
 - Schaap, M. G. and Leij, F. J. (2000). Improved prediction of unsaturated hydraulic conductivity with the Mualem-van Genuchten model. *Soil Science Society of America Journal* 64, 843–851.

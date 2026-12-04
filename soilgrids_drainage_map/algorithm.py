@@ -34,6 +34,7 @@ from qgis.core import (
 from qgis.PyQt.QtCore import QCoreApplication
 from qgis.PyQt.QtGui import QColor
 
+from .envelope import rate_profile
 from .hooghoudt import format_profile, spacing_for_layers
 from .rosetta import ksat_for_layers
 from .upflux import supply_depth_cm, water_levels
@@ -72,6 +73,8 @@ LABEL_CHOICES = [
     ("Soil zone and subirrigation spacing", "\"soil\" || '\\n' || format_number(\"subirr_m\", 0) || ' m'"),
     # {depth} is replaced with the drain depth entered for the run.
     ("Drain depth / spacing (e.g. 1.2 m / 21 m)", "'{depth} m / ' || format_number(\"spacing_m\", 0) || ' m'"),
+    ("Drain envelope (sock)", '"env_rec"'),
+    ("Soil zone and drain envelope", "\"soil\" || '\\n' || \"env_rec\""),
 ]
 
 # Shapefile field names are limited to 10 characters.
@@ -93,6 +96,10 @@ OUTPUT_FIELDS = [
     ("supply_m", "dbl", 8, 2),      # depth below the effective root zone that supplies peak ET
     ("ksat_src", "str", 60, 0),
     ("ksat_prof", "str", 254, 0),   # layer Ksat "top-bottom cm:m/day;…", for the Drain spacing recalculator
+    ("env_rec", "str", 30, 0),      # drain envelope: none, knit sock (optional), fine knit sock, sand sock
+    ("env_why", "str", 254, 0),     # the criteria that set it, and the layer (cm)
+    ("env_d90", "int", 6, 0),       # estimated d90 (um) of the governing layer
+    ("env_aos", "int", 6, 0),       # largest sock opening O90 (um) = 2.5 d90, for soils with < 10% clay
 ]
 
 
@@ -284,6 +291,15 @@ class SoilGridsDrainageAlgorithm(QgsProcessingAlgorithm):
             "coefficient (peak ET) by upward flow (supply_m; the handbook's Figure 10-33, calculated "
             "here from Rosetta 3 unsaturated conductivity). Choose \"Values entered below\" to use your "
             "own Hw and Hm for every zone instead.\n\n"
+            "Drain envelope (env_rec) is the sock recommendation for the soil around the drains, the "
+            "riskiest layer from 0.3 m above the drain depth to 0.15 m below it, by the published criteria "
+            "for the need for an envelope (FAO Irrigation and Drainage Paper 60, Chapter 6; MSU Extension "
+            "E3467): No envelope with 30% clay or more; Knit sock optional with 20-30% clay; Knit sock "
+            "with less than 20% clay. Soils with less than 10% clay have little cohesion, so the sock's "
+            "largest opening O90 should be no more than 2.5 times the soil's d90 (env_aos, um): a knit sock "
+            "to ASTM D6707 Type A (0.600 mm) or Type H (0.425 mm), or a sand sock for finer soils. SoilGrids "
+            "has no plasticity index or sand fractions, so d90 (env_d90) is estimated from sand, silt and "
+            "clay alone; confirm with a particle size analysis at drain depth.\n\n"
             "SoilGrids has no restrictive-layer data, so enter the depth to the impermeable layer. Below "
             "2 m the 1-2 m layer is assumed to continue down to it. Spacings are rounded to the nearest "
             "metre.\n\n"
@@ -512,6 +528,11 @@ class SoilGridsDrainageAlgorithm(QgsProcessingAlgorithm):
                 hw, hm = sub_hw, sub_hm
             sub = (spacing_for_layers(layers, barrier, drain_depth, sub_rate, diam, mid_m=hm, drain_level_m=hw)
                    if hm is not None else {"ka": None, "spacing_m": None})
+            env = rate_profile([(t, b, s, si, c, None, None) for t, b, s, si, c, _ in z["mean"]],
+                               drain_depth * 100.0)
+            env_why = env.get("why", "")
+            if env.get("depth"):
+                env_why = f"{env_why} (layer {env['depth']} cm)"
             geom = _polygon_only(QgsGeometry.unaryUnion(z["pieces"]))
             if geom.isEmpty():
                 continue
@@ -538,6 +559,10 @@ class SoilGridsDrainageAlgorithm(QgsProcessingAlgorithm):
                 _round(supply, 2),
                 ksat_src[:60],
                 format_profile(ranged),
+                env["rec"],
+                env_why[:254],
+                int(round(env["d90"])) if env.get("d90") else None,
+                int(round(env["aos"])) if env.get("aos") else None,
             ])
             sink.addFeature(feat, FAST_INSERT)
         feedback.setProgress(100.0)
