@@ -17,7 +17,7 @@ larger setbacks, reserve areas or other rules, so check yours.
 
 ## Install
 
-1. Download [`il_drainfield_suitability.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/il_drainfield_suitability-v0.3.3/il_drainfield_suitability.zip).
+1. Download [`il_drainfield_suitability.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/il_drainfield_suitability-v0.3.4/il_drainfield_suitability.zip).
 2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Choose `il_drainfield_suitability.zip` and click **Install Plugin**.
 4. QGIS may warn that installing plugins from ZIP can be unsafe. Accept the warning to continue.
@@ -131,6 +131,14 @@ health department and uses state minimums until its ordinance is entered.
 | Marshall | Not found | The county ordinance's text couldn't be read online, so state minimums are used |
 | Livingston | Not found | No county ordinance text found online, so state minimums are used |
 | Logan | Not found | No county ordinance text found online, so state minimums are used |
+| Stephenson | Read | Minimum seepage area of 200 sq ft. Notes: 2-acre lots; 4 ft of suitable soil below the trench or bed, deeper than the tool checks |
+| Henry | Read | Minimum seepage area of 200 sq ft and a 100% reserve (same ordinance as Stark). Notes: 1-acre lots with a private well; sewer within 200 ft must be used |
+| Lee | Read | Nothing that changes the map. Note: 3 borings per site |
+| LaSalle | State code | The county health department applies the state code. Note: 1-acre lots on septic and well (35 acres in A-1) |
+| Winnebago | Not found | The county's Private Sewage Disposal Code isn't online, so state minimums are used |
+| Boone | Not found | The county's Private Sewage Disposal Code isn't online, so state minimums are used |
+| Bureau | Not found | The ordinance is listed but not linked online, so state minimums are used |
+| Putnam | Not found | The ordinance is listed but not linked online, so state minimums are used |
 
 For a "not read" county, the log names its health department and says state
 minimums were used. To add a county, add a row to `counties.csv`. Setbacks are in feet,
