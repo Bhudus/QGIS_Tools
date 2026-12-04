@@ -17,7 +17,7 @@ larger setbacks, reserve areas or other rules, so check yours.
 
 ## Install
 
-1. Download [`il_drainfield_suitability.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/il_drainfield_suitability-v0.3.4/il_drainfield_suitability.zip).
+1. Download [`il_drainfield_suitability.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/il_drainfield_suitability-v0.3.5/il_drainfield_suitability.zip).
 2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Choose `il_drainfield_suitability.zip` and click **Install Plugin**.
 4. QGIS may warn that installing plugins from ZIP can be unsafe. Accept the warning to continue.
@@ -139,6 +139,15 @@ health department and uses state minimums until its ordinance is entered.
 | Boone | Not found | The county's Private Sewage Disposal Code isn't online, so state minimums are used |
 | Bureau | Not found | The ordinance is listed but not linked online, so state minimums are used |
 | Putnam | Not found | The ordinance is listed but not linked online, so state minimums are used |
+| Jo Daviess | Read | 100% reserve, because each lot needs room for a second system. Note: borings at least 5 ft deep, sized from the county's soil groupings |
+| Morgan | State code | The county health department applies the state code |
+| Carroll | Not found | County codes are cited but not online, so state minimums are used |
+| Whiteside | Not found | Only application forms are online, so state minimums are used |
+| Rock Island | Not found | The 2016 ordinance is posted as an unreadable scan, so state minimums are used |
+| Mercer | Not found | No county ordinance text found online, so state minimums are used |
+| Sangamon | Not found | The county ordinance isn't online, so state minimums are used. Note: no septic in Lake Springfield watershed zones A–D |
+| Menard | Not found | Served by Sangamon County's health department; neither ordinance is online, so state minimums are used |
+| Christian | Not found | The 2024 ordinance couldn't be opened online, so state minimums are used |
 
 For a "not read" county, the log names its health department and says state
 minimums were used. To add a county, add a row to `counties.csv`. Setbacks are in feet,
