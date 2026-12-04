@@ -1,7 +1,7 @@
 # Flow Net
 
 **QGIS plugin** · Version 1.1 ·
-[download zip](https://github.com/Bhudus/QGIS_Tools/raw/main/flownet/flownet.zip)
+[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/flownet-v1.1/flownet.zip)
 
 Draws a flow net from the two grids written by the
 [Tile Flow Net](../spreadsheets/tile_flownet/) Excel workbook, which solves 2-D steady

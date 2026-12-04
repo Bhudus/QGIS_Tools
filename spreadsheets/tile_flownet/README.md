@@ -1,7 +1,7 @@
 # Tile Flow Net
 
 **Workbook:** `Tile_Flownet.xlsm` · Version 1 ·
-[download zip](https://github.com/Bhudus/QGIS_Tools/raw/main/spreadsheets/tile_flownet/tile_flownet.zip)
+[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/tile_flownet-v1/tile_flownet.zip)
 
 Solves 2-D steady flow to parallel tile drains with a free water table, compares the
 recharge with Hooghoudt's equation, and draws the flow net – equipotentials and
