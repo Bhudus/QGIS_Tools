@@ -17,7 +17,7 @@ larger setbacks, reserve areas or other rules, so check yours.
 
 ## Install
 
-1. Download [`il_drainfield_suitability.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/il_drainfield_suitability-v0.3.2/il_drainfield_suitability.zip).
+1. Download [`il_drainfield_suitability.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/il_drainfield_suitability-v0.3.3/il_drainfield_suitability.zip).
 2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Choose `il_drainfield_suitability.zip` and click **Install Plugin**.
 4. QGIS may warn that installing plugins from ZIP can be unsafe. Accept the warning to continue.
@@ -119,8 +119,18 @@ health department and uses state minimums until its ordinance is entered.
 | Kendall | Read | Nothing that changes the map. Notes: no systems on farmed land; interceptor drain spacing; full replacement area for non-residential sites |
 | DeKalb | Read | Nothing that changes the map. Notes: sewer within 300 ft or 1,000 ft; the old 25 ft distance from farm tile was dropped in the 2026 code |
 | Grundy | State code | The county health department applies the state code. Notes: no seepage fields in ponded or flooded areas; fill rules |
-| Woodford | Not found | The county ordinance is posted as an unreadable scan, so state minimums are used |
+| Woodford | Not found | Most of the county ordinance is an unreadable scan, so state minimums are used. Note: lot sizes of 30,000 sq ft to 1 acre by soil, for lots platted after May 1, 2007 |
 | Kankakee | Not found | No county ordinance text found online, so state minimums are used |
+| Stark | Read | Minimum seepage area of 200 sq ft, and a 100% reserve because each lot designates room for the original and an equal replacement. Notes: 1-acre lots with a private well; sewer within 200 ft must be used |
+| De Witt | Read | Minimum loading rate of 0.45, from the DeWitt-Piatt sizing table (same as Piatt) |
+| Macon | Read | Nothing that changes the map. Notes: 75 ft from closed-loop and vertical geothermal wells; sewer within 300 ft or 1,000 ft |
+| Madison | Read | 100% reserve, because ground must be set aside for a second field. Notes: sewer within 200 ft; in new subdivisions, 100 ft from wells and water, slopes under 12%, 40,000 sq ft lots |
+| St. Clair | Read | Nothing that changes the map. Note: 1 acre of usable space for new subdivision lots |
+| Monroe | Read | Minimum seepage area of 200 sq ft and a 100% reserve. Notes: karst rules, including 75 ft from sinkholes, which the tool can't map |
+| Jersey | Read | Nothing that changes the map. Note: 1-acre minimum lot |
+| Marshall | Not found | The county ordinance's text couldn't be read online, so state minimums are used |
+| Livingston | Not found | No county ordinance text found online, so state minimums are used |
+| Logan | Not found | No county ordinance text found online, so state minimums are used |
 
 For a "not read" county, the log names its health department and says state
 minimums were used. To add a county, add a row to `counties.csv`. Setbacks are in feet,

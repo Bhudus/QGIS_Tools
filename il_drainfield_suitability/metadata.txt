@@ -4,8 +4,9 @@ qgisMinimumVersion=3.16
 qgisMaximumVersion=4.99
 supportsQt6=True
 description=Screens for suitable septic seepage bed sites under the Illinois Private Sewage Disposal Code (77 Ill. Adm. Code 905).
-version=0.3.2
-changelog=0.3.2 - County table adds Coles, Ogle, Adams, Macoupin, Kendall and DeKalb ordinances; Grundy notes; Woodford and Kankakee marked not found.
+version=0.3.3
+changelog=0.3.3 - County table adds Stark, De Witt, Macon, Madison, St. Clair, Monroe and Jersey ordinances and Woodford lot sizes; Marshall, Livingston and Logan marked not found.
+    0.3.2 - County table adds Coles, Ogle, Adams, Macoupin, Kendall and DeKalb ordinances; Grundy notes; Woodford and Kankakee marked not found.
     0.3.1 - Collar counties: McHenry, Lake and Will ordinances entered; Cook uses the state code; Kane and DuPage marked not found.
     0.3.0 - The county table covers all 102 Illinois counties. Counties not yet researched name their health department and use state minimums, and the log says so.
     0.2.2 - County table adds Fulton County and its neighbors: Peoria, Knox, Tazewell, McDonough, Mason, Schuyler and Warren.
