@@ -1,0 +1,21 @@
+[general]
+name=Flow Net
+qgisMinimumVersion=3.16
+description=Builds a flow net (equipotentials and streamlines) from head and stream-function ASCII grids, with vertical exaggeration.
+about=Reads the FreeSurface_Head.asc and FreeSurface_Psi.asc grids written by the Tile Flow Net Excel workbook (2-D free-surface flow between parallel tile drains, compared with Hooghoudt's equation) and contours them into equipotentials (equal head drops) and streamlines (equal flow channels, or a square net from K), plus the outline of the saturated section and the drains. Vertical exaggeration (default 10), labelled heads, mirroring to show the full spacing from drain to drain, and an optional exaggerated head raster for shading. Runs from the Processing Toolbox (Flow net > Groundwater) or the Plugins menu. Uses only QGIS (GDAL contouring).
+version=1.1
+author=Richard Cooke
+email=raccooke@gmail.com
+
+tracker=https://github.com/Bhudus/QGIS_Tools/issues
+repository=https://github.com/Bhudus/QGIS_Tools
+homepage=https://bhudus.github.io/QGIS_Tools/
+
+changelog=1.1 - Reads grids with a hole where the drain is (the stream function is blank inside the drain), so streamlines end at the drain; adds a Drain polygon layer.
+    1.0 - First release: equipotentials, streamlines, section outline and exaggerated head raster from the head and stream-function grids.
+tags=groundwater,flow net,drainage,tile,hydrogeology,contour,stream function,hooghoudt
+category=Analysis
+icon=icon.svg
+experimental=False
+deprecated=False
+hasProcessingProvider=yes
