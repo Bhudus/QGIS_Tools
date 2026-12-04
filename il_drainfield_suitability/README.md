@@ -17,7 +17,7 @@ larger setbacks, reserve areas or other rules, so check yours.
 
 ## Install
 
-1. Download [`il_drainfield_suitability.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/il_drainfield_suitability-v0.3.5/il_drainfield_suitability.zip).
+1. Download [`il_drainfield_suitability.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/il_drainfield_suitability-v0.3.6/il_drainfield_suitability.zip).
 2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Choose `il_drainfield_suitability.zip` and click **Install Plugin**.
 4. QGIS may warn that installing plugins from ZIP can be unsafe. Accept the warning to continue.
@@ -76,7 +76,8 @@ county's rules on top of the state code:
 2. It looks the county up in `counties.csv`, which ships with the plugin.
 3. For each setback and for the reserve area, it uses the larger of the value
    you entered and the county's value. If the county sets a minimum seepage
-   area or a minimum loading rate, those are applied too.
+   area, a minimum loading rate, or more separation between the bed bottom and
+   the limiting layer than the state's 2 or 3 ft, those are applied too.
 4. The log names the county and the ordinance source, says which values were
    raised, and shows the county's notes. The notes cover rules the tool
    can't map, such as public sewer availability, flood zones, or wells for
@@ -131,7 +132,7 @@ health department and uses state minimums until its ordinance is entered.
 | Marshall | Not found | The county ordinance's text couldn't be read online, so state minimums are used |
 | Livingston | Not found | No county ordinance text found online, so state minimums are used |
 | Logan | Not found | No county ordinance text found online, so state minimums are used |
-| Stephenson | Read | Minimum seepage area of 200 sq ft. Notes: 2-acre lots; 4 ft of suitable soil below the trench or bed, deeper than the tool checks |
+| Stephenson | Read | Minimum seepage area of 200 sq ft, and 48 in between the bed bottom and the limiting layer instead of 24 or 36 in. Note: 2-acre lots |
 | Henry | Read | Minimum seepage area of 200 sq ft and a 100% reserve (same ordinance as Stark). Notes: 1-acre lots with a private well; sewer within 200 ft must be used |
 | Lee | Read | Nothing that changes the map. Note: 3 borings per site |
 | LaSalle | State code | The county health department applies the state code. Note: 1-acre lots on septic and well (35 acres in A-1) |
@@ -151,8 +152,9 @@ health department and uses state minimums until its ordinance is entered.
 
 For a "not read" county, the log names its health department and says state
 minimums were used. To add a county, add a row to `counties.csv`. Setbacks are in feet,
-`reserve_pct` is a percentage, `min_field_sqft` is in sq ft and
-`min_load_rate` is in gal/sq ft/day. Then reinstall the plugin, or copy the
+`reserve_pct` is a percentage, `min_field_sqft` is in sq ft,
+`min_load_rate` is in gal/sq ft/day and `min_sep_in` is the separation
+below the bed bottom in inches (0 means the state's 24 or 36 in). Then reinstall the plugin, or copy the
 file into the installed plugin folder.
 
 ## Outputs

@@ -4,8 +4,9 @@ qgisMinimumVersion=3.16
 qgisMaximumVersion=4.99
 supportsQt6=True
 description=Screens for suitable septic seepage bed sites under the Illinois Private Sewage Disposal Code (77 Ill. Adm. Code 905).
-version=0.3.5
-changelog=0.3.5 - County table adds Jo Daviess and Morgan; Carroll, Whiteside, Rock Island, Mercer, Sangamon, Menard and Christian marked not found with their health departments and notes.
+version=0.3.6
+changelog=0.3.6 - County table gains a min_sep_in column: a county can require more separation between the bed bottom and the limiting layer than the state's 24 or 36 in. Stephenson County requires 48 in.
+    0.3.5 - County table adds Jo Daviess and Morgan; Carroll, Whiteside, Rock Island, Mercer, Sangamon, Menard and Christian marked not found with their health departments and notes.
     0.3.4 - County table adds Stephenson, Henry and Lee ordinances and LaSalle zoning notes; Winnebago, Boone, Bureau and Putnam marked not found.
     0.3.3 - County table adds Stark, De Witt, Macon, Madison, St. Clair, Monroe and Jersey ordinances and Woodford lot sizes; Marshall, Livingston and Logan marked not found.
     0.3.2 - County table adds Coles, Ogle, Adams, Macoupin, Kendall and DeKalb ordinances; Grundy notes; Woodford and Kankakee marked not found.

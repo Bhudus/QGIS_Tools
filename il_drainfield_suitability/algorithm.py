@@ -113,8 +113,8 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
             "(US Census geocoder, internet needed) and looks it up in counties.csv, "
             "which has a row for every Illinois county: checked ordinances for Champaign, Fulton and their neighbors, and the health department and state minimums for the rest. Each "
             "setback and the reserve area are the larger of the value entered here and "
-            "the county's; a county minimum field area or minimum loading rate is also "
-            "applied. The log lists the county, its source and its notes. Counties "
+            "the county's; a county minimum field area, minimum loading rate or deeper "
+            "separation below the bed is also applied. The log lists the county, its source and its notes. Counties "
             "not in the table get the state minimums."
         )
 
@@ -351,7 +351,8 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
                   "sb_surface_water": "surface water setback", "sb_dwellings": "dwelling setback",
                   "sb_property": "property line setback", "sb_drains": "drain setback",
                   "reserve_pct": "reserve area (%)", "min_field_sqft": "minimum field area (sq ft)",
-                  "min_load_rate": "minimum loading rate (gal/sq ft/day)"}
+                  "min_load_rate": "minimum loading rate (gal/sq ft/day)",
+                  "min_sep_in": "minimum separation below the bed (in)"}
         for k in raised:
             feedback.pushInfo("  %s raised to %g by the county table." % (labels[k], values[k]))
         if not raised:
@@ -398,6 +399,7 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
 
         # County rules -----------------------------------------------------
         entered = {"reserve_pct": reserve, "min_field_sqft": 0.0, "min_load_rate": 0.0,
+                   "min_sep_in": 0.0,
                    "sb_property": self.parameterAsDouble(parameters, "SB_PROPERTY", context)}
         for sb_key, ck in self.COUNTY_KEY.items():
             entered[ck] = self.parameterAsDouble(parameters, sb_key, context)
@@ -441,6 +443,10 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
                 rating.suitable = False
                 reason = ("Loading rate %.2f is below the county minimum of %.2f gal/sq ft/day "
                           "for a conventional field" % (rating.loading_rate, limits["min_load_rate"]))
+            county_sep = False
+            if rating.suitable:
+                rating.required_sep_in, county_sep = R.separation_needed(
+                    rating.required_sep_in, limits.get("min_sep_in", 0.0))
             if rating.suitable and depth_field:
                 ok, avail = R.check_separation(limit_in, bed_depth, rating.required_sep_in)
                 if ok is None:
@@ -448,8 +454,9 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
                 elif not ok:
                     rating.suitable = False
                     reason = ("Only %.0f in between bed bottom (%.0f in) and limiting layer "
-                              "(%.0f in); %.0f in required" % (
-                                  avail, bed_depth, limit_in, rating.required_sep_in))
+                              "(%.0f in); %.0f in required%s" % (
+                                  avail, bed_depth, limit_in, rating.required_sep_in,
+                                  " by the county" if county_sep else ""))
             if rating.suitable and texture_field and R.is_sandy(feat[texture_field]):
                 flags.append("Sand/gravel texture: Illustration D setbacks need Department approval")
             if not rating.suitable:

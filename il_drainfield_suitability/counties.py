@@ -17,7 +17,7 @@ from . import rules as R
 
 CSV_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "counties.csv")
 SETBACK_KEYS = ["wells", "water_lines", "surface_water", "dwellings", "property", "drains"]
-NUMERIC = ["sb_" + k for k in SETBACK_KEYS] + ["reserve_pct", "min_field_sqft", "min_load_rate"]
+NUMERIC = ["sb_" + k for k in SETBACK_KEYS] + ["reserve_pct", "min_field_sqft", "min_load_rate", "min_sep_in"]
 
 STATE_DEFAULT = {
     "county": None, "fips": None, "status": "state minimums", "checked": None,
@@ -27,7 +27,7 @@ STATE_DEFAULT = {
     "sb_dwellings": R.DEFAULT_SETBACKS_FT["dwellings"],
     "sb_property": R.DEFAULT_SETBACKS_FT["property_line"],
     "sb_drains": R.DEFAULT_SETBACKS_FT["drains"],
-    "reserve_pct": 0.0, "min_field_sqft": 0.0, "min_load_rate": 0.0,
+    "reserve_pct": 0.0, "min_field_sqft": 0.0, "min_load_rate": 0.0, "min_sep_in": 0.0,
     "notes": "County ordinance not in the county table; state minimums of 77 IAC 905 used.",
     "source": "",
 }

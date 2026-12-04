@@ -237,6 +237,17 @@ def depth_to_inches(value, units):
     return {0: v, 1: v * 12.0, 2: v / 2.54}.get(units, v)
 
 
+def separation_needed(state_required_in, county_min_in=0.0):
+    """Separation to use below the bed: the state's, or a county's if larger.
+
+    Returns (required_in, raised_by_county)."""
+    state = state_required_in or 0.0
+    county = county_min_in or 0.0
+    if county > state + 1e-9:
+        return float(county), True
+    return state_required_in, False
+
+
 def check_separation(limit_depth_in, bed_bottom_in, required_in):
     """Return (ok, available_in). ok is None if depth is unknown."""
     if limit_depth_in is None:
