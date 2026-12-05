@@ -33,3 +33,16 @@ jobs:
           git commit -am "Download links point to the latest releases"
           git pull --rebase origin main
           git push origin HEAD:main
+      - name: Rebuild the WordPress copy of the homepage
+        run: |
+          python3 .github/scripts/build_wordpress.py
+          git add wordpress/qgis-drainage-tools-wordpress.html
+          if git diff --cached --quiet; then
+            echo "WordPress page unchanged"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Rebuild WordPress page from index.html"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi

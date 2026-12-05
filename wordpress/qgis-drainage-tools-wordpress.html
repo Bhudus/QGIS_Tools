@@ -1,0 +1,547 @@
+<!-- wp:html -->
+<div style="margin:0 0 32px;">
+<p style="font-size:1.6em;font-weight:700;line-height:1.2;color:#13294b;margin:0 0 12px;">Practical drainage-related QGIS tools and Excel spreadsheets</p>
+<p style="margin:0 0 20px;">QGIS plugins, processing scripts, Excel workbooks and how-to guides that make subsurface drainage design faster and more repeatable.</p>
+<p style="margin:0;">
+<a href="#tools" style="display:inline-block;padding:10px 20px;border-radius:4px;font-weight:700;text-decoration:none;background-color:#1f3d7b;color:#ffffff;border:2px solid #1f3d7b;margin:0 10px 10px 0;">Browse the tools</a>
+<a href="#spreadsheets" style="display:inline-block;padding:10px 20px;border-radius:4px;font-weight:700;text-decoration:none;background-color:#ffffff;color:#1f3d7b;border:2px solid #1f3d7b;margin:0 10px 10px 0;">Spreadsheets</a>
+<a href="https://github.com/Bhudus/QGIS_Tools" style="display:inline-block;padding:10px 20px;border-radius:4px;font-weight:700;text-decoration:none;background-color:#ffffff;color:#1f3d7b;border:2px solid #1f3d7b;margin:0 10px 10px 0;">View on GitHub</a>
+</p>
+</div>
+<!-- /wp:html -->
+
+<!-- wp:html -->
+<h2 id="tools" style="color:#13294b;margin:32px 0 6px;">Tools</h2>
+<p style="color:#4a4f57;margin:8px 0 24px;">QGIS plugins for drainage and terrain work. Each card links to the plugin's folder on GitHub, with its README, install steps and source code, and to its zip file for installing in QGIS. Once installed, the drainage tools are grouped under <strong>Vector → Tile Drainage</strong> and <strong>Raster → Tile Drainage</strong> in QGIS.</p>
+<div style="display:grid;gap:20px;grid-template-columns:repeat(auto-fill, minmax(260px, 1fr));">
+<div id="illini_main_tile_locator" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.7.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/illini_main_tile_locator" style="color:#ffffff;text-decoration:none;">Illini Main Tile Locator</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Finds the best tile main from a clicked outlet, a DEM and a field boundary, for laterals parallel or perpendicular to the contours. Scores dozens of candidate mains by how much of the field their laterals can drain to, buries them with any of the Illini Subsurface Drain Layout burying methods (Routine J, Minimum cover, Fewest grade breaks or Least cost, optionally from a fixed outlet invert), and returns the chosen main and four runners-up, labelled by rank. Can also add submains until the field is covered. Maximum lateral length defaults to the capacity of a 4-inch tile on a 0.1% slope. A curved main can be smoothed or turned into straight sections of a minimum length, and the chosen main is also written in straight sections as a layer that opens in Tile Profile.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/illini_main_tile_locator-v0.7.0/illini_main_tile_locator.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="illini_subsurface_drain_layout" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.23.3</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/illini_subsurface_drain_layout" style="color:#ffffff;text-decoration:none;">Illini Subsurface Drain Layout</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Lays out, buries and sizes a tile drainage network in one run, from a DEM, field boundary, outlet and spacing, using the burying and pipe-sizing schemes of Illini Drainage Tools routines J and K. Laterals can be straight (following the terrain or running north-south, east-west or diagonally), follow the contours, or follow the contours in the 8 compass directions (8-point). The network stores tile and ground elevations at every vertex for the Tile Profile plugin. An optional Tile elevation raster highlights where the tile is shallower than the minimum cover or deeper than the maximum depth. No tile bends more sharply than 120 degrees, and the tool remembers its settings between runs. Optional no-tile zones (ponds, waterways, building sites) keep laterals out, with the option of letting mains cross them. Tile can be buried with Routine J, as shallow as the minimum cover and grade allow, with the fewest grade breaks, or at least cost (grade breaks balanced against distance from the target depth), with an optional limit on the change of grade at a break and an option to hold the outlet at a fixed invert. Pipes are sized with one drainage coefficient (0.375 inch/day by default), ready for the Tile Size Calculator. A second tool imports LANDRAIN network files as Illini networks.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/illini_subsurface_drain_layout-v0.23.3/illini_subsurface_drain_layout.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="illini_subirrigation_layout" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.5.3</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/illini_subirrigation_layout" style="color:#ffffff;text-decoration:none;">Illini Subirrigation Layout</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Lays out a tile network for subirrigation and controlled drainage in one run: splits the field into water management zones by elevation (or from drawn zone polygons), lays laterals within each zone, places a control structure with its board elevation for each zone, and buries and sizes the network with the Illini Subsurface Drain Layout engine. A Level within zones burying method keeps the tile of each zone near level and below the zone's board, so all of it can take water in from the structure. Reports the share of each zone the managed water table controls and the share of tile below the board. Optional no-tile zones keep tile out of ponds, waterways and building sites.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/illini_subirrigation_layout-v0.5.3/illini_subirrigation_layout.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="tile_profile" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.9.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/tile_profile" style="color:#ffffff;text-decoration:none;">Tile Profile</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Select a lateral or main and a docked panel draws its profile: the ground, the target and absolute tile-depth lines, and the tile with its grade breaks, junctions and section slopes. Flat and reverse sections are flagged. Check network maps where the tile is too shallow or too deep and lists the profiles to check. The whole network, single points, or the slope above a point can be adjusted, and break points can be added to a line so part of a section takes a different slope, and points can be slid along a lateral, straightened or deleted; changes are previewed and applied to the layer, with BURY_CHECK rechecked.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/tile_profile-v0.9.0/tile_profile.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="tile_size_calculator" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.2.3</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/tile_size_calculator" style="color:#ffffff;text-decoration:none;">Tile Size Calculator</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Resizes the pipes of an Illini Subsurface Drain Layout network in a docked panel. The drainage coefficient can be one value for every line, one per Strahler order, or set pipe by pipe by clicking pipes on the map, and the pipe type can be set for the whole network or section by section along a main. The new length of each pipe size shows at once, and the sizes are written to the layer with Routine K of the Illini Drainage Tools. A Bill of materials tab lists pipe by size, tees, wyes, reducers, elbows, end caps, outlet pipe, rodent guard, structures and installation, prices them from an editable price table, totals them by NRCS practice for EQIP, and makes a ready-to-print quote layout or a custom layout from a template. Water control structures can be counted from a Control structures layer on the map.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/tile_size_calculator-v0.2.3/tile_size_calculator.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="drainage_intensity" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.2.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/drainage_intensity" style="color:#ffffff;text-decoration:none;">Drainage intensity</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Maps how fast a designed tile network can drain each part of a field (in/day or mm/day), by the Hooghoudt equation with the water table between the drains or the Kirkham equation for a ponded surface, as in DRAINMOD. Reads the Drainage Network from the Illini layout and design tools: each drain's depth comes from its tile and ground elevations, and the local spacing from the layout itself (out to the drainage divide, or the field edge), so the strips between laterals, the wedges at junctions and the poorly drained ground past lateral ends all show. Soil from the SSURGO or SoilGrids drainage soil maps, worked out at each drain's own depth, or uniform values. Drawn in classes against a target drainage coefficient, with the field's mean and median and the share below the target.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/drainage_intensity-v0.2.0/drainage_intensity.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="inlet_placement" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.1.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/inlet_placement" style="color:#ffffff;text-decoration:none;">Surface and blind inlets</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Places a surface inlet (riser with an orifice plate) or a blind inlet (gravel trench under a sand filter) at the low point of each depression, such as those from Depressions and Laylines, and connects it to the nearest main or submain of a Drainage Network from the Illini tools. From the DEM it finds each pond's level, depth and volume and its direct drainage area; it sets the design flow from the pond's drawdown time or a surface-water coefficient, sizes the orifice or filter and the lead pipe (grade from the tile elevation and minimum cover, size by Manning's equation), and follows the network down to the outlet to check every pipe's capacity for the added flow, with the size it would need. Outputs inlets, lead pipes with tile and ground elevations, and a tile check drawn green and red.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/inlet_placement-v0.1.0/inlet_placement.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="tile_machine_export" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.1.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/tile_machine_export" style="color:#ffffff;text-decoration:none;">Tile machine export</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Exports a buried tile network as installation runs for tile plow and trencher grade control, GNSS staking and CAD. Works from the Illini layout and design tools, Tile Profile or any line layer with tile elevations: the main from the outlet up, each submain and lateral from its junction up, with stations at a set interval and at every grade break and junction (ground, tile, control elevation, depth, grade), the depth and grade settings for the display, and checks for reverse or flat grade, shallow cover and excess depth. Elevations can be shifted to the machine's datum from a benchmark or an offset and lowered to the plow boot. Writes 3D shapefiles (WGS 84 by default), KMZ, a station CSV, PNEZD points, DXF 3D polylines and a printable run sheet; the native Intellislope and WM-Drain formats are not published, so these serve as reference lines.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/tile_machine_export-v0.1.0/tile_machine_export.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="as_built" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.1.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/as_built" style="color:#ffffff;text-decoration:none;">As-built check</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Compares the tile as installed, from the RTK log of the plow or trencher (points or logged runs, tile or GPS-antenna elevations), with the design network: tile off grade, bellies (water held by a sag or hump), flat or reversed grade, depth, and stretches never logged, judged against the log's own scatter so RTK noise is not taken for a fault. Every check is also made on the design, so faults of the installation are told from issues already in the design. Writes the as-built points, a check of each line drawn green, red and orange, and the as-built network with the installed elevations, its fields brought up to date for Tile Profile and the other tools. Can also check an as-built on its own, with no design, for bellies, reverse grade, depth and gaps.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/as_built-v0.1.0/as_built.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="local_to_world" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.1.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/local_to_world" style="color:#ffffff;text-decoration:none;">Local to world coordinates</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Moves a survey made in local coordinates, such as an old total-station survey on an assumed origin (N 5000, E 5000, elevation 100), onto State Plane, UTM or another projected system, so it lines up with imagery, LiDAR and new GPS work. Reads the point file from the data collector (P, N, E, Z, D in the usual column orders) or a layer such as a DXF of the survey. Fits the shift, rotation and optionally the scale to two or more control points (GPS shots of points still in the field, or points seen on imagery) and checks each one by leaving it out, flagging any that do not fit; or uses one reference point, typed as latitude and longitude if need be, and a rotation. Brings ground distances to grid, and shifts elevations by a constant, to the control or to a LiDAR DEM. Writes the survey in world coordinates with latitude and longitude, the control check, and a world point file for the data collector.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/local_to_world-v0.1.0/local_to_world.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="illini_drainage_system_design" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v3.0.4</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/illini_drainage_system_design" style="color:#ffffff;text-decoration:none;">Illini Drainage System Design</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Designs a complete tile drainage system in one run, from drawn tile lines to buried depths and pipe sizes, combining Illini Drainage Tools routines E to K. Tile can be buried with Routine J, as shallow as the minimum cover allows, with the fewest grade breaks, or at least cost, optionally from a fixed outlet invert. The output is the same drainage network as Illini Subsurface Drain Layout's, ready for Tile Profile and the Tile Size Calculator, so it can also be used to re-bury a modified surface layout from Illini Subsurface Drain Layout.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/illini_drainage_system_design-v3.0.4/illini_drainage_system_design.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="tile_drainage_layout" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v2.1.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/tile_drainage_layout" style="color:#ffffff;text-decoration:none;">Tile Drainage Layout</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Guides hand-digitizing a tile layout: draws a setback line half the tile spacing inside each field boundary, optionally fills it with parallel laterals at a set angle (or parallel to the longest edge), and connects them to a supplied main, with a junctions layer of tees and crosses. Laterals are drawn in their flow direction (downhill on an optional DEM, or toward the main), and an optional no-tile zones layer keeps laterals and connections out of wetlands, wells and utilities.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/tile_drainage_layout-v2.1.0/tile_drainage_layout.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="water_management_zones" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.1.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/water_management_zones" style="color:#ffffff;text-decoration:none;">Water Management Zones</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Splits a tile-drained field into water management zones for controlled drainage and subirrigation, and places a control structure for each zone, with its board elevation, latitude and longitude and the share of the zone the managed water table controls. Works from elevation bands alone, or from a drainage network, including several separate systems with their own outlets. Also maps each zone's lowest point and where the tile crosses the field boundary, with surface elevation and tile depth there, and compares zone intervals.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/water_management_zones-v0.1.0/water_management_zones.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="min_curvature" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v1.2.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/min_curvature" style="color:#ffffff;text-decoration:none;">Surface Interpolation</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Builds a DEM for drainage design from existing survey data, such as RTK/GNSS topographic shots or a contractor's field survey, where LiDAR is missing, out of date or too coarse, for example after land leveling. Takes any point layer with an elevation field, or 3D points, and grids it at the cell size you set as a GeoTIFF, ready for the Illini layout and design tools, Depressions and Laylines, Boundary Contours and the other tools that start from a DEM. Natural neighbor interpolation honors every survey shot exactly, never goes above or below the surveyed elevations and leaves ground outside the surveyed area blank rather than guessing it; minimum curvature gives a smooth surface over the whole extent, with tension to limit overshoot between widely spaced shots.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/min_curvature-v1.2.0/min_curvature.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="line_angle" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v2.0.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/line_angle" style="color:#ffffff;text-decoration:none;">Tile Angle</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Measures the direction to run tile laterals for Tile Drainage Layout. Click a field edge, a contour line (from Boundary Contours, say) or an existing main, or click two points on the map, snapping to vertices. The direction is shown as a compass azimuth, clockwise from north, the way Tile Drainage Layout takes it, and the lateral direction (0&ndash;180&deg;: 0 north&ndash;south, 90 east&ndash;west) is copied to the clipboard, ready to paste into its Lateral direction. A Processing tool writes the azimuth and lateral direction of every segment of a line layer to fields, for checking the laterals and mains in a finished layout. Formerly Line Angle.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/line_angle-v2.0.0/line_angle.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="random_point_selection" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v1.1.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/random_point_selection" style="color:#ffffff;text-decoration:none;">Random Point Selection</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Randomly selects a set number or percentage of points from a layer, with an optional seed for repeatable results.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/random_point_selection-v1.1.0/random_point_selection.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="raster_extremes" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v1.1.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/raster_extremes" style="color:#ffffff;text-decoration:none;">Raster Extremes</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Finds the cells with the maximum and minimum values of a raster band and gives their X and Y coordinates, with an optional point layer of the results.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/raster_extremes-v1.1.0/raster_extremes.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="DRAINMOD_Weather_Files" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v2.0.1</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/DRAINMOD_Weather_Files" style="color:#ffffff;text-decoration:none;">DRAINMOD Weather Files</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Click a point to download daily rainfall and max/min temperature from Daymet and write ready-to-use DRAINMOD .RAI and .TEM weather files in one step.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/DRAINMOD_Weather_Files-v2.0.1/DRAINMOD_Weather_Files.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="drainmod_climate" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.3.1</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/drainmod_climate" style="color:#ffffff;text-decoration:none;">DRAINMOD Climate-Scenario Weather Files</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Writes ready-to-use DRAINMOD .RAI, .TEM and .PET weather files for future climate scenarios, from downscaled CMIP6 projections (NASA NEX-GDDP-CMIP6 or LOCA2) for a point or a layer of points, across several models and SSP scenarios at once.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_climate-v0.3.1/drainmod_climate.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="drainmod_soi" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.1.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/drainmod_soi" style="color:#ffffff;text-decoration:none;">DRAINMOD Soil File Builder</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Click a point to build a DRAINMOD soil input (.soi) file from SSURGO. Combines horizons into at most five layers and computes the soil water characteristic with the van Genuchten equation, using Rosetta or Carsel &amp; Parrish texture-class parameters or the Rosetta 3 web service.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_soi-v0.1.0/drainmod_soi.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="lidar_field_dem" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.4.5</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/lidar_field_dem" style="color:#ffffff;text-decoration:none;">LiDAR Field DEM</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Builds a bare-earth DEM for a field from Illinois Height Modernization (ISGS) or USGS 3DEP LiDAR, downloading only the tiles it needs. Lists the collection years available, allows tracing the field on the map, extends the DEM beyond the field for outlets, optionally fills sinks (Wang &amp; Liu), colors the DEM with a hillshade, handles whole watersheds, and runs in the background.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/lidar_field_dem-v0.4.5/lidar_field_dem.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="depressions_laylines" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.4.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/depressions_laylines" style="color:#ffffff;text-decoration:none;">Depressions and Laylines</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">For subsurface drainage design: maps the depressions in a field deeper than a set depth (filled minus unfilled DEM, default 0.75 ft) with their area, depth and storage, and the laylines (flow channels) with stream order and contributing area. Adds contours from the filled DEM and colors the DEM green to brown over a hillshade.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/depressions_laylines-v0.4.0/depressions_laylines.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="boundary_contours" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v1.3.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/boundary_contours" style="color:#ffffff;text-decoration:none;">Boundary Contours</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Contour lines from a DEM, like the QGIS Contour tool, but only inside a field boundary (or its selected polygons), clipped exactly to it. Every Nth line is flagged as an index contour and drawn thicker with elevation labels. Can contour a sink-filled DEM, with pits filled flat to their spill level, and smooth the DEM, the lines or both. Remembers its settings for each project.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/boundary_contours-v1.3.0/boundary_contours.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="existing_tile_finder" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.1.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/existing_tile_finder" style="color:#ffffff;text-decoration:none;">Existing Tile Finder</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Finds the old tile in a field before new drainage is designed. From aerial, drone or historical imagery (or NAIP, downloaded for the field), it removes the slow brightness changes across the field to bring out the narrow stripes tile leaves in bare soil or crops, runs line filters in 24 directions, traces the strongest lines and joins pieces that line up, and reports the line sets with their direction and spacing. Bands can be brightness, any band, a weighted sum, the harmonic mean, NDVI or excess green. For old paper tile maps, it places a scan over the field, georeferences it from links drawn to true positions (Helmert, affine, 2nd order polynomial or thin plate spline, with link residuals), moves lines digitized on the scan with the same fit, and traces the tile lines drawn in one colour. Candidate lines to confirm with a probe or locator.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/existing_tile_finder-v0.1.0/existing_tile_finder.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="wetland_screen" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.2.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/wetland_screen" style="color:#ffffff;text-decoration:none;">Wetland Screen</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Screens fields for wetland, stream and floodplain issues before drainage design, from National Wetlands Inventory wetlands, SSURGO hydric soils (Soil Data Access), NHD streams and ditches, FEMA flood zones and your own certified wetland determinations. Draws lateral effect setbacks around the wetlands to keep, soil by soil, by the van Schilfgaarde equation as modified by NRCS (Engineering Field Handbook Chapter 19) with Rosetta soil properties, the NRCS organic soil table, or your state NRCS setback table, and checks a planned tile layout, marking each run in a wetland, within a setback, or clear. Each field is rated High, Moderate or Low with the reasons and next steps (AD-1026, certified wetland determination, Section 404, floodplain permits) in styled layers and a printable report. A screen of public maps for planning, not a wetland determination.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/wetland_screen-v0.2.0/wetland_screen.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="field_runon" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.1.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/field_runon" style="color:#ffffff;text-decoration:none;">Field Run-on</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Maps the run-on areas of a field, the land outside it whose surface water flows in, from the field boundary and a DEM of its watershed. Splits the run-on by concentrated inlet and sheet flow, or into connected areas, with vector (smoothed) and raster maps of their acres, the inlet points, and a flag where an area runs off the edge of the DEM.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/field_runon-v0.1.0/field_runon.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="ssurgo_soil_map" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v1.14.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/ssurgo_soil_map" style="color:#ffffff;text-decoration:none;">SSURGO drainage soil map</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Gets the Web Soil Survey soil map for a field boundary shapefile, or a field traced on the map, and saves it as a shapefile labeled with the soil names, with acres, drainage class and hydrologic group for each soil, Hooghoudt drain spacing for a given drain depth and drainage coefficient, subirrigation spacing from the inverse Hooghoudt equation with water levels set from soil properties (NEH Part 624, Chapter 10), and an optional field outline. Also recommends the drain envelope for the soil at drain depth: no envelope, an optional or standard knit sock, a fine (Type H) knit sock or a sand sock, from clay, plasticity index, clay/silt ratio and d90 (FAO 60, MSU E3467, ASTM D6707).</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/ssurgo_soil_map-v1.14.0/ssurgo_soil_map.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="soilgrids_drainage_map" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.6.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/soilgrids_drainage_map" style="color:#ffffff;text-decoration:none;">SoilGrids drainage soil map</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">The worldwide, metric companion to SSURGO drainage soil map. For a field anywhere in the world, downloads ISRIC SoilGrids 2.0 (250 m) soil properties, groups them into soil zones by texture above and below the drains, estimates Ksat with Rosetta 3, and gives each zone a Hooghoudt drain spacing and an inverse Hooghoudt subirrigation spacing in metres, with subirrigation water levels set from soil properties (NEH Part 624, Chapter 10). Also recommends the drain envelope (no envelope, knit sock, fine knit sock or sand sock) from the soil at drain depth.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/soilgrids_drainage_map-v0.6.0/soilgrids_drainage_map.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="drain_spacing_recalc" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.3.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/drain_spacing_recalc" style="color:#ffffff;text-decoration:none;">Drain spacing recalculator</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Companion to the SSURGO and SoilGrids drainage soil maps. Pick a soil map they made, enter a new drain depth, drainage coefficient, mid-drain water table, impermeable layer depth or subirrigation water levels, and get a copy with recalculated Hooghoudt drain spacings and inverse Hooghoudt subirrigation spacings, their range from low and high Ksat, and drain footage and cost for each soil, plus a field summary with design spacings for the whole field. US customary or metric units. Works offline; run it once per scenario.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/drain_spacing_recalc-v0.3.0/drain_spacing_recalc.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="flownet" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v1.1</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/flownet" style="color:#ffffff;text-decoration:none;">Flow Net</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Draws a flow net from the head and stream-function grids written by the Tile Flow Net workbook: equipotentials at equal head drops (labelled with head), streamlines in equal flow channels or as a square net from K, the outline of the saturated section with the water table, and the drains. Vertical exaggeration (default 10), mirroring to show the full spacing from drain to drain, and an optional exaggerated head raster for shading. Every streamline ends at the drain.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/flownet-v1.1/flownet.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="ssurgo_septic_soil" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.1.1</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/ssurgo_septic_soil" style="color:#ffffff;text-decoration:none;">SSURGO septic soil map</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">The septic companion to SSURGO drainage soil map. Gets the Web Soil Survey soils for a lot or field boundary, or a lot traced on the map, and rates the dominant soil of each map unit for a seepage field or bed under the Illinois Private Sewage Disposal Code: seasonal high water table, restrictive layers and depth to the limiting layer; the texture, structure, consistence and parent material of the most limiting horizon below the bed and its Illustration M texture row; a loading rate and Design Group estimated from Ksat within the range that texture allows; the separation required and the deepest allowed bed bottom; and the NRCS septic tank absorption field rating for comparison. Colored by Design Group, and ready to use as the soils layer of Illinois Drainfield Suitability.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/ssurgo_septic_soil-v0.1.1/ssurgo_septic_soil.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="il_drainfield_suitability" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.3.6</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/il_drainfield_suitability" style="color:#ffffff;text-decoration:none;">Illinois Drainfield Suitability</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Screens a property for places a septic seepage bed could go under the Illinois Private Sewage Disposal Code (77 Ill. Adm. Code 905). Rates each soil polygon by its Design Group, loading rate or perc time, checks for 2 or 3 ft between the bed bottom and the limiting layer (more where a county requires it) (water table, bedrock, fragipan or dense till), and removes the state setbacks from wells, water lines, surface water and pools, dwellings, property lines and artificial drains, each of which can be raised to a county's distances. Sizes the bed at 1.5 times the field area for the number of bedrooms or a commercial flow, with an optional county reserve area, and flags each candidate area that is large enough. Optional slope limit from a DEM. Takes the soil map from SSURGO septic soil map as is. Finds the county from the location and applies its own rules, from a table covering all 102 Illinois counties: checked ordinances for Champaign and Fulton counties and their neighbors and for McHenry, Lake, Will, Macoupin and other counties, and the local health department for the rest. Listed under Vector → Tile Drainage. Rejected soils are listed with the reason. A screening tool: the soil investigation and the health department's permit decide the site.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/il_drainfield_suitability-v0.3.6/il_drainfield_suitability.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="streamstats_delineator" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.3.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/streamstats_delineator" style="color:#ffffff;text-decoration:none;">StreamStats Delineator</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Click near a stream to delineate the watershed upstream of it with USGS StreamStats. Snaps to the nearest stream, adds the basin with its drainage area, the NHDPlus streams inside it, and sub-basins split at stream confluences with downstream routing links for hydrologic models.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/streamstats_delineator-v0.3.0/streamstats_delineator.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="drainage_outlet" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v2.6.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/drainage_outlet" style="color:#ffffff;text-decoration:none;">Drainage Outlet</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Traces the natural downhill path from a drainage system outlet point, or from a field boundary, to the nearest stream inside its StreamStats watershed. For a field, finds where most of its runoff leaves the boundary. Fills depressions in the DEM, follows the steepest-descent flow path, and reports the path length, drop, slope and the stream it reaches. Uses NHD flowlines or channels derived from the DEM. If you provide a district drain or district tile line, it also traces a path from each outlet to it, following natural flow where it gets there and otherwise routing along the lowest ground, and reports the climb and the deepest cut needed. Works in feet or metres, can download and keep a USGS 3DEP DEM, and runs in the background.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/drainage_outlet-v2.6.0/drainage_outlet.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="tile_outlet_submergence" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.1.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/tile_outlet_submergence" style="color:#ffffff;text-decoration:none;">Tile Outlet Submergence</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">How much a rising water level in the outlet ditch reduces the flow from a tile drainage system, for a network from Illini Subsurface Drain Layout and the DEM. Steps the hydraulic grade line up the network from the ditch level with Manning's equation and reduces the drainage rate wherever water stands in the drains, with Hooghoudt's equation, iterated to a steady state. Writes a rating curve of outflow and affected area against the ditch level (also as a CSV file), maps of the drainage rate and of the HGL rise in every pipe at each level, and an HTML report. A Ditch level explorer panel, also in the report, steps the map up and down through the ditch levels with the outflow, a flap-gate warning, the main's profile and the values at a clicked point.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/tile_outlet_submergence-v0.1.0/tile_outlet_submergence.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="crop_history" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.1.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/crop_history" style="color:#ffffff;text-decoration:none;">Crop History</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Crop history and rotation of fields from the USDA NASS Cropland Data Layer, downloaded year by year from CropScape: the main crop each year, the crop sequence, the rotation (corn-soybean, continuous corn, with small grain or hay…), years in each crop, a rotation map and the latest CDL. For the background step of a drainage design and the crop inputs of ROI and DRAINMOD studies.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/crop_history-v0.1.0/crop_history.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="yield_compare" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.5.1</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/yield_compare" style="color:#ffffff;text-decoration:none;">Yield Compare</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Compares the yields of two or more fields (up to eight), or years or treatments, from yield-monitor point layers, and checks whether yield drops midway between tile drains. Gives the difference in mean yield with a 95% confidence interval and tests whether the fields have equal means, medians, variances and histograms, with every test allowing for spatial autocorrelation and harvest-pass effects, so thousands of points do not make every difference look significant. With three or more fields, adds pairwise comparisons adjusted for the number of pairs. With a tile network from Illini Subsurface Drain Layout, compares yield over the tile with yield midway between laterals and beyond the reach of the tile, a field check of the drain spacing, and tests whether the midway loss differs between fields. Also regresses yield on another column, gives robust statistics and exceedance values, and colors both layers by yield. Comes with sample data to try it on: two synthetic fields with known answers, and four real drained strips with their tile network, location masked. A QGIS port of the University of Illinois Yield Statistics program.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/yield_compare-v0.5.1/yield_compare.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="layout_from_template" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v1.4.0</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/layout_from_template" style="color:#ffffff;text-decoration:none;">Layout from Template</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Creates a print layout of the current map from a .qpt template, or a ready-made layout with title, legend, scale bar, north arrow and frame. Fits the map to the selected layer and picks landscape or portrait to match it, with optional PDF or image export.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/layout_from_template-v1.4.0/layout_from_template.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="design_reports" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Plugin · v0.1.3</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/design_reports" style="color:#ffffff;text-decoration:none;">Design Reports</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Writes the Illinois Drainage System Design and Subirrigation Design reports (Word) from their templates, filled from the design layers: soil map, watershed, depressions and run-on areas, LiDAR contours with laylines, system maps with every pipe's size, length and slope, irrigated area, subirrigation zones and an overlay map for each control structure.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/design_reports-v0.1.3/design_reports.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+</div>
+<!-- /wp:html -->
+
+<!-- wp:html -->
+<h2 id="spreadsheets" style="color:#13294b;margin:44px 0 6px;">Spreadsheets</h2>
+<p style="color:#4a4f57;margin:8px 0 24px;">Excel workbooks with macros for drainage design. Each card links to the workbook's folder on GitHub, with its README and its macro code as text, and to a zip of the workbook. Windows blocks macros in downloaded files: before opening, right-click the zip → <strong>Properties</strong> → tick <strong>Unblock</strong> → <strong>OK</strong>, then extract it and click <strong>Enable Content</strong> in Excel.</p>
+<div style="display:grid;gap:20px;grid-template-columns:repeat(auto-fill, minmax(260px, 1fr));">
+<div id="county_simulations" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Excel workbook · v2.2.1</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/spreadsheets/county_simulations" style="color:#ffffff;text-decoration:none;">County Simulations</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Runs DRAINMOD for a county and soil over a range of drain depths and spacings and charts corn and soybean relative yield and the water balance against drain spacing, to find the design that maximizes yield under current and projected climate, with or without drainage water management or subirrigation, and ranks the designs by after-tax net present value, payback and rate of return. The site, weather and soil come online: observed weather from Daymet, projected weather from a NASA NEX-GDDP-CMIP6 climate model and emissions scenario (1996–2025, 2040–2069 or 2070–2099), and soil from the Illinois soil database or SSURGO; or use .RAI and .TEM files you already have. Includes ILLCS, a DRAINMOD folder with Illinois soil files. Needs DRAINMOD (free from NC State).</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/county_simulations-v2.2.1/county_simulations.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="drainmod_calibration" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Excel workbook · v1.4</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/spreadsheets/drainmod_calibration" style="color:#ffffff;text-decoration:none;">DRAINMOD Calibration</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Calibrates a DRAINMOD project to measured daily drain flow, water table depth or both by maximizing the Kling-Gupta efficiency, with Dynamically Dimensioned Search, several runs side by side and a final polish. A sensitivity analysis (Morris elementary effects) first ranks the parameters, from soil layer Ksat, surface storage and seepage to drain depth, spacing and depth to the impermeable layer. Writes the calibrated project next to the original, which is never changed.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_calibration-v1.4/drainmod_calibration.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="drainmod_drainage_design" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Excel workbook · v3.5</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/spreadsheets/drainmod_drainage_design" style="color:#ffffff;text-decoration:none;">DRAINMOD Drainage Design</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Runs a DRAINMOD project for every combination of drain depth, drain spacing and weather set, current and future, several runs side by side, and charts relative yield (overall, excess water, drought, planting delay) against drain spacing for each crop, to pick a design that holds up in a changing climate. Station IDs are read from the weather files. Drains can run with free drainage, controlled drainage or subirrigation: the outlet is raised and lowered on set dates, the subirrigation water level is held by pumping, and each crop gets a current-weather and a future-weather chart comparing the managed drains with free drainage. For one chosen drain depth and spacing, the POE analysis gives the probability of exceedance of daily drain flow, the design drain flow and the monthly design flows, and the drain field analysis (free drainage) gives the average daily water table depth and the average annual water table depth below the bottom of a septic drain field, by day of the year and by year. Comes with DDESIGN, an example Drummer soil project with Champaign weather for 1980–2010 and 2040–2099; add DRAINMOD (free from NC State) to run it.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_drainage_design-v3.5/drainmod_drainage_design.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="drainmod_path_fixer" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Excel workbook · v1</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/spreadsheets/drainmod_path_fixer" style="color:#ffffff;text-decoration:none;">DRAINMOD Path Fixer</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Points a moved or copied DRAINMOD project at where it is now: finds the old and new places, rewrites the paths in the .prj, .gen and input files, and flags missing files, crop paths too long for DRAINMOD and mismatched crop counts. Checks before it changes anything, keeps .bak copies and can undo.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_path_fixer-v1/drainmod_path_fixer.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="economic_analysis" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Excel workbook · v1</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/spreadsheets/economic_analysis" style="color:#ffffff;text-decoration:none;">Economic Analysis</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">After-tax economic analysis of a drainage system per acre, converted from the Econ_Analysis Visual Basic program: from the system cost, by average lateral costs or detailed pipe costs, and the yield increases and prices of two crops, gives the net increase in income, net present value, undiscounted and discounted years to payback, internal rate of return and the income needed to break even. Adds pessimistic, expected and optimistic scenarios side by side, net present value sensitivity tables for crop prices, interest rate and cost, and a cumulative cash flow chart. All formulas, no macros.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/economic_analysis-v1/economic_analysis.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="illini_drainage_design_tables" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Excel workbook · v3</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/spreadsheets/illini_drainage_design_tables" style="color:#ffffff;text-decoration:none;">Illini Drainage Design Tables and Calculators</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Drainage design tables and calculators converted from the University of Illinois Agricultural Engineering Visual Basic programs, one per sheet: minimum ditch radii, maximum drain lengths, minimum grades, wheel loads on drains, maximum trench depths for tubing and tile, drainage pumping plants (capacity, power and storage), Manning's equation for open channels of six shapes, outlet ditch capacity from the Illinois drainage curves (B, C and D), and mean annual frost penetration depth for any Illinois county.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/illini_drainage_design_tables-v3/illini_drainage_design_tables.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="illinois_drain_spacing" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Excel workbook · v3</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/spreadsheets/illinois_drain_spacing" style="color:#ffffff;text-decoration:none;">Illinois Drain Spacing Calculator</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Drain spacing for Illinois soils: pick one of 252 soils and its drainage group, conductivity, drainable porosity and profile depth fill in, from the Illinois soils table or, for conductivity, drainable porosity and profile depth, from SSURGO (USDA Soil Data Access), then get the spacing from the steady-state Hooghoudt (or Kirkham) equation, the transient van Schilfgaarde equation, or the NRCS subirrigation equation (with the water levels set from the soil's properties following NEH 624, Chapter 10), for a 4-inch drain. Also opens the soil's official series description and the Illinois drainage group recommendations.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/illinois_drain_spacing-v3/illinois_drain_spacing.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="main_telescoping_worksheet" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Excel workbook · v1.2</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/spreadsheets/main_telescoping_worksheet" style="color:#ffffff;text-decoration:none;">Main Telescoping Worksheet</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Sizes each section of a telescoping main from the flow it carries: laterals, upstream area, attached pipes, direct inflow and surface inlets. Manning's equation for single-wall, dual-wall, clay and concrete pipe, rounded up to the nominal size.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/main_telescoping_worksheet-v1.2/main_telescoping_worksheet.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="pipe_sizing" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Excel workbook · v1</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/spreadsheets/pipe_sizing" style="color:#ffffff;text-decoration:none;">Pipe Sizing</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Manning's equation for drain pipe flowing full, with optional sediment in the pipe: from any two of tile size, slope, flow rate, velocity and drained area, gives the drained area, the smallest standard tile size, the slope, the flow rate or the velocity. Single-wall, dual-wall, clay and concrete pipe or your own n, and a chart of pipe capacity against slope for the chosen drainage coefficient.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/pipe_sizing-v1/pipe_sizing.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="tile_flownet" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Excel workbook · v1</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/spreadsheets/tile_flownet" style="color:#ffffff;text-decoration:none;">Tile Flow Net</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Solves steady 2-D flow to parallel tile drains with a free water table, from drain spacing, drain depth, depth to the impermeable layer, mid-drain water table height, drain radius and K (one value or by layer), and compares the recharge with Hooghoudt's and Dupuit's equations. Draws the flow net on the sheet - streamlines labelled with the stream function, equipotentials labelled with head, the water table and the drains - with a vertical exaggeration you set, and charts the water table against the Dupuit ellipse. Can write head and stream-function rasters for the Flow Net QGIS plugin.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/tile_flownet-v1/tile_flownet.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="tile_outlet_flows" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Excel workbook · v1</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/spreadsheets/tile_outlet_flows" style="color:#ffffff;text-decoration:none;">Tile Outlet Flows</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">The flow from a tile system for each of a column of stream depths, with dates or labels alongside: import the rating curve CSV from the Tile Outlet Submergence plugin, enter the height of the outlet invert above the stream bed, and paste the depths. Gives the flow, its share of the free-outlet flow and the flow lost to submergence for each depth, flags depths below the outlet or above the rating curve, and charts stream depth against flow.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/tile_outlet_flows-v1/tile_outlet_flows.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+<div id="tile_slopes" style="border:1px solid #d9dbdf;display:flex;flex-direction:column;background-color:#ffffff;">
+<div style="background-color:#284c90;color:#ffffff;padding:12px 18px;">
+<div style="font-size:0.75em;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Excel workbook · v2</div>
+<h3 style="margin:2px 0 0;font-size:1.15em;line-height:1.3;color:#ffffff;"><a href="https://github.com/Bhudus/QGIS_Tools/tree/main/spreadsheets/tile_slopes" style="color:#ffffff;text-decoration:none;">Tile Slopes</a></h3>
+</div>
+<div style="padding:14px 18px 16px;display:flex;flex-direction:column;flex-grow:1;">
+<p style="margin:0 0 12px;color:#4a4f57;font-size:0.95em;flex-grow:1;">Sets the tile elevation along a main or lateral from the ground profile, within minimum and maximum slopes and absolute depth limits, by any of the burying methods of Illini Subsurface Drain Layout (Routine J, minimum cover, fewest grade breaks or least cost), with an optional outlet invert and constant-slope section, notes on grade breaks and limits, and a chart of surface, limits and tile.</p>
+<p style="margin:0;font-weight:700;font-size:0.93em;text-align:center;"><a href="https://github.com/Bhudus/QGIS_Tools/releases/download/tile_slopes-v2/tile_slopes.zip" style="color:#13294b;">Download zip file</a></p>
+</div>
+</div>
+</div>
+<!-- /wp:html -->
+
+<!-- wp:html -->
+<div id="about" style="background-color:#f4f4f4;padding:24px 28px;border-left:6px solid #ff5f05;margin:44px 0 20px;">
+<h2 style="color:#13294b;margin:0;">About</h2>
+<p style="margin:10px 0 0;">This page provides a set of free, open-source QGIS tools and Excel spreadsheets for agricultural drainage analysis and design.</p>
+<p style="margin:10px 0 0;">All tools are maintained in the <a href="https://github.com/Bhudus/QGIS_Tools">QGIS_Tools GitHub repository</a>, where users can access the source code, contribute, and follow updates.</p>
+</div>
+<div id="contact" style="background-color:#f4f4f4;padding:24px 28px;border-left:6px solid #ff5f05;margin:0 0 20px;">
+<h2 style="color:#13294b;margin:0;">Contact</h2>
+<p style="margin:10px 0 0;">Found a bug or have an idea for a tool? <a href="https://github.com/Bhudus/QGIS_Tools/issues">Open an issue on GitHub</a>.</p>
+</div>
+<!-- /wp:html -->
