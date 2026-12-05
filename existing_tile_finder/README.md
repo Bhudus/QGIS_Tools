@@ -20,7 +20,7 @@ download needs an internet connection and works in the lower 48 states.
 
 ## Install
 
-1. Download [`existing_tile_finder.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/existing_tile_finder/existing_tile_finder.zip).
+1. Download [`existing_tile_finder.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/existing_tile_finder-v0.1.0/existing_tile_finder.zip).
 2. In QGIS: **Plugins ▸ Manage and Install Plugins ▸ Install from ZIP**, then pick
    the zip. (Enable *Show also experimental plugins* under Settings if QGIS hides it.)
 3. Run the tools from **Plugins ▸ Existing Tile Finder**, the toolbar button
