@@ -1,0 +1,21 @@
+[general]
+name=Existing Tile Finder
+qgisMinimumVersion=3.34
+description=Finds old tile lines in aerial and drone imagery of a field, with their dominant directions and spacing, and georeferences and traces scanned paper tile maps.
+about=For mapping the existing tile before new drainage design. Downloads NAIP imagery for a field (lower 48 states), or uses any aerial, drone or historical image. Removes the slow brightness changes across the field to bring out narrow stripes, runs line filters in 24 directions, traces the strongest lines and joins pieces that line up, and reports the line sets with their direction and spacing, for checking with a tile probe or locator. For old paper tile maps: places a scan over the field, fits it to links drawn from points on the scan to their true positions (Helmert, affine, 2nd order polynomial or thin plate spline, with link residuals), moves lines already digitized on the scan, and traces the tile lines of one colour into a line layer. Uses only QGIS (numpy and GDAL).
+version=0.1.0
+author=Richard Cooke
+email=raccooke@gmail.com
+
+tracker=https://github.com/Bhudus/QGIS_Tools/issues
+repository=https://github.com/Bhudus/QGIS_Tools
+homepage=https://bhudus.github.io/QGIS_Tools/
+
+changelog=0.1.0 - First release: NAIP download, tile line finding in imagery with line sets, directions and spacing, and placing, fitting and tracing scanned tile maps.
+tags=tile,drainage,subsurface drainage,existing tile,aerial imagery,naip,drone,georeferencing,scanned maps,line detection
+category=Raster
+experimental=True
+deprecated=False
+hasProcessingProvider=yes
+icon=icon.png
+license=GPL-3.0-or-later
