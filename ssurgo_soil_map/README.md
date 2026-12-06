@@ -4,7 +4,7 @@ Turns a field boundary into a labeled soil map. It uses USDA-NRCS Soil Data Acce
 
 ## Install
 
-1. Download [`ssurgo_soil_map.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/ssurgo_soil_map-v1.14.0/ssurgo_soil_map.zip).
+1. Download [`ssurgo_soil_map.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/ssurgo_soil_map-v1.15.0/ssurgo_soil_map.zip).
 2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Choose `ssurgo_soil_map.zip` and click **Install Plugin**.
 4. QGIS may warn that installing plugins from ZIP can be unsafe. Accept the warning to continue.
