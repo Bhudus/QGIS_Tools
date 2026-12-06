@@ -40,6 +40,7 @@ from .rosetta import ksat_for_layers
 from .upflux import supply_depth_cm, water_levels
 from .soilgrids import IGH_PROJ, SoilGridsError, fetch_layers, post_json, snap_bbox
 from .style import apply_boundary_style
+from . import colors
 from .zoning import mean_profile, pixel_profile, zone_key, zone_name
 
 SQ_M_PER_HA = 10000.0
@@ -62,6 +63,9 @@ NUMBER_DOUBLE = _pick(lambda: Qgis.ProcessingNumberParameterType.Double,
                       lambda: QgsProcessingParameterNumber.Double)
 FLAG_ADVANCED = _pick(lambda: Qgis.ProcessingParameterFlag.Advanced,
                       lambda: QgsProcessingParameterDefinition.FlagAdvanced)
+
+# "Color zones by" choices, in the order shown. SoilGrids has no drainage classes.
+COLOR_SCHEMES = [colors.DISTINCT, colors.SPACING, colors.TEXTURE]
 
 SUB_METHODS = ["From soil properties (NEH 624, Chapter 10)", "Values entered below"]
 
@@ -154,28 +158,22 @@ class ZoneStyler(QgsProcessingLayerPostProcessorInterface):
 
     instance = None  # Processing needs this kept alive until the layer loads.
 
-    def __init__(self, label_expression):
+    def __init__(self, label_expression, scheme=colors.DISTINCT):
         super().__init__()
         self.label_expression = label_expression
+        self.scheme = scheme
 
     @staticmethod
-    def create(label_expression):
-        ZoneStyler.instance = ZoneStyler(label_expression)
+    def create(label_expression, scheme=colors.DISTINCT):
+        ZoneStyler.instance = ZoneStyler(label_expression, scheme)
         return ZoneStyler.instance
 
     def postProcessLayer(self, layer, context, feedback):
-        idx = layer.fields().indexOf("soil")
-        if idx < 0:
+        if layer.fields().indexOf("soil") < 0:
             return
-        names = sorted(v for v in layer.uniqueValues(idx) if v)
-        categories = []
-        for i, name in enumerate(names):
-            symbol = QgsSymbol.defaultSymbol(layer.geometryType())
-            hue = int((i * 137.508) % 360)  # golden-angle spacing keeps neighbors distinct
-            symbol.setColor(QColor.fromHsv(hue, 120, 225))
-            symbol.setOpacity(0.85)
-            categories.append(QgsRendererCategory(name, symbol, name))
-        layer.setRenderer(QgsCategorizedSymbolRenderer("soil", categories))
+        note = colors.apply(layer, self.scheme, "soil", "spacing_m", "m")
+        if note and feedback is not None:
+            feedback.pushInfo(f"Color zones by: {note}.")
 
         settings = QgsPalLayerSettings()
         settings.fieldName = self.label_expression
@@ -235,6 +233,7 @@ class SoilGridsDrainageAlgorithm(QgsProcessingAlgorithm):
     INPUT = "INPUT"
     DISSOLVE = "DISSOLVE"
     LABEL = "LABEL"
+    COLOR = "COLOR"
     OUTLINE = "OUTLINE"
     DRAIN_DEPTH = "DRAIN_DEPTH"
     DRAIN_COEF = "DRAIN_COEF"
@@ -315,6 +314,9 @@ class SoilGridsDrainageAlgorithm(QgsProcessingAlgorithm):
             self.DISSOLVE, self.tr("Merge all polygons into one area before querying"), defaultValue=False))
         self.addParameter(QgsProcessingParameterEnum(
             self.LABEL, self.tr("Label zones with"), options=[c[0] for c in LABEL_CHOICES], defaultValue=2))
+        self.addParameter(QgsProcessingParameterEnum(
+            self.COLOR, self.tr("Color zones by"), options=[colors.SCHEME_NAMES[c] for c in COLOR_SCHEMES],
+            defaultValue=0))
         self.addParameter(QgsProcessingParameterBoolean(
             self.OUTLINE, self.tr("Outline the field boundary on the soil zone map"), defaultValue=True))
         self.addParameter(QgsProcessingParameterNumber(
@@ -575,7 +577,8 @@ class SoilGridsDrainageAlgorithm(QgsProcessingAlgorithm):
         feedback.pushInfo(self.tr(f"Wrote {len(keys)} soil zones."))
 
         if context.willLoadLayerOnCompletion(dest_id):
-            context.layerToLoadOnCompletionDetails(dest_id).setPostProcessor(ZoneStyler.create(label_expr))
+            scheme = COLOR_SCHEMES[self.parameterAsEnum(parameters, self.COLOR, context)]
+            context.layerToLoadOnCompletionDetails(dest_id).setPostProcessor(ZoneStyler.create(label_expr, scheme))
 
         results = {self.OUTPUT: dest_id}
         if outline and parameters.get(self.BOUNDARY) is not None:

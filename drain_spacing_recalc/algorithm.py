@@ -34,6 +34,7 @@ from .recalc import (
     add_footage, field_values, length_to_m, rate_to_mm, recalc,
 )
 from .summary import SUMMARY_FIELDS, describe, summarize
+from . import colors
 
 
 def _pick(new, old):
@@ -52,6 +53,9 @@ NUMBER_DOUBLE = _pick(lambda: Qgis.ProcessingNumberParameterType.Double,
                       lambda: QgsProcessingParameterNumber.Double)
 FLAG_ADVANCED = _pick(lambda: Qgis.ProcessingParameterFlag.Advanced,
                       lambda: QgsProcessingParameterDefinition.FlagAdvanced)
+
+# "Color soils by" choices, in the order shown.
+COLOR_SCHEMES = [colors.DISTINCT, colors.DRAINAGE, colors.SPACING, colors.TEXTURE]
 
 UNIT_CHOICES = ["US customary (ft, in/day, in)", "Metric (m, mm/day, mm)"]
 LABEL_CHOICES = ["Soil name and drain spacing", "Drain spacing", "Soil name and subirrigation spacing",
@@ -104,30 +108,26 @@ class SpacingStyler(QgsProcessingLayerPostProcessorInterface):
 
     instance = None  # Processing needs this kept alive until the layer loads.
 
-    def __init__(self, name_field, label_expr, layer_name):
+    def __init__(self, name_field, label_expr, layer_name, scheme=colors.DISTINCT, spacing_field=None, unit="ft"):
         super().__init__()
         self.name_field = name_field
         self.label_expr = label_expr
         self.layer_name = layer_name
+        self.scheme = scheme
+        self.spacing_field = spacing_field
+        self.unit = unit
 
     @staticmethod
-    def create(name_field, label_expr, layer_name):
-        SpacingStyler.instance = SpacingStyler(name_field, label_expr, layer_name)
+    def create(name_field, label_expr, layer_name, scheme=colors.DISTINCT, spacing_field=None, unit="ft"):
+        SpacingStyler.instance = SpacingStyler(name_field, label_expr, layer_name, scheme, spacing_field, unit)
         return SpacingStyler.instance
 
     def postProcessLayer(self, layer, context, feedback):
         layer.setName(self.layer_name)
-        idx = layer.fields().indexOf(self.name_field) if self.name_field else -1
-        if idx >= 0:
-            names = sorted(str(v) for v in layer.uniqueValues(idx) if v not in (None, ""))
-            categories = []
-            for i, name in enumerate(names):
-                symbol = QgsSymbol.defaultSymbol(layer.geometryType())
-                hue = int((i * 137.508) % 360)  # golden-angle spacing keeps neighbors distinct
-                symbol.setColor(QColor.fromHsv(hue, 120, 225))
-                symbol.setOpacity(0.85)
-                categories.append(QgsRendererCategory(name, symbol, name))
-            layer.setRenderer(QgsCategorizedSymbolRenderer(self.name_field, categories))
+        if self.name_field or self.scheme != colors.DISTINCT:
+            note = colors.apply(layer, self.scheme, self.name_field, self.spacing_field, self.unit)
+            if note and feedback is not None:
+                feedback.pushInfo(f"Color soils by: {note}.")
 
         settings = QgsPalLayerSettings()
         settings.fieldName = self.label_expr
@@ -165,6 +165,7 @@ class RecalcAlgorithm(QgsProcessingAlgorithm):
     COST = "COST"
     THRESHOLD = "THRESHOLD"
     LABEL = "LABEL"
+    COLOR = "COLOR"
     OUTPUT = "OUTPUT"
     SUMMARY = "SUMMARY"
 
@@ -262,6 +263,9 @@ class RecalcAlgorithm(QgsProcessingAlgorithm):
             NUMBER_DOUBLE, defaultValue=10.0, minValue=0.0, maxValue=100.0))
         self.addParameter(QgsProcessingParameterEnum(
             self.LABEL, self.tr("Label soils with"), options=LABEL_CHOICES, defaultValue=0))
+        self.addParameter(QgsProcessingParameterEnum(
+            self.COLOR, self.tr("Color soils by"), options=[colors.SCHEME_NAMES[c] for c in COLOR_SCHEMES],
+            defaultValue=0))
         self.addParameter(QgsProcessingParameterFeatureSink(
             self.OUTPUT, self.tr("Recalculated spacings"), SOURCE_POLYGON))
         self.addParameter(QgsProcessingParameterFeatureSink(
@@ -423,5 +427,7 @@ class RecalcAlgorithm(QgsProcessingAlgorithm):
             layer_name = f"Spacing {depth_v:g} {u}, {coef_v:g} {r}"
             label = label_expression(self.parameterAsEnum(parameters, self.LABEL, context), units, name_field)
             context.layerToLoadOnCompletionDetails(dest_id).setPostProcessor(
-                SpacingStyler.create(name_field, label, layer_name))
+                SpacingStyler.create(name_field, label, layer_name,
+                                     COLOR_SCHEMES[self.parameterAsEnum(parameters, self.COLOR, context)],
+                                     "spacing_ft" if units == US else "spacing_m", u))
         return results

@@ -41,6 +41,7 @@ from .texture import classify
 from .upflux import class_params, supply_depth_cm, water_levels
 from .sda import SdaError, clipped_mapunits_sql, horizons_sql, post_json, restrictions_sql, run_query
 from .style import apply_boundary_style
+from . import colors
 
 SQ_M_PER_ACRE = 4046.8564224
 
@@ -62,6 +63,9 @@ FLAG_ADVANCED = _pick(lambda: Qgis.ProcessingParameterFlag.Advanced,
                       lambda: QgsProcessingParameterDefinition.FlagAdvanced)
 
 SUB_METHODS = ["From soil properties (NEH 624, Chapter 10)", "Values entered below"]
+
+# "Color soils by" choices, in the order shown.
+COLOR_SCHEMES = [colors.DISTINCT, colors.DRAINAGE, colors.SPACING, colors.TEXTURE]
 
 LABEL_CHOICES = [
     ("Soil name (map unit name)", '"muname"'),
@@ -100,6 +104,7 @@ OUTPUT_FIELDS = [
     ("compname", "str", 60, 0),
     ("drainage", "str", 40, 0),
     ("hydgrp", "str", 6, 0),
+    ("tex_above", "str", 20, 0),   # USDA texture, surface to drain depth (dominant component)
     ("acres", "dbl", 12, 2),
     ("ka_ftday", "dbl", 12, 3),    # Ksat above drain depth
     ("kb_ftday", "dbl", 12, 3),    # Ksat from drain depth to the barrier
@@ -140,6 +145,23 @@ def _to_int(v):
     return int(round(f)) if f is not None else None
 
 
+def _texture_above(horizons, drain_cm):
+    """USDA texture of the thickness-weighted sand, silt and clay from the surface
+    to drain depth. horizons: (top, bottom, sand, silt, clay, bd) in cm and %."""
+    tot = sand = silt = clay = 0.0
+    for top, bot, sa, si, cl, _ in horizons:
+        if None in (top, bot, sa, si, cl):
+            continue
+        w = min(bot, drain_cm) - max(top, 0.0)
+        if w > 0 and sa + si + cl > 0:
+            n = sa + si + cl
+            tot += w
+            sand += 100 * sa / n * w
+            silt += 100 * si / n * w
+            clay += 100 * cl / n * w
+    return classify(sand / tot, silt / tot, clay / tot) if tot > 0 else None
+
+
 def _round(v, n):
     return round(v, n) if v is not None else None
 
@@ -175,34 +197,27 @@ class SoilStyler(QgsProcessingLayerPostProcessorInterface):
 
     instance = None  # Processing needs this kept alive until the layer loads.
 
-    def __init__(self, label_expression):
+    def __init__(self, label_expression, scheme=colors.DISTINCT):
         super().__init__()
         self.label_expression = label_expression
+        self.scheme = scheme
 
     @staticmethod
-    def create(label_expression):
-        SoilStyler.instance = SoilStyler(label_expression)
+    def create(label_expression, scheme=colors.DISTINCT):
+        SoilStyler.instance = SoilStyler(label_expression, scheme)
         return SoilStyler.instance
 
     def postProcessLayer(self, layer, context, feedback):
-        idx = layer.fields().indexOf("muname")
-        if idx < 0:
+        if layer.fields().indexOf("muname") < 0:
             return
-        names = sorted(v for v in layer.uniqueValues(idx) if v)
         symbols = {}
         sym_idx = layer.fields().indexOf("musym")
         for f in layer.getFeatures():
             symbols.setdefault(f["muname"], f[sym_idx] if sym_idx >= 0 else "")
-
-        categories = []
-        for i, name in enumerate(names):
-            symbol = QgsSymbol.defaultSymbol(layer.geometryType())
-            hue = int((i * 137.508) % 360)  # golden-angle spacing keeps neighbors distinct
-            symbol.setColor(QColor.fromHsv(hue, 120, 225))
-            symbol.setOpacity(0.85)
-            legend = f"{symbols.get(name, '')}  {name}".strip()
-            categories.append(QgsRendererCategory(name, symbol, legend))
-        layer.setRenderer(QgsCategorizedSymbolRenderer("muname", categories))
+        note = colors.apply(layer, self.scheme, "muname", "spacing_ft", "ft",
+                            label_for=lambda name: f"{symbols.get(name, '')}  {name}".strip())
+        if note and feedback is not None:
+            feedback.pushInfo(f"Color soils by: {note}.")
 
         settings = QgsPalLayerSettings()
         settings.fieldName = self.label_expression
@@ -272,6 +287,7 @@ class SoilMapAlgorithm(QgsProcessingAlgorithm):
     INPUT = "INPUT"
     DISSOLVE = "DISSOLVE"
     LABEL = "LABEL"
+    COLOR = "COLOR"
     OUTLINE = "OUTLINE"
     DRAIN_DEPTH = "DRAIN_DEPTH"
     DRAIN_COEF = "DRAIN_COEF"
@@ -357,6 +373,9 @@ class SoilMapAlgorithm(QgsProcessingAlgorithm):
             self.DISSOLVE, self.tr("Merge all polygons into one area before querying"), defaultValue=False))
         self.addParameter(QgsProcessingParameterEnum(
             self.LABEL, self.tr("Label soils with"), options=[c[0] for c in LABEL_CHOICES], defaultValue=0))
+        self.addParameter(QgsProcessingParameterEnum(
+            self.COLOR, self.tr("Color soils by"), options=[colors.SCHEME_NAMES[c] for c in COLOR_SCHEMES],
+            defaultValue=0))
         self.addParameter(QgsProcessingParameterBoolean(
             self.OUTLINE, self.tr("Outline the field boundary on the soil map"), defaultValue=True))
         self.addParameter(QgsProcessingParameterNumber(
@@ -533,6 +552,7 @@ class SoilMapAlgorithm(QgsProcessingAlgorithm):
                 r.get("compname"),
                 r.get("drainagecl"),
                 r.get("hydgrp"),
+                sp.get("tex_above"),
                 round(acres, 2),
                 _round(sp.get("ka_ftday"), 3),
                 _round(sp.get("kb_ftday"), 3),
@@ -556,7 +576,8 @@ class SoilMapAlgorithm(QgsProcessingAlgorithm):
         feedback.pushInfo(self.tr(f"Wrote {written} soil polygons."))
 
         if context.willLoadLayerOnCompletion(dest_id):
-            context.layerToLoadOnCompletionDetails(dest_id).setPostProcessor(SoilStyler.create(label_expr))
+            scheme = COLOR_SCHEMES[self.parameterAsEnum(parameters, self.COLOR, context)]
+            context.layerToLoadOnCompletionDetails(dest_id).setPostProcessor(SoilStyler.create(label_expr, scheme))
 
         results = {self.OUTPUT: dest_id}
         if outline and parameters.get(self.BOUNDARY) is not None:
@@ -627,6 +648,7 @@ class SoilMapAlgorithm(QgsProcessingAlgorithm):
             sp["env_why"] = why[:254]
             sp["env_d90"] = env.get("d90")
             sp["env_aos"] = env.get("aos")
+            sp["tex_above"] = _texture_above(textures.get(k, []), drain_depth_ft * 30.48)
             result[k] = sp
             b = sp.get("barrier_ft")
             if sp.get("spacing_ft") is not None and b is not None and b <= drain_depth_ft:

@@ -72,6 +72,16 @@ By default each zone gets its own subirrigation water levels, following USDA-NRC
 
 If a zone can't supply the peak ET from below the safety zone, there is no allowable sag and it gets no subirrigation spacing; the log says how many zones this applied to. If the water table could fall below the drains midway between them, the mid-drain water table is set at drain level.
 
+## Color zones by
+
+**Color zones by** sets how the soil zones are colored (SoilGrids has no drainage classes):
+
+- **Distinct soils (QGIS Greens ramp)** (default): each zone gets its own shade of green, spread so neighboring entries in the legend look different.
+- **Drain spacing:** graduated blues in up to six classes, darker for narrower spacing (more drain per hectare).
+- **Texture above the drains** (`tex_above`): sands yellow, loams brown, silts olive, clays red to violet.
+
+Zones with no value for the chosen scheme are gray. The colors are saved in the `.qml` style next to a saved shapefile.
+
 ## Output fields
 
 | Field | Meaning |

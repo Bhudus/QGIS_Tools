@@ -42,6 +42,17 @@ The traced field is a temporary layer. To keep it, save the **Field boundary out
 
 **Outline the field boundary on the soil map** is checked by default. It adds a **Field boundary outline** layer on top of the soils: a bold yellow-and-black line with an `acres` field. Uncheck it to get the soil map only.
 
+## Color soils by
+
+**Color soils by** sets how the soil map is colored:
+
+- **Distinct soils (QGIS Greens ramp)** (default): each soil gets its own shade of green, spread so neighboring entries in the legend look different.
+- **Drainage class:** dry tan (excessively drained) to wet dark blue (very poorly drained), so the areas that need drainage stand out.
+- **Drain spacing:** graduated blues in up to six classes, darker for narrower spacing (more drain per acre).
+- **Texture above the drains** (`tex_above`): sands yellow, loams brown, silts olive, clays red to violet.
+
+Soils with no value for the chosen scheme, such as water or pits, are gray. The colors are saved in the `.qml` style next to a saved shapefile.
+
 ## Output fields
 
 | Field | Meaning |
@@ -52,6 +63,7 @@ The traced field is a temporary layer. To keep it, save the **Field boundary out
 | compname | Dominant component (soil series) |
 | drainage | Drainage class |
 | hydgrp | Hydrologic soil group |
+| tex_above | USDA texture from the surface to drain depth (thickness-weighted sand, silt and clay of the dominant component's horizons) |
 | acres | Geodesic acres of this soil polygon |
 | ka_ftday | Ksat above the drains (ft/day), thickness-weighted from the surface to drain depth |
 | kb_ftday | Ksat below the drains (ft/day), thickness-weighted from drain depth to the impermeable layer |
