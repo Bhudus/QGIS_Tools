@@ -2,14 +2,18 @@
 """
 Styling for the Boundary Contours outputs.
 
-* DEM layers (clipped DEM, filled / smoothed DEM) get an "exaggerated" color
-  ramp: the colors are spread over the DEM's own elevations by percentile
-  (histogram equalization), not evenly from min to max. Each color band then
-  covers about the same area, so even a few inches of relief on a flat field
-  show up strongly. The 1st and 99th percentiles are the ends of the ramp, so
-  a few very high or low cells don't flatten the colors for the rest.
-* The hillshade is drawn in grey with Multiply blending, so the color ramp
-  shows through it.
+* DEM layers (clipped DEM, filled / smoothed DEM) are colored with the same
+  schemes as the Depressions and Laylines plugin: Hypsometric (green on low
+  ground through yellow and tan to brown on high ground, the default), Greens,
+  or Tan / brown. The colors span the 2nd to 98th percentile of the field's
+  elevations, so odd edge cells don't wash out the field. Two stretches:
+    - Exaggerated (default): stops at evenly spaced percentiles (histogram
+      equalization), so each color covers about the same area and even a few
+      inches of relief stand out;
+    - Linear: evenly spaced from the 2nd to the 98th percentile, exactly as
+      Depressions and Laylines does it.
+* The hillshade is drawn in grey with Multiply blending at 45%, as in
+  Depressions and Laylines, so the DEM colors show through it.
 * Layer order: contours on top, hillshade below them, then the colored DEM.
 
 The pure-numpy part (exaggerated_stops) can be tested without QGIS.
@@ -17,11 +21,27 @@ The pure-numpy part (exaggerated_stops) can be tested without QGIS.
 
 import numpy as np
 
-# Low (wet) -> high (dry): blue, cyan, green, yellow, orange, red, dark red.
-EXAGGERATED_COLORS = [
-    "#2c7bb6", "#00a6ca", "#00ccbc", "#90eb9d", "#ffff8c",
-    "#f9d057", "#f29e2e", "#e76818", "#d7191c", "#8b1a1a",
+# DEM color schemes, as in Depressions and Laylines: (position 0..1, color)
+SCHEME_NAMES = [
+    "Hypsometric (green - yellow - brown)",
+    "Greens",
+    "Tan / brown",
+    "Don't color the DEM",
 ]
+SCHEME_STOPS = [
+    [(0.0, "#2f7a3e"), (0.25, "#8fbf5a"), (0.5, "#ece39b"), (0.75, "#d6a35c"), (1.0, "#8a5629")],
+    # QGIS's built-in "Greens" (ColorBrewer); used if the style database lacks it
+    [(i / 8.0, c) for i, c in enumerate(
+        ["#f7fcf5", "#e5f5e0", "#c7e9c0", "#a1d99b", "#74c476",
+         "#41ab5d", "#238b45", "#006d2c", "#00441b"])],
+    [(0.0, "#f6eedf"), (0.35, "#dcc196"), (0.7, "#a8743f"), (1.0, "#5e3b1c")],
+]
+NO_COLOR = 3
+STRETCH_NAMES = [
+    "Exaggerated: each color covers about the same area",
+    "Linear, 2nd to 98th percentile (as Depressions and Laylines)",
+]
+HILLSHADE_OPACITY = 0.45
 
 
 def _hex_to_rgb(h):
@@ -29,29 +49,42 @@ def _hex_to_rgb(h):
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
 
 
-def _interp_color(colors, t):
-    """Color at position t (0..1) along a list of hex colors."""
-    rgb = [_hex_to_rgb(c) for c in colors]
-    x = t * (len(rgb) - 1)
-    i = min(int(x), len(rgb) - 2)
-    f = x - i
-    a, b = rgb[i], rgb[i + 1]
-    return tuple(int(round(a[k] + (b[k] - a[k]) * f)) for k in range(3))
+def scheme_color_fn(scheme):
+    """Function t (0..1) -> (r, g, b) for a scheme index."""
+    stops = [(float(t), _hex_to_rgb(h)) for t, h in SCHEME_STOPS[scheme]]
+
+    def color(t):
+        t = min(max(t, 0.0), 1.0)
+        for (t0, a), (t1, b) in zip(stops, stops[1:]):
+            if t <= t1:
+                f = 0.0 if t1 == t0 else (t - t0) / (t1 - t0)
+                return tuple(int(round(a[k] + (b[k] - a[k]) * f)) for k in range(3))
+        return stops[-1][1]
+    return color
 
 
-def exaggerated_stops(values, n_stops=24, colors=EXAGGERATED_COLORS, low_pct=1.0, high_pct=99.0):
+def exaggerated_stops(values, scheme=0, stretch=0, color_fn=None,
+                      low_pct=2.0, high_pct=98.0):
     """
-    Return [(elevation, (r, g, b)), ...] for an interpolated color ramp whose
-    stops sit at evenly spaced percentiles of `values` (histogram equalization).
+    Return [(elevation, (r, g, b)), ...] for an interpolated color ramp over
+    the 2nd..98th percentile of `values`.
+      stretch 0 (exaggerated): 24 stops at evenly spaced percentiles;
+      stretch 1 (linear): 9 stops evenly spaced in elevation.
     Stop elevations are strictly increasing; flat stretches are nudged apart.
     Returns [] if there are not enough valid values.
     """
+    color_fn = color_fn or scheme_color_fn(scheme)
     v = np.asarray(values, dtype=np.float64).ravel()
     v = v[np.isfinite(v)]
     if v.size < 2:
         return []
-    pcts = np.linspace(low_pct, high_pct, n_stops)
-    levels = np.percentile(v, pcts)
+    if stretch == 1:
+        n_stops = 9
+        lo, hi = np.percentile(v, [low_pct, high_pct])
+        levels = np.linspace(lo, hi, n_stops)
+    else:
+        n_stops = 24
+        levels = np.percentile(v, np.linspace(low_pct, high_pct, n_stops))
     span = float(levels[-1] - levels[0])
     if span <= 0:  # perfectly flat
         span = max(abs(float(levels[0])) * 1e-6, 1e-6)
@@ -61,7 +94,7 @@ def exaggerated_stops(values, n_stops=24, colors=EXAGGERATED_COLORS, low_pct=1.0
         if levels[i] <= levels[i - 1]:
             levels[i] = levels[i - 1] + eps
     return [
-        (float(lv), _interp_color(colors, i / (n_stops - 1)))
+        (float(lv), color_fn(i / (n_stops - 1)))
         for i, lv in enumerate(levels)
     ]
 
@@ -139,8 +172,27 @@ def _sample_values(layer, max_cells=1_000_000):
     return arr[ok]
 
 
-def style_exaggerated_dem(layer):
-    stops = exaggerated_stops(_sample_values(layer))
+def _qgis_color_fn(scheme):
+    """Use QGIS's own "Greens" ramp when available, like Depressions and Laylines."""
+    if scheme == 1:
+        try:
+            from qgis.core import QgsStyle
+            ramp = QgsStyle.defaultStyle().colorRamp("Greens")
+            if ramp is not None:
+                def color(t):
+                    c = ramp.color(t)
+                    return (c.red(), c.green(), c.blue())
+                return color
+        except Exception:
+            pass
+    return scheme_color_fn(scheme)
+
+
+def style_exaggerated_dem(layer, scheme=0, stretch=0):
+    if scheme == NO_COLOR:
+        return
+    stops = exaggerated_stops(_sample_values(layer), scheme, stretch,
+                              color_fn=_qgis_color_fn(scheme))
     if not stops:
         return
     span = stops[-1][0] - stops[0][0]
@@ -155,8 +207,9 @@ def style_exaggerated_dem(layer):
         pass  # interpolated is the default
     items = []
     for i, (val, rgb) in enumerate(stops):
-        # Label every 4th stop and the ends, to keep the legend short
-        lab = "{:.{d}f}".format(val, d=dec) if (i % 4 == 0 or i == len(stops) - 1) else ""
+        # Linear: label every stop. Exaggerated: every 4th and the ends.
+        show = stretch == 1 or i % 4 == 0 or i == len(stops) - 1
+        lab = "{:.{d}f}".format(val, d=dec) if show else ""
         items.append(QgsColorRampShader.ColorRampItem(val, QColor(*rgb), lab))
     shader.setColorRampItemList(items)
     shader.setMinimumValue(stops[0][0])
@@ -172,9 +225,19 @@ def style_exaggerated_dem(layer):
     renderer.setClassificationMax(stops[-1][0])
     layer.setRenderer(renderer)
     layer.triggerRepaint()
+    _refresh_legend(layer)
 
 
-def style_hillshade(layer, opacity=0.6):
+def _refresh_legend(layer):
+    try:
+        from qgis.utils import iface
+        if iface is not None:
+            iface.layerTreeView().refreshLayerSymbology(layer.id())
+    except Exception:
+        pass
+
+
+def style_hillshade(layer, opacity=HILLSHADE_OPACITY):
     renderer = QgsSingleBandGrayRenderer(layer.dataProvider(), 1)
     try:
         from qgis.core import QgsContrastEnhancement
@@ -227,10 +290,12 @@ if _HAVE_QGIS:
     class RasterStylePostProcessor(QgsProcessingLayerPostProcessorInterface):
         """role: 'dem' / 'surface' (exaggerated ramp) or 'hillshade'."""
 
-        def __init__(self, role, apply_style=True):
+        def __init__(self, role, apply_style=True, scheme=0, stretch=0):
             super().__init__()
             self.role = role
             self.apply_style = apply_style
+            self.scheme = scheme
+            self.stretch = stretch
 
         def postProcessLayer(self, layer, context, feedback):
             if layer is None or not layer.isValid():
@@ -241,7 +306,7 @@ if _HAVE_QGIS:
                     if self.role == "hillshade":
                         style_hillshade(layer)
                     else:
-                        style_exaggerated_dem(layer)
+                        style_exaggerated_dem(layer, self.scheme, self.stretch)
                 arrange_layers(context.project())
             except Exception as e:
                 if feedback:

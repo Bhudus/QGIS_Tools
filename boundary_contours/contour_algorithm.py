@@ -210,6 +210,8 @@ class BoundaryContoursAlgorithm(QgsProcessingAlgorithm):
     HS_AZIMUTH = "HS_AZIMUTH"
     HS_ALTITUDE = "HS_ALTITUDE"
     HS_MULTI = "HS_MULTI"
+    DEM_SCHEME = "DEM_SCHEME"
+    DEM_STRETCH = "DEM_STRETCH"
     CLIPPED_DEM_OUT = "CLIPPED_DEM_OUT"
     HILLSHADE_OUT = "HILLSHADE_OUT"
 
@@ -276,13 +278,17 @@ class BoundaryContoursAlgorithm(QgsProcessingAlgorithm):
             "'Hillshade vertical exaggeration' (advanced, default 3) deepens the "
             "shading on flat fields. Multidirectional shading lights the surface "
             "from several directions.<br>"
-            "With 'Apply styles', the DEM layers are colored with a ramp that "
-            "<i>exaggerates elevation differences</i>: the colors are spread by "
-            "percentile over the field's own elevations, from the 1st to the 99th "
-            "percentile, so each color covers about the same area and a few inches "
-            "of relief stand out. The hillshade is drawn on top with Multiply "
-            "blending, and the contours on top of that. Both rasters can also be "
-            "saved to files (optional outputs).<br><br>"
+            "<b>DEM color scheme</b>: the same schemes as Depressions and Laylines. "
+            "Hypsometric (default) runs green on low ground through yellow and tan "
+            "to brown on high ground. Greens and Tan / brown are also available. The "
+            "colors span the 2nd to 98th percentile of the field's elevations, so odd "
+            "edge cells don't wash out the field. "
+            "<i>Exaggerated</i> stretch (default) spreads the colors by percentile, so "
+            "each color covers about the same area and a few inches of relief stand "
+            "out. <i>Linear</i> spaces them evenly in elevation, exactly as Depressions "
+            "and Laylines does. The hillshade is multiplied over the colors at 45%, "
+            "and the contours go on top. Both rasters can also be saved to files "
+            "(optional outputs).<br><br>"
             "<b>Remembered settings</b>: the settings from the last run in this "
             "project are restored when the tool is opened from Raster &gt; Tile "
             "Drainage or the toolbar. A different or new project starts from the "
@@ -360,9 +366,21 @@ class BoundaryContoursAlgorithm(QgsProcessingAlgorithm):
             )
         )
         self.addParameter(
+            QgsProcessingParameterEnum(
+                self.DEM_SCHEME, tr("DEM color scheme"),
+                [tr(n) for n in styles.SCHEME_NAMES], defaultValue=0,
+            )
+        )
+        self.addParameter(
+            QgsProcessingParameterEnum(
+                self.DEM_STRETCH, tr("DEM color stretch"),
+                [tr(n) for n in styles.STRETCH_NAMES], defaultValue=0,
+            )
+        )
+        self.addParameter(
             QgsProcessingParameterBoolean(
                 self.APPLY_STYLE,
-                tr("Apply styles (labelled index contours, exaggerated DEM colors, "
+                tr("Apply styles (labelled index contours, DEM colors, "
                    "hillshade blending)"), True
             )
         )
@@ -398,7 +416,7 @@ class BoundaryContoursAlgorithm(QgsProcessingAlgorithm):
                 NUM_DOUBLE, 45.0, minValue=0.0, maxValue=90.0,
             ),
             QgsProcessingParameterBoolean(
-                self.HS_MULTI, tr("Multidirectional hillshade"), False
+                self.HS_MULTI, tr("Multidirectional hillshade"), True
             ),
             QgsProcessingParameterBoolean(self.CREATE_3D, tr("Produce 3D vector"), False),
             QgsProcessingParameterBoolean(
@@ -664,7 +682,8 @@ class BoundaryContoursAlgorithm(QgsProcessingAlgorithm):
 
     def _load_or_style(self, context, path, user_given, display_name, role, apply_style):
         """Make sure a raster output is added to the project, then styled."""
-        pp = styles.keep(styles.RasterStylePostProcessor(role, apply_style))
+        pp = styles.keep(styles.RasterStylePostProcessor(
+            role, apply_style, self._scheme, self._stretch))
         if user_given:
             if context.willLoadLayerOnCompletion(path):
                 context.layerToLoadOnCompletionDetails(path).setPostProcessor(pp)
@@ -714,6 +733,8 @@ class BoundaryContoursAlgorithm(QgsProcessingAlgorithm):
             "HS_AZIMUTH": self.parameterAsDouble(parameters, self.HS_AZIMUTH, context),
             "HS_ALTITUDE": self.parameterAsDouble(parameters, self.HS_ALTITUDE, context),
             "HS_MULTI": self.parameterAsBool(parameters, self.HS_MULTI, context),
+            "DEM_SCHEME": self.parameterAsEnum(parameters, self.DEM_SCHEME, context),
+            "DEM_STRETCH": self.parameterAsEnum(parameters, self.DEM_STRETCH, context),
         }
         if parameters.get(self.NODATA) not in (None, ""):
             v["NODATA"] = self.parameterAsDouble(parameters, self.NODATA, context)
@@ -756,6 +777,8 @@ class BoundaryContoursAlgorithm(QgsProcessingAlgorithm):
         user_nodata = None
         if parameters.get(self.NODATA) not in (None, ""):
             user_nodata = self.parameterAsDouble(parameters, self.NODATA, context)
+        self._scheme = self.parameterAsEnum(parameters, self.DEM_SCHEME, context)
+        self._stretch = self.parameterAsEnum(parameters, self.DEM_STRETCH, context)
         want_clip = (self.parameterAsBool(parameters, self.CLIP_DEM, context)
                      or parameters.get(self.CLIPPED_DEM_OUT) not in (None, ""))
         want_hs = (self.parameterAsBool(parameters, self.HILLSHADE, context)
