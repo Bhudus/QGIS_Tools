@@ -11,7 +11,9 @@ with two extras:
   * optional smoothing: Gaussian smoothing of the DEM and/or Chaikin
     smoothing of the contour lines;
   * index contours: every Nth contour is flagged (INDEX = 1, TYPE = 'Index')
-    and the output can be auto-styled with thicker, labelled index lines.
+    and the output can be auto-styled with thicker, labelled index lines;
+  * optional DEM clipped to the boundary and a hillshade map, styled with a
+    color ramp that exaggerates elevation differences.
 """
 
 import math
@@ -36,6 +38,7 @@ from qgis.core import (
     QgsPolygon,
     QgsProcessing,
     QgsProcessingAlgorithm,
+    QgsProcessingContext,
     QgsProcessingException,
     QgsProcessingFeatureSourceDefinition,
     QgsProcessingLayerPostProcessorInterface,
@@ -62,6 +65,7 @@ from qgis.core import (
 from .fill import FillCanceled, fill_depressions
 from .smooth import gaussian_smooth
 from . import settings_store
+from . import styles
 
 SAGA_FILL_IDS = ("sagang:fillsinkswangliu", "saga:fillsinkswangliu")
 
@@ -156,6 +160,27 @@ class _IndexStylePostProcessor(QgsProcessingLayerPostProcessorInterface):
         layer.setLabeling(QgsRuleBasedLabeling(lroot))
         layer.setLabelsEnabled(True)
         layer.triggerRepaint()
+        styles.RUN_LAYERS["contours"] = layer.id()
+        try:
+            styles.arrange_layers(context.project())
+        except Exception:
+            pass
+
+
+class _OrderOnlyPostProcessor(QgsProcessingLayerPostProcessorInterface):
+    """No styling: just records the layer so the outputs are ordered sensibly."""
+
+    def __init__(self, role):
+        super().__init__()
+        self.role = role
+
+    def postProcessLayer(self, layer, context, feedback):
+        if layer is not None and layer.isValid():
+            styles.RUN_LAYERS[self.role] = layer.id()
+            try:
+                styles.arrange_layers(context.project())
+            except Exception:
+                pass
 
 
 class BoundaryContoursAlgorithm(QgsProcessingAlgorithm):
@@ -179,6 +204,14 @@ class BoundaryContoursAlgorithm(QgsProcessingAlgorithm):
     SMOOTH_DEM = "SMOOTH_DEM"
     SMOOTH_LINES = "SMOOTH_LINES"
     SMOOTH_OFFSET = "SMOOTH_OFFSET"
+    CLIP_DEM = "CLIP_DEM"
+    HILLSHADE = "HILLSHADE"
+    HS_ZFACTOR = "HS_ZFACTOR"
+    HS_AZIMUTH = "HS_AZIMUTH"
+    HS_ALTITUDE = "HS_ALTITUDE"
+    HS_MULTI = "HS_MULTI"
+    CLIPPED_DEM_OUT = "CLIPPED_DEM_OUT"
+    HILLSHADE_OUT = "HILLSHADE_OUT"
 
     FILL_OPTIONS = [
         "No, use the DEM as is",
@@ -237,6 +270,19 @@ class BoundaryContoursAlgorithm(QgsProcessingAlgorithm):
             "boundary exactly.<br><br>"
             "The optional 'Filled / smoothed DEM' output saves the surface the "
             "contours were built from.<br><br>"
+            "<b>Clipped DEM</b>: adds the input DEM clipped to the boundary (cells "
+            "outside it are NoData). Without a boundary it is the whole DEM.<br>"
+            "<b>Hillshade</b>: adds a shaded-relief map of the same area. "
+            "'Hillshade vertical exaggeration' (advanced, default 3) deepens the "
+            "shading on flat fields. Multidirectional shading lights the surface "
+            "from several directions.<br>"
+            "With 'Apply styles', the DEM layers are colored with a ramp that "
+            "<i>exaggerates elevation differences</i>: the colors are spread by "
+            "percentile over the field's own elevations, from the 1st to the 99th "
+            "percentile, so each color covers about the same area and a few inches "
+            "of relief stand out. The hillshade is drawn on top with Multiply "
+            "blending, and the contours on top of that. Both rasters can also be "
+            "saved to files (optional outputs).<br><br>"
             "<b>Remembered settings</b>: the settings from the last run in this "
             "project are restored when the tool is opened from Raster &gt; Tile "
             "Drainage or the toolbar. A different or new project starts from the "
@@ -305,7 +351,19 @@ class BoundaryContoursAlgorithm(QgsProcessingAlgorithm):
         )
         self.addParameter(
             QgsProcessingParameterBoolean(
-                self.APPLY_STYLE, tr("Apply index contour style and labels"), True
+                self.CLIP_DEM, tr("Add the DEM clipped to the boundary"), False
+            )
+        )
+        self.addParameter(
+            QgsProcessingParameterBoolean(
+                self.HILLSHADE, tr("Add a hillshade map"), False
+            )
+        )
+        self.addParameter(
+            QgsProcessingParameterBoolean(
+                self.APPLY_STYLE,
+                tr("Apply styles (labelled index contours, exaggerated DEM colors, "
+                   "hillshade blending)"), True
             )
         )
 
@@ -326,6 +384,21 @@ class BoundaryContoursAlgorithm(QgsProcessingAlgorithm):
             QgsProcessingParameterNumber(
                 self.SMOOTH_OFFSET, tr("Line smoothing corner offset (0.05 to 0.5)"),
                 NUM_DOUBLE, 0.25, minValue=0.05, maxValue=0.5,
+            ),
+            QgsProcessingParameterNumber(
+                self.HS_ZFACTOR, tr("Hillshade vertical exaggeration (z-factor)"),
+                NUM_DOUBLE, 3.0, minValue=0.01, maxValue=1000.0,
+            ),
+            QgsProcessingParameterNumber(
+                self.HS_AZIMUTH, tr("Hillshade sun azimuth (degrees)"),
+                NUM_DOUBLE, 315.0, minValue=0.0, maxValue=360.0,
+            ),
+            QgsProcessingParameterNumber(
+                self.HS_ALTITUDE, tr("Hillshade sun altitude (degrees)"),
+                NUM_DOUBLE, 45.0, minValue=0.0, maxValue=90.0,
+            ),
+            QgsProcessingParameterBoolean(
+                self.HS_MULTI, tr("Multidirectional hillshade"), False
             ),
             QgsProcessingParameterBoolean(self.CREATE_3D, tr("Produce 3D vector"), False),
             QgsProcessingParameterBoolean(
@@ -349,6 +422,18 @@ class BoundaryContoursAlgorithm(QgsProcessingAlgorithm):
             QgsProcessingParameterRasterDestination(
                 self.FILLED_DEM, tr("Filled / smoothed DEM"), optional=True,
                 createByDefault=False,
+            )
+        )
+        self.addParameter(
+            QgsProcessingParameterRasterDestination(
+                self.CLIPPED_DEM_OUT, tr("Clipped DEM file (optional; else temporary)"),
+                optional=True, createByDefault=False,
+            )
+        )
+        self.addParameter(
+            QgsProcessingParameterRasterDestination(
+                self.HILLSHADE_OUT, tr("Hillshade file (optional; else temporary)"),
+                optional=True, createByDefault=False,
             )
         )
 
@@ -426,13 +511,14 @@ class BoundaryContoursAlgorithm(QgsProcessingAlgorithm):
         return sm if sm is not None and not sm.isEmpty() else geom
 
     @staticmethod
-    def _write_array(path, drv_name, ref_ds, arr, nodata):
+    def _write_array(path, drv_name, ref_ds, arr, nodata, geotransform=None):
         drv = gdal.GetDriverByName(drv_name)
-        out = drv.Create(path, ref_ds.RasterXSize, ref_ds.RasterYSize, 1, gdal.GDT_Float32,
-                         ["COMPRESS=DEFLATE"] if drv_name == "GTiff" else [])
+        rows, cols = arr.shape
+        opts = ["COMPRESS=DEFLATE"] if drv_name == "GTiff" else []
+        out = drv.Create(path, cols, rows, 1, gdal.GDT_Float32, opts)
         if out is None:
             raise QgsProcessingException(tr("Could not create: {}").format(path))
-        out.SetGeoTransform(ref_ds.GetGeoTransform())
+        out.SetGeoTransform(geotransform or ref_ds.GetGeoTransform())
         out.SetProjection(ref_ds.GetProjection())
         ob = out.GetRasterBand(1)
         if nodata is not None:
@@ -503,10 +589,97 @@ class BoundaryContoursAlgorithm(QgsProcessingAlgorithm):
             drv_name = "GTiff"
         return self._write_array(out_path, drv_name, ds, arr, nodata)
 
+    # ------------------------------------------------- clipped DEM, hillshade
+    def _output_path(self, parameters, name, context, default_name):
+        """(path, driver, user_given) for an optional raster output."""
+        if parameters.get(name) not in (None, ""):
+            path = self.parameterAsOutputLayer(parameters, name, context)
+            if path:
+                ext = os.path.splitext(path)[1]
+                return path, QgsRasterFileWriter.driverForExtension(ext) or "GTiff", True
+        return QgsProcessingUtils.generateTempFilename(default_name), "GTiff", False
+
+    @staticmethod
+    def _boundary_mask(boundary, rows, cols, gt, wkt):
+        """Boolean grid, True inside the boundary polygon(s)."""
+        mem = gdal.GetDriverByName("MEM").Create("", cols, rows, 1, gdal.GDT_Byte)
+        mem.SetGeoTransform(gt)
+        if wkt:
+            mem.SetProjection(wkt)
+        vdrv = ogr.GetDriverByName("MEM") or ogr.GetDriverByName("Memory")
+        vds = vdrv.CreateDataSource("boundary")
+        lyr = vds.CreateLayer("boundary", None, ogr.wkbUnknown)
+        feat = ogr.Feature(lyr.GetLayerDefn())
+        feat.SetGeometry(ogr.CreateGeometryFromWkb(bytes(boundary.asWkb())))
+        lyr.CreateFeature(feat)
+        gdal.RasterizeLayer(mem, [1], lyr, burn_values=[1])
+        return mem.GetRasterBand(1).ReadAsArray().astype(bool)
+
+    def _clip_dem(self, ds, band, nodata, boundary):
+        """Input DEM cropped to the boundary's extent, NoData outside it.
+        Returns (array, geotransform, nodata_out)."""
+        gt = list(ds.GetGeoTransform())
+        xoff = yoff = 0
+        xsize, ysize = ds.RasterXSize, ds.RasterYSize
+        if boundary is not None:
+            win = self._src_window(ds, boundary.boundingBox(), pad=1)
+            if win:
+                xoff, yoff, xsize, ysize = win
+        arr = band.ReadAsArray(xoff, yoff, xsize, ysize).astype("float64")
+        gt[0] += xoff * gt[1] + yoff * gt[2]
+        gt[3] += xoff * gt[4] + yoff * gt[5]
+        nd_out = nodata if nodata is not None else -9999.0
+        bad = ~(arr == arr)  # NaN
+        if nodata is not None:
+            bad |= arr == nodata
+        if boundary is not None:
+            bad |= ~self._boundary_mask(boundary, ysize, xsize, gt, ds.GetProjection())
+        arr[bad] = nd_out
+        return arr, tuple(gt), nd_out
+
+    def _make_hillshade(self, src, path, drv_name, parameters, context):
+        z = self.parameterAsDouble(parameters, self.HS_ZFACTOR, context)
+        az = self.parameterAsDouble(parameters, self.HS_AZIMUTH, context)
+        alt = self.parameterAsDouble(parameters, self.HS_ALTITUDE, context)
+        multi = self.parameterAsBool(parameters, self.HS_MULTI, context)
+        scale = 1.0
+        srs = osr.SpatialReference()
+        if src.GetProjection():
+            srs.ImportFromWkt(src.GetProjection())
+            if srs.IsGeographic():
+                scale = 111120.0  # degrees -> metres (approximate)
+        kw = dict(format=drv_name, zFactor=z, scale=scale, altitude=alt,
+                  computeEdges=True)
+        if multi:
+            kw["multiDirectional"] = True
+        else:
+            kw["azimuth"] = az
+        if drv_name == "GTiff":
+            kw["creationOptions"] = ["COMPRESS=DEFLATE"]
+        out = gdal.DEMProcessing(path, src, "hillshade", **kw)
+        if out is None:
+            raise QgsProcessingException(tr("Hillshade failed: {}").format(path))
+        out.FlushCache()
+        out = None
+
+    def _load_or_style(self, context, path, user_given, display_name, role, apply_style):
+        """Make sure a raster output is added to the project, then styled."""
+        pp = styles.keep(styles.RasterStylePostProcessor(role, apply_style))
+        if user_given:
+            if context.willLoadLayerOnCompletion(path):
+                context.layerToLoadOnCompletionDetails(path).setPostProcessor(pp)
+            return
+        if context.project() is None:
+            return
+        details = QgsProcessingContext.LayerDetails(display_name, context.project(), role)
+        details.setPostProcessor(pp)
+        context.addLayerToLoadOnCompletion(path, details)
+
     # ------------------------------------------------------------- remember
     def prepareAlgorithm(self, parameters, context, feedback):
         """Runs on the main thread before processing: store this run's
         settings for the current project so the dialog can restore them."""
+        styles.new_run()
         try:
             self._remember_settings(parameters, context)
         except Exception as e:  # never block a run because of this
@@ -535,6 +708,12 @@ class BoundaryContoursAlgorithm(QgsProcessingAlgorithm):
             "CREATE_3D": self.parameterAsBool(parameters, self.CREATE_3D, context),
             "IGNORE_NODATA": self.parameterAsBool(parameters, self.IGNORE_NODATA, context),
             "NODATA": None,
+            "CLIP_DEM": self.parameterAsBool(parameters, self.CLIP_DEM, context),
+            "HILLSHADE": self.parameterAsBool(parameters, self.HILLSHADE, context),
+            "HS_ZFACTOR": self.parameterAsDouble(parameters, self.HS_ZFACTOR, context),
+            "HS_AZIMUTH": self.parameterAsDouble(parameters, self.HS_AZIMUTH, context),
+            "HS_ALTITUDE": self.parameterAsDouble(parameters, self.HS_ALTITUDE, context),
+            "HS_MULTI": self.parameterAsBool(parameters, self.HS_MULTI, context),
         }
         if parameters.get(self.NODATA) not in (None, ""):
             v["NODATA"] = self.parameterAsDouble(parameters, self.NODATA, context)
@@ -577,6 +756,10 @@ class BoundaryContoursAlgorithm(QgsProcessingAlgorithm):
         user_nodata = None
         if parameters.get(self.NODATA) not in (None, ""):
             user_nodata = self.parameterAsDouble(parameters, self.NODATA, context)
+        want_clip = (self.parameterAsBool(parameters, self.CLIP_DEM, context)
+                     or parameters.get(self.CLIPPED_DEM_OUT) not in (None, ""))
+        want_hs = (self.parameterAsBool(parameters, self.HILLSHADE, context)
+                   or parameters.get(self.HILLSHADE_OUT) not in (None, ""))
 
         if interval <= 0:
             raise QgsProcessingException(tr("Interval must be greater than zero."))
@@ -646,6 +829,33 @@ class BoundaryContoursAlgorithm(QgsProcessingAlgorithm):
                 nd = band.GetNoDataValue()
             if nd is not None:
                 opts.append("NODATA={!r}".format(nd))
+
+        # ---- clipped DEM and hillshade (from the original DEM)
+        raster_results = {}
+        if want_clip or want_hs:
+            feedback.pushInfo(tr("Clipping the DEM to the boundary...")
+                              if boundary is not None else tr("Preparing the DEM..."))
+            carr, cgt, cnd = self._clip_dem(ds, band, nd, boundary)
+            if want_clip:
+                cpath, cdrv, cuser = self._output_path(
+                    parameters, self.CLIPPED_DEM_OUT, context, "clipped_dem.tif")
+                self._write_array(cpath, cdrv, ds, carr, cnd, cgt).FlushCache()
+                raster_results[self.CLIPPED_DEM_OUT] = cpath
+                self._load_or_style(context, cpath, cuser, tr("DEM clipped to boundary"),
+                                    "dem", apply_style)
+            if want_hs:
+                feedback.pushInfo(tr("Computing the hillshade..."))
+                src = self._write_array("", "MEM", ds, carr, cnd, cgt)
+                hpath, hdrv, huser = self._output_path(
+                    parameters, self.HILLSHADE_OUT, context, "hillshade.tif")
+                self._make_hillshade(src, hpath, hdrv, parameters, context)
+                src = None
+                raster_results[self.HILLSHADE_OUT] = hpath
+                self._load_or_style(context, hpath, huser, tr("Hillshade"),
+                                    "hillshade", apply_style)
+            carr = None
+            if feedback.isCanceled():
+                return {}
 
         # ---- optional sink filling
         filled_ds = None
@@ -745,18 +955,21 @@ class BoundaryContoursAlgorithm(QgsProcessingAlgorithm):
         if vrt_path:
             gdal.Unlink(vrt_path)
         results = {self.OUTPUT: dest_id}
+        results.update(raster_results)
         if filled_path:
             if filled_path.startswith("/vsimem/"):
                 gdal.Unlink(filled_path)
             else:
                 results[self.FILLED_DEM] = filled_path
+                self._load_or_style(context, filled_path, True, "", "surface", apply_style)
 
         feedback.pushInfo(tr("{} contour features written.").format(written))
 
-        if apply_style and context.willLoadLayerOnCompletion(dest_id):
-            _IndexStylePostProcessor.instance = _IndexStylePostProcessor(elev_name)
-            context.layerToLoadOnCompletionDetails(dest_id).setPostProcessor(
-                _IndexStylePostProcessor.instance
-            )
+        if context.willLoadLayerOnCompletion(dest_id):
+            if apply_style:
+                pp = _IndexStylePostProcessor(elev_name)
+            else:
+                pp = _OrderOnlyPostProcessor("contours")
+            context.layerToLoadOnCompletionDetails(dest_id).setPostProcessor(styles.keep(pp))
 
         return results

@@ -6,7 +6,9 @@ Contour lines from a DEM, like **Raster ▸ Extraction ▸ Contour**, plus:
 - **Index contours**: every Nth contour, counted from the offset, gets `INDEX = 1` and `TYPE = 'Index'`. For example, a 2 m interval with N = 5 gives an index line every 10 m.
 - **Filled DEM option**: fill sinks before contouring, so hollows don't produce closed "bullseye" contours. Each pit is filled flat to its spill elevation. Use the built-in Priority-Flood method, which needs no extra software, or SAGA *Fill sinks (Wang & Liu)* if the SAGA NextGen provider is installed. You can also save the filled DEM.
 - **Smoothing**: *DEM smoothing* (Gaussian, in pixels) removes noise before contouring, and the contours can't cross. *Line smoothing* (Chaikin passes) rounds off jagged lines. When both smoothing and filling are on, the DEM is smoothed first, then filled.
-- **Auto-style**: index lines are drawn thicker and labelled with their elevation. Intermediate lines are thin.
+- **Clipped DEM and hillshade**: optionally adds the DEM clipped to the boundary (NoData outside it) and a hillshade map of the same area.
+- **Color ramp that exaggerates elevation differences**: the DEM's colors are spread by percentile over the field's own elevations (histogram equalization), from blue (low) through green and yellow to red (high). Each color covers about the same area, so a few inches of relief on a flat field stand out. The 1st and 99th percentiles are the ends of the ramp, so a mound or a deep ditch doesn't wash out the colors for the rest of the field.
+- **Auto-style**: index lines are drawn thicker and labelled with their elevation, and intermediate lines are thin. The hillshade is drawn over the colored DEM with Multiply blending, and the contours go on top.
 
 ## Install
 1. Download [`boundary_contours.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/boundary_contours-v1.3.0/boundary_contours.zip).
@@ -33,10 +35,15 @@ When you open the tool from **Raster ▸ Tile Drainage** or the toolbar, it fill
 | Contour from a filled DEM | No / Built-in Priority-Flood / SAGA Wang & Liu |
 | DEM smoothing strength | Gaussian sigma in pixels. 0 = off, 1–3 is typical for lidar |
 | Contour line smoothing passes | Chaikin passes. 0 = off, 1–3 is typical |
-| Apply index contour style and labels | Styles the output layer when it loads |
-| Filled / smoothed DEM (output) | Optional. Saves the processed DEM that the contours were built from |
+| Add the DEM clipped to the boundary | The input DEM cropped to the boundary, with NoData outside it. Without a boundary, the whole DEM |
+| Add a hillshade map | Shaded relief of the same area as the clipped DEM |
+| Apply styles | Labelled index contours, exaggerated DEM colors, hillshade blending and layer order |
+| Filled / smoothed DEM (output) | Optional. Saves the processed DEM that the contours were built from. It gets the exaggerated colors too |
+| Clipped DEM file, Hillshade file (outputs) | Optional. Choose a file to keep them; otherwise they are temporary layers |
 | *Advanced:* Extra DEM margin for filling | With a boundary, also reads and fills terrain this far outside it, so pits crossing the boundary fill correctly |
 | *Advanced:* Line smoothing corner offset | Default 0.25. Higher values round corners more per pass |
+| *Advanced:* Hillshade vertical exaggeration | z-factor, default 3, which deepens the shading on flat fields. Geographic (degree) DEMs are scaled automatically |
+| *Advanced:* Hillshade sun azimuth / altitude, Multidirectional | Defaults 315° / 45°. Multidirectional lights the surface from several directions |
 | *Advanced:* Offset, Minimum contour length, 3D, NoData handling | Same as the GDAL tool. Minimum length removes small slivers left along the clip edge |
 
 ## Output fields
@@ -47,7 +54,7 @@ When you open the tool from **Raster ▸ Tile Drainage** or the toolbar, it fill
 processing.run("boundarycontours:contours", {
     "INPUT": "dem.tif", "BAND": 1, "INTERVAL": 2, "INDEX_EVERY": 5,
     "BOUNDARY": "parcels.gpkg", "BUFFER": 0, "CLIP": True,
-    "SMOOTH_DEM": 1.5, "SMOOTH_LINES": 2, "FILL_METHOD": 1, "FILL_MARGIN": 200, "FILLED_DEM": "filled.tif",
+    "SMOOTH_DEM": 1.5, "SMOOTH_LINES": 2, "FILL_METHOD": 1, "CLIP_DEM": True, "HILLSHADE": True, "FILL_MARGIN": 200, "FILLED_DEM": "filled.tif",
     "OUTPUT": "contours.gpkg"})
 ```
 
