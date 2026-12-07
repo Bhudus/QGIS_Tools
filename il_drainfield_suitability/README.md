@@ -17,7 +17,7 @@ larger setbacks, reserve areas or other rules, so check yours.
 
 ## Install
 
-1. Download [`il_drainfield_suitability.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/il_drainfield_suitability-v0.3.6/il_drainfield_suitability.zip).
+1. Download [`il_drainfield_suitability.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/il_drainfield_suitability-v0.4.0/il_drainfield_suitability.zip).
 2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Choose `il_drainfield_suitability.zip` and click **Install Plugin**.
 4. QGIS may warn that installing plugins from ZIP can be unsafe. Accept the warning to continue.
@@ -86,9 +86,11 @@ county's rules on top of the state code:
 Under **County rules** you can also apply a county you name, or turn county
 rules off. If the lookup fails, the tool uses the name in **County name**.
 
-The table has a row for all 102 Illinois counties. The rows below have been
-checked. Every other county is marked **not read**: its row names the local
-health department and uses state minimums until its ordinance is entered.
+The table has a row for all 102 Illinois counties, and every row has been
+checked. **Read** means the county ordinance was read and entered; **state
+code** means the county applies the state code with no siting rules of its
+own; **not found** means no readable county ordinance was found online. A
+"not found" row names the local health department and uses state minimums.
 
 | County | Status | What the table adds to the state code |
 |---|---|---|
@@ -97,7 +99,6 @@ health department and uses state minimums until its ordinance is entered.
 | Piatt | Read | Minimum loading rate of 0.45, because the DeWitt-Piatt application's sizing table stops there. Note: 1-acre minimum residential lot (zoning) |
 | Ford | Read | Nothing. Note: the county guide recommends a field 25% larger than required |
 | Douglas | State code | No county ordinance found online |
-| Vermilion | Not read | The county has its own ordinance, but I couldn't open it, so state minimums are used |
 | Edgar | Not found | No ordinance text found online, so state minimums are used |
 | Fulton | Read | Nothing that changes the map. Notes: a permit may be refused if a sewer is within 200 ft; curtain drains must follow the 2014 Illinois Soil Classifiers Association guidance; limits on aerobic units |
 | Peoria | Read | Minimum seepage area of 200 sq ft. Notes: sewer within 300 ft or 1,000 ft; each lot in a new subdivision needs a full replacement area |
@@ -149,9 +150,18 @@ health department and uses state minimums until its ordinance is entered.
 | Sangamon | Not found | The county ordinance isn't online, so state minimums are used. Note: no septic in Lake Springfield watershed zones A–D |
 | Menard | Not found | Served by Sangamon County's health department; neither ordinance is online, so state minimums are used |
 | Christian | Not found | The 2024 ordinance couldn't be opened online, so state minimums are used |
+| Perry | Read | Minimum seepage area of 300 sq ft. Notes: 1-acre lots; soil investigation only, no perc tests; sewer within 300 ft or 1,000 ft |
+| Cass | Read | Minimum seepage area of 200 sq ft. Note: sewer within 1,000 ft for commercial, subdivision or multi-family use |
+| Franklin | Read | 100% reserve, because each lot needs room for a second system. Note: 1-acre lots |
+| Clark, Crawford, Wayne, Moultrie, Greene, Brown, Randolph | State code | Each county health department applies the state code |
+| Vermilion, Effingham, Clay, Montgomery, Calhoun, Clinton, Iroquois | Not found | Each has a county ordinance that is cited but not readable online, so state minimums are used |
+| Jackson, Williamson | Not found | County ordinances exist but only fee amendments or an appendix title were found, so state minimums are used. Note: neighboring Franklin requires 1-acre lots and a second system area |
+| Alexander, Hardin, Johnson, Massac, Pope, Pulaski, Union | Not found | Southern Seven Health Department counties; their ordinances aren't readable online, so state minimums are used. Note: karst areas; no discharge into sinkholes or caves |
+| Gallatin, Saline, White | Not found | Egyptian Health Department counties; their ordinances are posted as unreadable scans, so state minimums are used |
+| Fayette, Marion, Hancock, Henderson, Pike, Cumberland, Lawrence, Bond, Edwards, Hamilton, Jasper, Jefferson, Richland, Scott, Shelby, Wabash, Washington | Not found | No county ordinance text found online, so state minimums are used |
 
-For a "not read" county, the log names its health department and says state
-minimums were used. To add a county, add a row to `counties.csv`. Setbacks are in feet,
+For a "not found" county, the log names its health department and says state
+minimums were used. If you get a copy of one of those ordinances, its values can be added. To add a county, add a row to `counties.csv`. Setbacks are in feet,
 `reserve_pct` is a percentage, `min_field_sqft` is in sq ft,
 `min_load_rate` is in gal/sq ft/day and `min_sep_in` is the separation
 below the bed bottom in inches (0 means the state's 24 or 36 in). Then reinstall the plugin, or copy the

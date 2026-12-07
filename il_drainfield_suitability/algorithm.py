@@ -111,7 +111,7 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
             "larger setbacks or a reserve area.\n\n"
             "County rules: by default the tool finds the county from the location "
             "(US Census geocoder, internet needed) and looks it up in counties.csv, "
-            "which has a row for every Illinois county: checked ordinances for Champaign, Fulton and their neighbors, and the health department and state minimums for the rest. Each "
+            "which has a row for every Illinois county: each row is marked read, state code or not found; a not-found county gets the state minimums and the name of its health department. Each "
             "setback and the reserve area are the larger of the value entered here and "
             "the county's; a county minimum field area, minimum loading rate or deeper "
             "separation below the bed is also applied. The log lists the county, its source and its notes. Counties "
@@ -338,11 +338,11 @@ class SeepageBedSuitability(QgsProcessingAlgorithm):
         values, raised = CO.combine(entered, row)
         feedback.pushInfo("County rules for %s County: status '%s'%s." % (
             row.get("county") or name, row.get("status"),
-            ((", row added " if row.get("status") in ("not read", "not found") else ", checked ")
+            ((", searched " if row.get("status") in ("not read", "not found") else ", checked ")
              + row["checked"]) if row.get("checked") else ""))
         if row.get("status") in ("not read", "not found", "state minimums"):
-            feedback.pushWarning("%s County's own rules are not in the table yet; state minimums are "
-                                 "used. Check with its health department." % (row.get("county") or name))
+            feedback.pushWarning("%s County's own siting rules are not in the table (none found online); "
+                                 "state minimums are used. Check with its health department." % (row.get("county") or name))
         if row.get("notes"):
             feedback.pushWarning("County notes: " + row["notes"])
         if row.get("source"):
