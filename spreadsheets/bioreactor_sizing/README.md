@@ -1,6 +1,6 @@
 # Bioreactor Sizing
 
-**Workbook:** `Bioreactor_Sizing.xlsm` · Version 1 ·
+**Workbook:** `Bioreactor_Sizing.xlsm` · Version 1.0.1 ·
 [download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/bioreactor_sizing-v1/bioreactor_sizing.zip)
 
 Sizes a denitrifying woodchip bioreactor for a tile drainage system and estimates its
@@ -118,4 +118,5 @@ report) writes it to a .docx file: tables as Word tables, charts as pictures.
 
 ## Versions
 
+* **1.0.1** – Opens without Excel's repair message (the stale calculation chain is removed).
 * **1** – First published version.
