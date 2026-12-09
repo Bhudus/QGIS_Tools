@@ -81,14 +81,24 @@ End Sub
 
 
 
+' "Read existing plt & ost files": choose a DRAINMOD daily output file and load it
 Private Sub CommandButton1_Click()
+Dim f As Variant
+f = Application.GetOpenFilename("DM .plt Files (*.plt), *.plt")
+If VarType(f) = vbBoolean Then Exit Sub
+LoadPltFile CStr(f)
+End Sub
+
+' Loads a DRAINMOD daily output (.plt) file: daily flows (Loads, Plt_File) and
+' the annual and monthly maximum daily flows (Daily_Flows). Also called after
+' "Generate Daily Flow Files" on the New Flow File sheet.
+Public Sub LoadPltFile(ByVal PltFile As String)
 
 Application.Calculation = xlCalculationManual
 Dim FlowMonth(13) As Integer, plotp(8) As Single
 Dim curDate As Date, firstYear As Long, yi As Long, q As Double, ny As Long, r As Long, c As Integer
 Dim aMax(0 To 200, 0 To 12) As Double, outMax() As Variant
-Dim PltFile As String, text As String, textline As String
-PltFile = Application.GetOpenFilename("DM .plt Files (*.plt), *.plt")
+Dim text As String, textline As String
 TextBox1.text = PltFile
 Worksheets("DMData").Range("PltPath").Value = PltFile     ' shown on the Report sheet
 Worksheets("Plt_File").Range("a2:m1000000").ClearContents

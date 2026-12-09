@@ -27,6 +27,7 @@ End With
 On Error GoTo 0
 On Error Resume Next
 EnsureReportButton
+EnsureMapButton
 On Error GoTo 0
 ClearSettings
 

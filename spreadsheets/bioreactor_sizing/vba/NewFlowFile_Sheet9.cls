@@ -83,8 +83,11 @@ If Not UseOwnWeatherFiles() Then
   Worksheets("New Flow File").Range("RainfallFileName") = "(downloaded when the simulation runs)"
   Worksheets("New Flow File").Range("TemperatureFileName") = "(downloaded when the simulation runs)"
 End If
-If ActiveSheet.Name = "New Flow File" Then
-  If SetCountyCentroid(True) Then RefreshSoilPreview
+If ActiveSheet.Name = "New Flow File" And Not gLocating Then
+  If SetCountyCentroid(True) Then
+    SiteLabels "county centroid"
+    RefreshSoilPreview
+  End If
 End If
 End Sub
 
@@ -204,7 +207,14 @@ Sub RunDM_Click()
 
   PltFile = Application.GetSaveAsFilename(StartName, fileFilter:="plt File (*.plt), *.plt")
   If VarType(PltFile) = vbBoolean Then
-     MsgBox "The daily flows were not saved. DRAINMOD's output is in" & vbLf & outPlt, vbInformation, "DRAINMOD"
+     ' not saved under a name: load DRAINMOD's own output so the Main sheet still uses the new flows
+     Application.StatusBar = "Reading the new daily flows into the Main sheet ..."
+     Worksheets("Main").LoadPltFile outPlt
+     Application.StatusBar = False
+     Worksheets("New Flow File").Visible = False
+     Worksheets("Main").Activate
+     MsgBox "The daily flows were not saved under a name, but they have been read into the Main sheet from" & vbLf & _
+            outPlt & vbLf & vbLf & "That file is replaced by the next run.", vbInformation, "DRAINMOD"
      Exit Sub
   End If
   OstFile = Left(PltFile, Len(PltFile) - 4) + ".ost"
@@ -215,8 +225,14 @@ Sub RunDM_Click()
      FileCopy outOst, OstFile
   End If
 
+  ' read the new daily flows into the Main sheet
+  Application.StatusBar = "Reading the new daily flows into the Main sheet ..."
+  Worksheets("Main").LoadPltFile CStr(PltFile)
+  Application.StatusBar = False
   Worksheets("New Flow File").Visible = False
   Worksheets("Main").Activate
+  MsgBox "The daily flows were saved as" & vbLf & PltFile & vbLf & vbLf & _
+         "and read into the Main sheet.", vbInformation, "DRAINMOD"
   Exit Sub
 
 OnlineFailed:

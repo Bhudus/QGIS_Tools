@@ -1,6 +1,6 @@
 # Bioreactor Sizing
 
-**Workbook:** `Bioreactor_Sizing.xlsm` · Version 1.0.1 ·
+**Workbook:** `Bioreactor_Sizing.xlsm` · Version 1.1 ·
 [download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/bioreactor_sizing-v1.0.1/bioreactor_sizing.zip)
 
 Sizes a denitrifying woodchip bioreactor for a tile drainage system and estimates its
@@ -49,7 +49,8 @@ The folder can go elsewhere: the workbook asks for it (the folder that holds `cr
   methods can be multiplied by a percentage of the peak flow (Settings; 15 % follows the
   Illinois Code 605 guidance).
 * Contributing area, tile size and grade, bioreactor length, width and woodchip height,
-  nitrate concentration and the stoplog heights for the critical period.
+  nitrate concentration (constant, or set by month on the Settings sheet) and the stoplog
+  heights for the critical period.
 * **Woodchip properties**: a list of Illinois NRCS design values and the six woodchips
   tested by Johnson et al. (2022) at three compaction levels (supplementary Table S4),
   with three custom rows; Figure 1 of that paper (CC BY 4.0) is shown from column O.
@@ -62,6 +63,9 @@ The folder can go elsewhere: the workbook asks for it (the folder that holds `cr
   values by default), a limiting nitrate concentration and the % removed below it, and a
   factor for bioreactor age (first-year rate declining to the long-term rate: long-term,
   average over the design life, or one year of operation).
+* **Nitrate concentration**: constant (the Main sheet value), entered monthly values, or
+  a literature monthly shape (higher in spring, lower in late summer and fall) scaled so
+  its flow-weighted mean equals the Main concentration. Each day uses its month's value.
 * **Water temperature**: entered monthly values, or soil temperature from a damped
   sinusoid fitted to the air temperature, at the drain depth, averaged down to the drain or
   at the bioreactor depth (default).
@@ -84,12 +88,14 @@ The folder can go elsewhere: the workbook asks for it (the folder that holds `cr
 
 ### New Flow File sheet
 
-Runs DRAINMOD for a site (county centroid or latitude/longitude): Daymet weather, the
+Runs DRAINMOD for a site (county centroid, latitude/longitude, or a point picked with
+**Locate from Map**, which opens a map in the web browser and sets the state, county,
+site and SSURGO soil from the point clicked): Daymet weather, the
 dominant SSURGO soil or any soil of the state on the Soils sheet, drain depth and spacing,
 corn, soybeans or a rotation, and optionally controlled drainage or subirrigation. The
 weir schedule can follow the **bioreactor stoplog schedule**, so the field drains' outlet
-is held at the upstream stoplog heights. The daily flows are saved as a .plt file and
-loaded.
+is held at the upstream stoplog heights. **Generate Daily Flow Files** saves the
+daily flows as a .plt file and reads them straight into the Main sheet.
 
 ### Report sheet
 
@@ -118,5 +124,8 @@ report) writes it to a .docx file: tables as Word tables, charts as pictures.
 
 ## Versions
 
+* **1.1** – Locate from Map on the New Flow File sheet; monthly nitrate concentration
+  (constant, entered or a literature shape); new daily flow files are read into Main
+  automatically; the workbook no longer waits for a printer when it opens.
 * **1.0.1** – Opens without Excel's repair message (the stale calculation chain is removed).
 * **1** – First published version.
