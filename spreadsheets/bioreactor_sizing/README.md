@@ -1,7 +1,7 @@
 # Bioreactor Sizing
 
 **Workbook:** `Bioreactor_Sizing.xlsm` · Version 1.1 ·
-[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/bioreactor_sizing-v1.0.1/bioreactor_sizing.zip)
+[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/bioreactor_sizing-v1.1/bioreactor_sizing.zip)
 
 Sizes a denitrifying woodchip bioreactor for a tile drainage system and estimates its
 nitrate load reduction, following the protocol of Cooke and Bell (2014) and the NRCS
