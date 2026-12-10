@@ -1,7 +1,7 @@
 # Bioreactor Sizing
 
-**Workbook:** `Bioreactor_Sizing.xlsm` · Version 1.1 ·
-[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/bioreactor_sizing-v1.1/bioreactor_sizing.zip)
+**Workbook:** `Bioreactor_Sizing.xlsm` · Version 1.2 ·
+[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/bioreactor_sizing-v1.2/bioreactor_sizing.zip)
 
 Sizes a denitrifying woodchip bioreactor for a tile drainage system and estimates its
 nitrate load reduction, following the protocol of Cooke and Bell (2014) and the NRCS
@@ -42,7 +42,8 @@ The folder can go elsewhere: the workbook asks for it (the folder that holds `cr
 
 ### Main sheet
 
-* **Read existing plt & ost files** loads a DRAINMOD daily output file; **Create new plt &
+* **Read existing plt & ost files** loads a DRAINMOD daily output file and the soil
+  temperature (.ost) file of the same name; **Create new plt &
   ost files** opens the New Flow File sheet.
 * **Design method**: the N-year, 24-hour drain flow (annual maxima, or ranked average
   flows), a percentage of the outlet tile's capacity, or a constant flow rate. The N-year
@@ -68,7 +69,9 @@ The folder can go elsewhere: the workbook asks for it (the folder that holds `cr
   its flow-weighted mean equals the Main concentration. Each day uses its month's value.
 * **Water temperature**: entered monthly values, or soil temperature from a damped
   sinusoid fitted to the air temperature, at the drain depth, averaged down to the drain or
-  at the bioreactor depth (default).
+  at the bioreactor depth (default), or DRAINMOD's simulated soil temperature (.ost file,
+  read with the .plt) interpolated to the bioreactor depth day by day, so each day has its
+  own removal rate. Without an .ost file the bioreactor-depth soil temperature is used.
 * **Stoplog table**: up to six settings a year (upstream and downstream heights). Each
   period is checked for flow capacity against the N-year flows of the months it covers,
   retention time against the critical residence time of those months, and a minimum gap
@@ -124,6 +127,8 @@ report) writes it to a .docx file: tables as Word tables, charts as pictures.
 
 ## Versions
 
+* **1.2** – Water temperature from DRAINMOD's daily soil temperature (.ost) at the
+  bioreactor depth, with a daily removal rate; the .ost file is read with the .plt.
 * **1.1** – Locate from Map on the New Flow File sheet; monthly nitrate concentration
   (constant, entered or a literature shape); new daily flow files are read into Main
   automatically; the workbook no longer waits for a printer when it opens.

@@ -2341,3 +2341,79 @@ Public Sub EnsureMapButton()
     End If
     shp.OnAction = "LocateFromMap"
 End Sub
+
+' ---------------------------------------------------------------------------
+' DRAINMOD soil temperature (.ost) read with a .plt file: water temperature method 5.
+' The .ost has two header lines (the second: "*<number of depths>" and the depths in cm),
+' then one line per day: year, day of year, air temperature, and the soil temperature at
+' each depth. The days are written to the hidden Soil_Temp sheet in the same rows as the
+' days of the .plt on the Loads sheet; column T interpolates them to the bioreactor depth.
+Public Sub ReadOstFile(ByVal pltPath As String, ByVal nDays As Long, ByVal firstYear As Long)
+    Dim ws As Worksheet, ost As String, f As Integer, ln As String, p() As String
+    Dim nDep As Long, dep() As Double, data() As Variant, i As Long, k As Long, n As Long
+    Dim y As Long, dy As Long, msg As String, last As Long
+    Set ws = Worksheets("Soil_Temp")
+    last = ws.Cells(ws.Rows.Count, 1).End(xlUp).Row
+    If last >= 2 Then ws.Range("A2:T" & last).ClearContents
+    ws.Range("D1:R1").ClearContents
+    ws.Range("W1").Value = 0
+    ws.Range("W2").Value = ""
+    If InStrRev(pltPath, ".") = 0 Then Exit Sub
+    ost = Left$(pltPath, InStrRev(pltPath, ".")) & "ost"
+    If Dir(ost) = "" Then Exit Sub
+    If nDays < 1 Then Exit Sub
+    ReDim data(1 To nDays, 1 To 19)
+    f = FreeFile
+    Open ost For Input As #f
+    Do Until EOF(f)
+        Line Input #f, ln
+        p = SplitBlanks(ln)
+        If UBound(p) >= 0 Then
+            If Left$(p(0), 1) = "*" Then
+                ' header: "*15  .0  2.5 ..." gives the number of depths and the depths
+                If IsNumeric(Mid$(p(0), 2)) And UBound(p) >= 1 Then
+                    nDep = CLng(Mid$(p(0), 2))
+                    If nDep > 15 Then nDep = 15
+                    ReDim dep(1 To nDep)
+                    For k = 1 To nDep
+                        If k <= UBound(p) Then dep(k) = Val(p(k))
+                    Next k
+                End If
+            ElseIf nDep > 0 And UBound(p) >= 2 + nDep And n < nDays Then
+                y = CLng(Val(p(0))): dy = CLng(Val(p(1)))
+                n = n + 1
+                data(n, 1) = y: data(n, 2) = dy: data(n, 3) = Val(p(2))
+                For k = 1 To nDep
+                    data(n, 3 + k) = Val(p(2 + k))
+                Next k
+                data(n, 19) = Month(DateSerial(y, 1, 1) + dy - 1)
+            End If
+        End If
+    Loop
+    Close #f
+    If n = 0 Or nDep < 2 Then Exit Sub
+    If data(1, 1) <> firstYear Or data(1, 2) <> 1 Then
+        MsgBox "The soil temperature file" & vbLf & ost & vbLf & "does not start on January 1, " & firstYear & _
+               " like the .plt file, so it was not used.", vbExclamation, "DRAINMOD soil temperature"
+        Exit Sub
+    End If
+    For k = 1 To nDep: ws.Cells(1, 3 + k).Value = dep(k): Next k
+    ws.Range("A2").Resize(n, 19).Value = data
+    ws.Range("T2:T" & n + 1).Formula = "=IF(COUNT(D2:R2)=0,"""",INDEX(D2:R2,OstK)*(1-OstF)+INDEX(D2:R2,OstK+1)*OstF)"
+    ws.Range("W1").Value = n
+    ws.Range("W2").Value = Mid$(ost, InStrRev(ost, "\") + 1)
+    If n < nDays Then
+        MsgBox "The soil temperature file has " & n & " days and the .plt file " & nDays & _
+               ". Days without soil temperature use the monthly water temperature.", vbInformation, "DRAINMOD soil temperature"
+    End If
+End Sub
+
+Private Function SplitBlanks(ByVal s As String) As String()
+    s = Trim$(Replace(s, vbTab, " "))
+    Do While InStr(s, "  ") > 0: s = Replace(s, "  ", " "): Loop
+    If s = "" Then
+        SplitBlanks = Split("")
+    Else
+        SplitBlanks = Split(s, " ")
+    End If
+End Function

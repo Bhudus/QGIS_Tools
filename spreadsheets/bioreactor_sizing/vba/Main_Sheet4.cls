@@ -82,6 +82,7 @@ End Sub
 
 
 ' "Read existing plt & ost files": choose a DRAINMOD daily output file and load it
+' (the .ost soil temperature file of the same name is read with it)
 Private Sub CommandButton1_Click()
 Dim f As Variant
 f = Application.GetOpenFilename("DM .plt Files (*.plt), *.plt")
@@ -155,6 +156,12 @@ If ny > 0 Then
    Next r
    Worksheets("Daily_Flows").Range("Q5").Resize(ny, 13).Value = outMax
 End If
+' DRAINMOD soil temperature (.ost of the same name): water temperature method 5
+On Error GoTo -1
+On Error Resume Next
+ReadOstFile PltFile, n - 1, firstYear
+If Err.Number <> 0 Then MsgBox "The soil temperature (.ost) file could not be read: " & Err.Description, vbExclamation, "DRAINMOD soil temperature"
+On Error GoTo 0
 Application.Calculation = xlCalculationAutomatic
 Worksheets("Settings").Range("OptimizingArea") = ""
 End Sub
