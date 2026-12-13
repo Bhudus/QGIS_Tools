@@ -139,9 +139,12 @@ class FlowNetAlgorithm(QgsProcessingAlgorithm):
     def shortHelpString(self):
         return self.tr(
             '<p>Builds a flow net from the two ESRI ASCII grids written by the '
-            'FreeSurface Excel macro: <b>FreeSurface_Head.asc</b> (head, ft) and '
-            '<b>FreeSurface_Psi.asc</b> (stream function, ft&sup2;/day). Use the '
-            'two files from the same run.</p>'
+            'Tile Flow Net Excel workbook: <b>FreeSurface_Head.asc</b> and '
+            '<b>FreeSurface_Psi.asc</b> (drainage), or <b>Subirrigation_Head.asc</b> '
+            'and <b>Subirrigation_Psi.asc</b> (subirrigation): head in ft and stream '
+            'function in ft&sup2;/day. Use the two files from the same run. For '
+            'subirrigation the stream function is negative (flow away from the '
+            'drain); the streamlines are spaced by its size.</p>'
             '<p><b>Equipotentials</b> are contours of head, splitting the head '
             'range into equal drops. <b>Streamlines</b> are contours of the '
             'stream function, either in equal flow channels or, if K is given, '
@@ -169,10 +172,10 @@ class FlowNetAlgorithm(QgsProcessingAlgorithm):
     def initAlgorithm(self, config=None):
         asc = 'ESRI ASCII grid (*.asc);;All files (*.*)'
         self.addParameter(QgsProcessingParameterFile(
-            self.HEAD, self.tr('Head grid (FreeSurface_Head.asc)'),
+            self.HEAD, self.tr('Head grid (FreeSurface_Head.asc or Subirrigation_Head.asc)'),
             behavior=QgsProcessingParameterFile.File, fileFilter=asc))
         self.addParameter(QgsProcessingParameterFile(
-            self.PSI, self.tr('Stream function grid (FreeSurface_Psi.asc)'),
+            self.PSI, self.tr('Stream function grid (FreeSurface_Psi.asc or Subirrigation_Psi.asc)'),
             behavior=QgsProcessingParameterFile.File, fileFilter=asc))
         self.addParameter(QgsProcessingParameterNumber(
             self.EXAG, self.tr('Vertical exaggeration factor'),
@@ -267,18 +270,22 @@ class FlowNetAlgorithm(QgsProcessingAlgorithm):
         feedback.pushInfo('Head %.4f to %.4f ft: %d drops of %.4f ft'
                           % (hmin, hmax, n_drops, dh))
         if k_ftday > 0:
-            feedback.pushInfo('Square net, K = %g in/hr = %g ft/day: dPsi = K dH = %.5f ft2/day, '
-                              '%.2f flow channels (Psi max %.5f ft2/day)'
-                              % (k_inhr, k_ftday, dpsi, pmax / dpsi, pmax))
+            feedback.pushInfo('Square net, K = %g in/hr = %g ft/day: |dPsi| = K dH = %.5f ft2/day, '
+                              '%.2f flow channels (|Psi| max %.5f ft2/day)'
+                              % (k_inhr, k_ftday, abs(dpsi), abs(pmax / dpsi), abs(pmax)))
             if not plev:
                 feedback.reportError('With this K and number of head drops, dPsi is larger '
                                      'than the whole stream-function range, so there are no '
                                      'streamlines. Use more head drops, or K = 0.')
         else:
-            feedback.pushInfo('%d equal flow channels of %.5f ft2/day (Psi max %.5f ft2/day)'
-                              % (n_chan, dpsi, pmax))
-        feedback.pushInfo('Psi max = %.5f ft2/day per ft of drain: close to q * S, the total '
-                          'recharge to the half-section, all of which reaches the drain.' % pmax)
+            feedback.pushInfo('%d equal flow channels of %.5f ft2/day (|Psi| max %.5f ft2/day)'
+                              % (n_chan, abs(dpsi), abs(pmax)))
+        if pmax > 0:
+            feedback.pushInfo('Psi max = %.5f ft2/day per ft of drain: close to q * S, the total '
+                              'recharge to the half-section, all of which reaches the drain.' % pmax)
+        else:
+            feedback.pushInfo('Psi min = %.5f ft2/day per ft of drain (subirrigation: flow away from '
+                              'the drain): close to minus the ET supplied to the half-section.' % pmax)
         feedback.pushInfo('Vertical exaggeration: %g' % E)
 
         # equipotentials

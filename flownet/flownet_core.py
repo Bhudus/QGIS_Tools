@@ -117,30 +117,34 @@ def head_levels(head, n_drops):
 
 
 def psi_levels(psi, n_channels, dh=None, k_square=0.0):
-    """Streamline levels.  Psi runs from 0 on the impermeable layer and the
-    midpoint plane to its maximum (the total recharge to the half-section,
-    q * S) at the water table next to the drain.
-      k_square > 0: square flow net, dPsi = K * dH (K in the units of
+    """Streamline levels.  The stream function is 0 on the impermeable layer
+    and the midpoint plane; for drainage it rises to the total recharge to
+    the half-section (q * S) at the water table next to the drain, for
+    subirrigation (flow away from the drain) it falls to minus the total
+    supply.  The levels run toward whichever extreme is larger in size.
+      k_square > 0: square flow net, |dPsi| = K * dH (K in the units of
                     Psi / head, i.e. ft/day), so cells are curvilinear
                     squares AT TRUE SCALE; the last flow channel is usually
                     partial.
       k_square = 0: n_channels equal flow channels.
-    Returns levels, dPsi, psi_max."""
+    Returns levels, dPsi (signed), psi_ext (the extreme, signed)."""
     v = psi['data'][psi['wet']]
-    pmax = float(v.max())
-    if pmax <= 0:
+    pmax, pmin = float(v.max()), float(v.min())
+    pext = pmin if abs(pmin) > abs(pmax) else pmax
+    if pext == 0:
         raise GridError('The stream function is zero everywhere; nothing to '
                         'contour.')
+    sign = 1.0 if pext > 0 else -1.0
     if k_square and k_square > 0:
         if dh is None:
             raise GridError('A square net needs the head interval.')
-        dpsi = k_square * dh
-        n = int(math.floor(pmax / dpsi + 1e-9))
-        levels = [k * dpsi for k in range(1, n + 1) if k * dpsi < pmax * (1 - 1e-9)]
+        dpsi = sign * k_square * dh
+        n = int(math.floor(abs(pext) / abs(dpsi) + 1e-9))
+        levels = [k * dpsi for k in range(1, n + 1) if abs(k * dpsi) < abs(pext) * (1 - 1e-9)]
     else:
-        dpsi = pmax / n_channels
+        dpsi = pext / n_channels
         levels = [k * dpsi for k in range(1, n_channels)]
-    return levels, dpsi, pmax
+    return levels, dpsi, pext
 
 
 # --------------------------------------------------------------------------
