@@ -1,7 +1,7 @@
 # Tile Flow Net
 
 **Workbook:** `Tile_Flownet.xlsm` · Version 2 ·
-[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/tile_flownet-v1/tile_flownet.zip)
+[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/tile_flownet-v2/tile_flownet.zip)
 
 Solves 2-D steady flow to and from parallel tile drains with a free water table, and
 draws the flow net – equipotentials and streamlines:
