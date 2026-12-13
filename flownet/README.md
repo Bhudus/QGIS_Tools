@@ -1,17 +1,20 @@
 # Flow Net
 
-**QGIS plugin** · Version 1.1 ·
+**QGIS plugin** · Version 1.2 ·
 [download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/flownet-v1.1/flownet.zip)
 
 Draws a flow net from the two grids written by the
 [Tile Flow Net](../spreadsheets/tile_flownet/) Excel workbook, which solves 2-D steady
 free-surface (water table) flow between parallel tile drains:
 
-* `FreeSurface_Head.asc` – hydraulic head (ft)
-* `FreeSurface_Psi.asc` – stream function (ft²/day), blank inside the drain
+* `FreeSurface_Head.asc` and `FreeSurface_Psi.asc` – drainage
+* `Subirrigation_Head.asc` and `Subirrigation_Psi.asc` – subirrigation
 
+Head is in ft; the stream function is in ft²/day and blank inside the drain.
 Equipotentials are contours of head; streamlines are contours of the stream function.
-Every streamline starts where its recharge enters the water table and ends at the drain.
+For drainage every streamline starts where recharge enters the water table and ends at
+the drain; for subirrigation it starts at the drain and ends where the ET leaves the
+water table (the stream function is then negative, and the lines are spaced by its size).
 
 ## Install
 
@@ -23,7 +26,7 @@ The tool appears in the Processing Toolbox under **Flow net → Groundwater**, a
 
 | Input | What it does |
 |---|---|
-| Head grid, Stream function grid | The two `.asc` files from the same run of the workbook (they are checked to be the same grid) |
+| Head grid, Stream function grid | The two `.asc` files from the same run of the workbook, drainage or subirrigation (they are checked to be the same grid) |
 | Vertical exaggeration | Multiplies every elevation (default 10). The section is a few feet deep and tens of feet wide, so without it the net is a thin strip. Right angles and squares are stretched by the same factor; use 1 to check them |
 | Number of equal head drops | Equipotentials split the head range into equal drops (default 10) |
 | K for a square flow net | In in/hr as in the workbook. When given, streamlines are spaced so ΔΨ = K·ΔH and the cells are curvilinear squares at true scale (the last channel is usually partial); 0 uses the number of flow channels |
@@ -46,6 +49,7 @@ algorithm (GDAL contouring, outputs and styling); `flownet_provider.py` and
 
 ## Versions
 
+* **1.2** – Subirrigation grids (workbook v2): streamlines for a negative stream function.
 * **1.1** – Accepts the drain hole in the stream-function grid, so streamlines end at the
   drain, and adds the Drain layer.
 * **1.0** – First release.

@@ -1,14 +1,20 @@
 Attribute VB_Name = "FreeSurface"
 '==============================================================================
-' FreeSurface  (Tile_Flownet.xlsm; US customary units: ft, in, in/hr, in/day)
-' 2-D steady free-surface (water table) flow to parallel tile drains, compared
-' with Hooghoudt's equation, and the flow net drawn on the "Flow net" sheet.
+' FreeSurface  (Tile_Flownet.xlsm v2; US customary units: ft, in, in/hr, in/day)
+' 2-D steady free-surface (water table) flow to and from parallel tile drains:
+' DRAINAGE on the "Flow net" sheet (recharge to the drains, compared with
+' Hooghoudt's equation) and SUBIRRIGATION on the "Subirrigation" sheet (the
+' drains held at a water level supply the ET; the drawdown midway is
+' computed and compared with inverse Hooghoudt), each with its flow net.
 '
 ' MACROS
-'   SolveFreeSurface  solve, write the results, then draw the flow net
-'   DrawFlowNet       redraw the flow net from the last solution only (after
-'                     changing the exaggeration, the number of lines or the
-'                     full-spacing switch) - no new solve
+'   SolveFreeSurface    drainage: solve, write the results, draw the flow net
+'   SolveSubirrigation  subirrigation: the same on the Subirrigation sheet
+'                       (created on first use with the site inputs of Flow net)
+'   DrawFlowNet         redraw the flow net of the ACTIVE sheet (Flow net or
+'                       Subirrigation) from its last solution only (after
+'                       changing the exaggeration, the number of lines or the
+'                       full-spacing switch) - no new solve
 '
 ' SHEET "Flow net"
 '   Inputs (column C; defaults are written only into empty cells)
@@ -50,6 +56,29 @@ Attribute VB_Name = "FreeSurface"
 '   node of the solution grid, and the water table; DrawFlowNet reads these.
 ' SHEET "Flow net data" (created by the macro): the plotted lines.
 '
+' SHEET "Subirrigation" (created by SolveSubirrigation; same layout as Flow net)
+'   C2:C4, C6:C16, B19:C?, J3:J5  as on Flow net (copied from it when the sheet
+'         is created; edit them freely afterwards)
+'   C5    water level held at the drains by the control structure, depth below
+'         the ground surface (ft) -> Hw = C4 - C5 above the impermeable layer;
+'         it must be above the bottom of the drain (C5 < C3 + r0)
+'   C17   irrigation coefficient: the ET rate the drains must supply (in/day)
+'   Results I21:J44: Hw; the drawdown midway (numerical); the water table
+'         midway (depth below ground and height above drain level); the
+'         drawdown from inverse Hooghoudt, q L^2 = 8 Kb d m + 4 Ka m (2 hw - m)
+'         with hw the water level above the drain (as in the Drain spacing
+'         recalculator), and with d = D (Dupuit); their ratio; the supply from
+'         the drain and supply / (ET * S) - should be 1 - and the checks as
+'         for drainage.  If the drains cannot supply the ET at this spacing
+'         (no steady water table: it falls to the impermeable layer), the
+'         status says so; inverse Hooghoudt then has no solution either.
+'   Profile E:G: x, y numerical, y Dupuit (h^2 = Hw^2 - (q/K)(S^2 - x^2)),
+'         charted as "Water table shape (subirrigation)".
+'   Sheets "Subirrigation grids" and "Subirrigation net data" as for drainage;
+'   raster files Subirrigation_Head / _Psi (.asc, .grd).
+'   The stream function is negative (flow away from the drain); streamlines
+'   are labelled with its size, the flow from the drain (ft2/day).
+'
 ' METHOD (unchanged from FreeSurface.bas)
 '   Half spacing by symmetry: x = 0 midway between the drains, x = S = L/2
 '   the drain plane, z = 0 the impermeable layer.  Finite volumes on a grid
@@ -77,13 +106,25 @@ Attribute VB_Name = "FreeSurface"
 '   the drain, a circle, is drawn as a tall ellipse).  At exaggeration 1 the
 '   cells of a square net look square.  Each equipotential is labelled with
 '   its head at its highest point; each streamline with its stream function
-'   value (ft2/day) where it enters the water table - on the left half when
-'   the full spacing is shown, below the line otherwise.  Labels that would
-'   crowd the previous one are skipped.
+'   value (ft2/day) where it meets the water table (its point nearest the
+'   midpoint) - on the left half when the full spacing is shown, below the
+'   line otherwise.  Labels that would crowd the previous one are skipped.
+'
+' SUBIRRIGATION METHOD
+'   As for drainage, except: the drain nodes (the drain disc at or below the
+'   water level) are held at Hw; the flux through the water table is the
+'   known ET, upward, so H = Hw - q * Phi with no scaling; the water table is
+'   free everywhere except over the drain opening at the water level (when
+'   the drain is not submerged), and is not allowed above Hw or below one
+'   grid step.  The drawdown is Hw - y(0).
 '
 ' VERIFICATION
 '   Solver: unchanged numerical routines, checked earlier statement for
 '   statement against Python (agreement 1e-12, drain inflow / (q*S) = 1).
+'   Subirrigation: prototyped in Python first; default case drawdown 0.923 ft
+'   against 0.927 ft by inverse Hooghoudt (ratio 0.996), supply / (ET*S) = 1,
+'   within 1-2.5% of inverse Hooghoudt across grid refinement, drain sizes and
+'   a water level just above the drain.
 '   Flow net: the contouring and joining were ported to Python and checked
 '   on this workbook's inputs.  This code has NOT been run in Excel; Excel-
 '   only problems (compile errors, chart formatting) can only show up there.
@@ -98,6 +139,9 @@ Private Const SHEET_GRIDS As String = "Grids"
 Private Const SHEET_NETDATA As String = "Flow net data"
 Private Const CHART_NET As String = "Flow net chart"
 Private Const CHART_PROFILE As String = "Water table profile"
+Private Const SHEET_SUB As String = "Subirrigation"
+Private Const SHEET_SUBGRIDS As String = "Subirrigation grids"
+Private Const SHEET_SUBDATA As String = "Subirrigation net data"
 
 Public Sub SolveFreeSurface()
     Dim ws As Worksheet, wg As Worksheet
@@ -558,10 +602,10 @@ Public Sub SolveFreeSurface()
             nR = CLng(S / dz + 0.5)
             If nR < 1 Then nR = 1
             dxr = S / nR
-            ResampleToRaster H, Active, x, Y, z, Nx, Nz, nR, dxr, S, D, r0, True, FR, VR
+            ResampleToRaster H, Active, x, Y, z, Nx, Nz, nR, dxr, S, D, r0, D, True, FR, VR
             RasNote = WriteRaster(RasDir & "FreeSurface_Head", FR, VR, nR + 1, Nz, dxr, dz)
             If RasNote = "" Then
-                ResampleToRaster Psi, PsiOK, x, Y, z, Nx, Nz, nR, dxr, S, D, r0, False, FR, VR
+                ResampleToRaster Psi, PsiOK, x, Y, z, Nx, Nz, nR, dxr, S, D, r0, D, False, FR, VR
                 RasNote = WriteRaster(RasDir & "FreeSurface_Psi", FR, VR, nR + 1, Nz, dxr, dz)
             End If
             If RasNote = "" Then RasNote = RasDir & "FreeSurface_Head.grd/.asc, FreeSurface_Psi.grd/.asc"
@@ -572,9 +616,8 @@ Public Sub SolveFreeSurface()
     ws.Range("J44").Value = RasNote
 
     '--- charts ----------------------------------------------------------------------
-    UpdateProfileChart ws, Nx
     Application.StatusBar = "Drawing the flow net..."
-    DrawFlowNetCore ws
+    DrawFlowNetCore ws, SHEET_GRIDS, SHEET_NETDATA, False
     Application.StatusBar = False
 
     Msg = "Solution finished in " & OuterIt & " outer iterations." & vbCrLf & _
@@ -587,13 +630,20 @@ Public Sub SolveFreeSurface()
     MsgBox Msg, vbInformation
 End Sub
 
-' Redraws the flow net from the last solution (the Grids sheet), e.g. after
-' changing the exaggeration (C16), the number of head drops or flow
-' channels (J3, J4) or the full-spacing switch (J5).
+' Redraws the flow net from the last solution of the active sheet (Flow net
+' or Subirrigation), e.g. after changing the exaggeration (C16), the number
+' of head drops or flow channels (J3, J4) or the full-spacing switch (J5).
 Public Sub DrawFlowNet()
-    Dim ws As Worksheet
-    Set ws = ThisWorkbook.Worksheets(SHEET_MAIN)
-    DrawFlowNetCore ws
+    Dim nm As String
+    nm = ""
+    On Error Resume Next
+    nm = ActiveSheet.Name
+    On Error GoTo 0
+    If nm = SHEET_SUB Or nm = SHEET_SUBGRIDS Or nm = SHEET_SUBDATA Then
+        DrawFlowNetCore ThisWorkbook.Worksheets(SHEET_SUB), SHEET_SUBGRIDS, SHEET_SUBDATA, True
+    Else
+        DrawFlowNetCore ThisWorkbook.Worksheets(SHEET_MAIN), SHEET_GRIDS, SHEET_NETDATA, False
+    End If
 End Sub
 
 Private Function GetOrAddSheet(ByVal nm As String, ByVal backTo As Worksheet) As Worksheet
@@ -629,15 +679,33 @@ Private Sub WriteGridBlock(ByVal wg As Worksheet, ByVal r As Long, ByVal title A
     wg.Cells(r + 1, 1).Resize(Nz + 1, Nx + 1).Value = a
 End Sub
 
-' Points the water-table profile chart (if there is one) at the current
-' profile rows, which change with the number of columns, and labels it.
-Private Sub UpdateProfileChart(ByVal ws As Worksheet, ByVal Nx As Long)
-    Dim co As ChartObject
+' Points the water-table profile chart at the current profile rows (which
+' change with the number of columns) and labels it; creates the chart (at
+' I46) if the sheet does not have one.
+Private Sub UpdateProfileChart(ByVal ws As Worksheet, ByVal Nx As Long, ByVal IsSub As Boolean)
+    Dim co As ChartObject, sr As Series
     On Error Resume Next
     Set co = ws.ChartObjects(CHART_PROFILE)
     On Error GoTo 0
-    If co Is Nothing Then Exit Sub
+    ' This chart is secondary: nothing here may stop a solve, so every step
+    ' is allowed to fail quietly.
     On Error Resume Next
+    If co Is Nothing Then
+        Set co = ws.ChartObjects.Add(ws.Range("I46").Left, ws.Range("I46").Top, 430, 260)
+        If co Is Nothing Then Exit Sub
+        co.Name = CHART_PROFILE
+        co.Chart.ChartType = xlXYScatterLinesNoMarkers
+        Do While co.Chart.SeriesCollection.Count > 0
+            co.Chart.SeriesCollection(1).Delete
+            If Err.Number <> 0 Then Exit Do
+        Loop
+        Err.Clear
+        Set sr = co.Chart.SeriesCollection.NewSeries
+        sr.ChartType = xlXYScatterLinesNoMarkers
+        Set sr = co.Chart.SeriesCollection.NewSeries
+        sr.ChartType = xlXYScatterLinesNoMarkers
+        Err.Clear
+    End If
     With co.Chart
         If .SeriesCollection.Count >= 1 Then
             .SeriesCollection(1).XValues = ws.Range("E2").Resize(Nx, 1)
@@ -647,10 +715,10 @@ Private Sub UpdateProfileChart(ByVal ws As Worksheet, ByVal Nx As Long)
         If .SeriesCollection.Count >= 2 Then
             .SeriesCollection(2).XValues = ws.Range("E2").Resize(Nx, 1)
             .SeriesCollection(2).Values = ws.Range("G2").Resize(Nx, 1)
-            .SeriesCollection(2).Name = "Ellipse"
+            If IsSub Then .SeriesCollection(2).Name = "Dupuit" Else .SeriesCollection(2).Name = "Ellipse"
         End If
         .HasTitle = True
-        .ChartTitle.Text = "Water table shape"
+        If IsSub Then .ChartTitle.Text = "Water table shape (subirrigation)" Else .ChartTitle.Text = "Water table shape"
         .HasLegend = True
         .Legend.Position = xlLegendPositionBottom
         .Axes(xlCategory).HasTitle = True
@@ -663,6 +731,571 @@ Private Sub UpdateProfileChart(ByVal ws As Worksheet, ByVal Nx As Long)
 End Sub
 
 '==============================================================================
+' SUBIRRIGATION
+' The drains are held at a water level Hw (set by the control structure)
+' and supply the evapotranspiration q (the irrigation coefficient), which
+' leaves upward through the water table.  The water table sags from the
+' drain toward the midpoint; the drawdown midway is the result.
+' The solver is the drainage solver with three differences: the drain
+' nodes are held at Hw (the part of the drain disc at or below the water
+' level), the flux through the water table is known (H = Hw - q * Phi, no
+' scaling), and the water table is free everywhere except over the drain
+' opening at the water level.
+'==============================================================================
+Public Sub SolveSubirrigation()
+    Dim ws As Worksheet, wg As Worksheet
+    Dim L As Double, D As Double, r0 As Double, Hw As Double, qET As Double
+    Dim DrainDepth As Double, ImpDepth As Double, Ground As Double, WLDepth As Double
+    Dim Ksingle As Double, dz As Double, Converge As Double, Omega As Double
+    Dim Nx As Long, Nz As Long, MaxOuter As Long
+    Dim UseVarK As Boolean, WriteRas As Boolean, RasDir As String, RasNote As String
+    Dim nLay As Long, LayBot() As Double, LayK() As Double, DepthBelow As Double, iL As Long
+    Dim S As Double, NxIn As Long, dxMin As Double, HalfW As Double
+    Dim i As Long, j As Long, it As Long
+    Dim x() As Double, w() As Double, z() As Double, Y() As Double, Ydup() As Double
+    Dim Resid() As Double
+    Dim H() As Double, Phi() As Double, Psi() As Double, Pv() As Double, Fh() As Double
+    Dim K() As Double
+    Dim Active() As Boolean, IsDrain() As Boolean, PsiOK() As Boolean, FixedY() As Boolean
+    Dim JTop() As Long
+    Dim Rmax As Double, Kmean As Double, RPrev As Double, Hsurf As Double, yNew As Double
+    Dim de As Double, Kb As Double, Ka As Double, xHoo As Double
+    Dim mNum As Double, mHoo As Double, mDup As Double, hwAbove As Double
+    Dim Supply As Double, PsiAbs As Double
+    Dim OuterIt As Long, SurfConverged As Boolean, nDrain As Long, NoSupply As Boolean
+    Dim xl As Double, xr As Double, t As Double, acc As Double
+    Dim i2 As Long, j2 As Long, nb As Long
+    Dim nBelow As Long, nAbove As Long
+    Dim OmegaEff As Double, OmegaMin As Double, HRes As Double, HSolves As Long
+    Dim mHist() As Double, mSteady As Double, SurfStatus As String
+    Dim nR As Long, dxr As Double, FR() As Double, VR() As Boolean
+    Dim rH As Long, rPsi As Long, rK As Long
+    Dim arr() As Variant, Msg As String, v As Variant, Created As Boolean
+
+    '--- sheet (created on the first run, with the site inputs of Flow net) ----
+    Set ws = GetSubSheet(Created)
+
+    '--- inputs (defaults only where a cell is empty) --------------------------
+    If ws.Range("C2").Value = "" Then ws.Range("C2").Value = 66
+    If ws.Range("C3").Value = "" Then ws.Range("C3").Value = 3
+    If ws.Range("C4").Value = "" Then ws.Range("C4").Value = 7
+    If ws.Range("C5").Value = "" Then
+        ' water level 1.5 ft above the drain, or halfway up to the ground for a shallow drain
+        If CDbl(ws.Range("C3").Value) > 3 Then
+            ws.Range("C5").Value = CDbl(ws.Range("C3").Value) - 1.5
+        Else
+            ws.Range("C5").Value = CDbl(ws.Range("C3").Value) / 2
+        End If
+    End If
+    If ws.Range("C6").Value = "" Then ws.Range("C6").Value = 2
+    If ws.Range("C7").Value = "" Then ws.Range("C7").Value = 1.5
+    If ws.Range("C8").Value = "" Then ws.Range("C8").Value = 51
+    If ws.Range("C9").Value = "" Then ws.Range("C9").Value = 0.05
+    If ws.Range("C10").Value = "" Then ws.Range("C10").Value = 0.003
+    If ws.Range("C11").Value = "" Then ws.Range("C11").Value = 60
+    If ws.Range("C12").Value = "" Then ws.Range("C12").Value = 0.5
+    If ws.Range("C13").Value = "" Then ws.Range("C13").Value = False
+    If ws.Range("C14").Value = "" Then ws.Range("C14").Value = False
+    If ws.Range("C16").Value = "" Then ws.Range("C16").Value = 10
+    If ws.Range("C17").Value = "" Then ws.Range("C17").Value = 0.25
+    If ws.Range("J3").Value = "" Then ws.Range("J3").Value = 10
+    If ws.Range("J4").Value = "" Then ws.Range("J4").Value = 10
+    If ws.Range("J5").Value = "" Then ws.Range("J5").Value = True
+    ws.Range("A1").Value = "US units: ft, in, in/hr, in/day - SUBIRRIGATION"
+    ws.Range("B2").Value = "Drain spacing L (ft)"
+    ws.Range("B3").Value = "Drain depth below ground surface (ft)"
+    ws.Range("B4").Value = "Depth to impermeable layer below ground surface (ft)"
+    ws.Range("B5").Value = "Water level held at the drains (control structure), depth below ground (ft)"
+    ws.Range("B6").Value = "Drain radius r0 (in)"
+    ws.Range("B7").Value = "Conductivity K, single value (in/hr)"
+    ws.Range("B8").Value = "Nx: columns across the half spacing at the coarse spacing (refined near the drain)"
+    ws.Range("B9").Value = "Vertical step dz (ft)"
+    ws.Range("B10").Value = "Tolerance on the water table, max |H - y| (ft)"
+    ws.Range("B11").Value = "Max outer iterations"
+    ws.Range("B12").Value = "Relaxation Omega for the water-table update (starting value)"
+    ws.Range("B13").Value = "Use K by layer, table below (TRUE/FALSE)"
+    ws.Range("B14").Value = "Write raster files for H and Psi (TRUE/FALSE)"
+    ws.Range("B15").Value = "Raster folder (blank = this workbook's folder)"
+    ws.Range("B16").Value = "Vertical exaggeration factor (flow net)"
+    ws.Range("B17").Value = "Irrigation coefficient: ET rate to supply (in/day)"
+    ws.Range("B18").Value = "Depth to bottom of layer below ground (ft)"
+    ws.Range("C18").Value = "K (in/hr)"
+    ws.Range("I2").Value = "Flow net drawing"
+    ws.Range("I3").Value = "Number of equal head drops (equipotentials)"
+    ws.Range("I4").Value = "Number of equal flow channels (streamlines)"
+    ws.Range("I5").Value = "Show the full spacing, drain to drain (TRUE/FALSE)"
+    ws.Range("I6").Value = "Redraw only: run DrawFlowNet with this sheet active"
+
+    L = CDbl(ws.Range("C2").Value)
+    DrainDepth = CDbl(ws.Range("C3").Value)
+    ImpDepth = CDbl(ws.Range("C4").Value)
+    WLDepth = CDbl(ws.Range("C5").Value)
+    r0 = CDbl(ws.Range("C6").Value) / IN_PER_FT
+    Ksingle = CDbl(ws.Range("C7").Value) * FTDAY_PER_INHR
+    NxIn = CLng(ws.Range("C8").Value)
+    dz = CDbl(ws.Range("C9").Value)
+    Converge = CDbl(ws.Range("C10").Value)
+    MaxOuter = CLng(ws.Range("C11").Value)
+    Omega = CDbl(ws.Range("C12").Value)
+    UseVarK = CBool(ws.Range("C13").Value)
+    WriteRas = CBool(ws.Range("C14").Value)
+    qET = CDbl(ws.Range("C17").Value) / IN_PER_FT            ' in/day -> ft/day
+
+    D = ImpDepth - DrainDepth            ' drain level above the impermeable layer
+    Ground = ImpDepth                    ' ground surface above the impermeable layer
+    Hw = ImpDepth - WLDepth              ' water level above the impermeable layer
+
+    Msg = ""
+    If L <= 0 Then Msg = Msg & vbCrLf & "- the drain spacing L (C2) must be positive"
+    If DrainDepth <= 0 Then Msg = Msg & vbCrLf & "- the drain depth (C3) must be positive"
+    If ImpDepth <= DrainDepth Then Msg = Msg & vbCrLf & "- the impermeable layer (C4) must be deeper than the drain (C3)"
+    If WLDepth < 0 Then Msg = Msg & vbCrLf & "- the water level (C5) cannot be above the ground surface"
+    If r0 <= 0 Then Msg = Msg & vbCrLf & "- the drain radius (C6) must be positive"
+    If r0 >= D And D > 0 Then Msg = Msg & vbCrLf & "- the drain radius (C6) must be smaller than the drain's height above the impermeable layer"
+    If Hw <= D - r0 And r0 > 0 Then Msg = Msg & vbCrLf & "- the water level (C5) must be above the bottom of the drain (depth less than C3 + r0)"
+    If (Not UseVarK) And Ksingle <= 0 Then Msg = Msg & vbCrLf & "- K (C7) must be positive"
+    If NxIn < 5 Then Msg = Msg & vbCrLf & "- Nx (C8) must be at least 5"
+    If dz <= 0 Then Msg = Msg & vbCrLf & "- dz (C9) must be positive"
+    If Converge <= 0 Then Msg = Msg & vbCrLf & "- the tolerance (C10) must be positive"
+    If MaxOuter < 1 Then Msg = Msg & vbCrLf & "- MaxOuter (C11) must be at least 1"
+    If Omega <= 0 Then Msg = Msg & vbCrLf & "- Omega (C12) must be positive"
+    If qET <= 0 Then Msg = Msg & vbCrLf & "- the irrigation coefficient (C17) must be positive"
+
+    nLay = 0
+    ReDim LayBot(1 To 1), LayK(1 To 1)
+    If UseVarK Then
+        Do
+            v = ws.Cells(19 + nLay, 2).Value
+            If IsEmpty(v) Then Exit Do
+            If Not IsNumeric(v) Then Exit Do
+            nLay = nLay + 1
+            ReDim Preserve LayBot(1 To nLay), LayK(1 To nLay)
+            LayBot(nLay) = CDbl(v)
+            v = ws.Cells(18 + nLay, 3).Value
+            If IsEmpty(v) Then
+                Msg = Msg & vbCrLf & "- layer " & nLay & " (row " & (18 + nLay) & ") has no K"
+            ElseIf Not IsNumeric(v) Then
+                Msg = Msg & vbCrLf & "- layer " & nLay & " (row " & (18 + nLay) & ") has a K that is not a number"
+            ElseIf CDbl(v) <= 0 Then
+                Msg = Msg & vbCrLf & "- layer " & nLay & " (row " & (18 + nLay) & ") has K <= 0"
+            Else
+                LayK(nLay) = CDbl(v) * FTDAY_PER_INHR
+            End If
+            If nLay > 1 Then
+                If LayBot(nLay) <= LayBot(nLay - 1) Then _
+                    Msg = Msg & vbCrLf & "- layer depths must increase down the table (row " & (18 + nLay) & ")"
+            End If
+        Loop
+        If nLay = 0 Then Msg = Msg & vbCrLf & "- C13 is TRUE but the layer table (B19 down) is empty"
+    End If
+    If Msg <> "" Then
+        MsgBox "Please check the inputs on the Subirrigation sheet:" & Msg, vbExclamation
+        Exit Sub
+    End If
+
+    S = L / 2
+    Nz = Int(Hw / dz - 0.000000001) + 2   ' top row z >= Hw (the water table is never above the water level)
+
+    '--- grid (refined toward the drain, as for drainage) ----------------------
+    Nx = MakeXGrid(S, NxIn, dz, r0, x, dxMin)
+    ReDim w(1 To Nx), z(1 To Nz)
+    ReDim Y(1 To Nx), Ydup(1 To Nx), Resid(1 To Nx)
+    ReDim H(1 To Nx, 1 To Nz), Phi(1 To Nx, 1 To Nz), Psi(1 To Nx, 1 To Nz)
+    ReDim K(1 To Nx, 1 To Nz)
+    ReDim Active(1 To Nx, 1 To Nz), IsDrain(1 To Nx, 1 To Nz), PsiOK(1 To Nx, 1 To Nz)
+    ReDim FixedY(1 To Nx), JTop(1 To Nx)
+    For j = 1 To Nz: z(j) = (j - 1) * dz: Next j
+    For i = 1 To Nx
+        If i = 1 Then
+            w(i) = (x(2) - x(1)) / 2
+        ElseIf i = Nx Then
+            w(i) = (x(Nx) - x(Nx - 1)) / 2
+        Else
+            w(i) = (x(i + 1) - x(i - 1)) / 2
+        End If
+    Next i
+    ' the drain: nodes within r0 of (S, D) at or below the water level.  The
+    ' water table is held at the water level only over the drain opening at
+    ' that level (when the drain is not fully submerged).
+    If r0 * r0 - (Hw - D) ^ 2 > 0 Then HalfW = Sqr(r0 * r0 - (Hw - D) ^ 2) Else HalfW = 0
+    nDrain = 0
+    For i = 1 To Nx
+        FixedY(i) = (HalfW > 0) And (S - x(i) <= HalfW + 0.000000000001)
+        For j = 1 To Nz
+            IsDrain(i, j) = ((x(i) - S) ^ 2 + (z(j) - D) ^ 2 <= r0 * r0 + 0.000000000001) And (z(j) <= Hw + 0.000000001)
+            If IsDrain(i, j) Then nDrain = nDrain + 1
+        Next j
+    Next i
+    If nDrain = 0 Then
+        MsgBox "No grid node lies inside the drain below the water level: lower dz (C9) or raise the water level (C5).", vbExclamation
+        Exit Sub
+    End If
+
+    '--- K ---------------------------------------------------------------------
+    For i = 1 To Nx
+        For j = 1 To Nz
+            If UseVarK Then
+                DepthBelow = Ground - z(j)
+                K(i, j) = LayK(nLay)
+                For iL = 1 To nLay
+                    If DepthBelow <= LayBot(iL) + 0.000000001 Then K(i, j) = LayK(iL): Exit For
+                Next iL
+            Else
+                K(i, j) = Ksingle
+            End If
+        Next j
+    Next i
+    Kmean = 0
+    For i = 1 To Nx
+        For j = 1 To Nz: Kmean = Kmean + K(i, j): Next j
+    Next i
+    Kmean = Kmean / (Nx * Nz)
+
+    '--- first guess: Dupuit, h^2 = Hw^2 - (q/K)(S^2 - x^2), not below one cell --
+    For i = 1 To Nx
+        Ydup(i) = Hw * Hw - qET / Kmean * (S * S - x(i) * x(i))
+        If Ydup(i) < dz * dz Then Ydup(i) = dz * dz
+        Ydup(i) = Sqr(Ydup(i))
+        If FixedY(i) Then Y(i) = Hw Else Y(i) = Ydup(i)
+    Next i
+
+    '--- outer loop: H = Hw - q * Phi on the trial water table; move it to H = z -
+    SurfConverged = False: NoSupply = False
+    OmegaEff = Omega: OmegaMin = Omega / 8: RPrev = -1
+    HSolves = 0
+    ReDim mHist(1 To MaxOuter)
+    SurfStatus = "NOT converged in " & MaxOuter & " outer iterations"
+    For it = 1 To MaxOuter
+        OuterIt = it
+        Application.StatusBar = "Subirrigation: outer iteration " & it
+        HRes = SolvePhi(x, w, z, Y, K, IsDrain, Nx, Nz, dz, Phi, Active, JTop)
+        HSolves = HSolves + 1
+        Rmax = 0
+        For i = 1 To Nx
+            ' head on the water table: the top node's head plus the ET gradient
+            ' carried up from the node to the surface
+            Hsurf = Hw - qET * (Phi(i, JTop(i)) + (Y(i) - z(JTop(i))) / K(i, JTop(i)))
+            If FixedY(i) Then Resid(i) = 0 Else Resid(i) = Hsurf - Y(i)
+            If Abs(Resid(i)) > Rmax Then Rmax = Abs(Resid(i))
+        Next i
+        mHist(it) = Hw - Y(1)
+        If Rmax <= Converge Then
+            SurfConverged = True
+            SurfStatus = "converged (max |H - y| on the water table <= tolerance)"
+            Exit For
+        End If
+        If it >= 10 Then
+            If Abs(mHist(it) - mHist(it - 5)) <= 0.0001 * Abs(mHist(it)) Then
+                SurfConverged = True
+                SurfStatus = "steady at grid-noise level (drawdown unchanged to 0.01%; max |H - y| = " & _
+                             Format(Rmax, "0.0000") & " ft > tolerance)"
+                Exit For
+            End If
+        End If
+        If it > 1 And Rmax > RPrev And OmegaEff > OmegaMin * 1.0000001 Then OmegaEff = OmegaEff / 2
+        RPrev = Rmax
+        For i = 1 To Nx
+            yNew = Y(i) + OmegaEff * Resid(i)
+            If yNew > Hw Then yNew = Hw
+            If yNew < dz Then yNew = dz
+            If FixedY(i) Then yNew = Hw
+            Y(i) = yNew
+        Next i
+    Next it
+    ' the water table on the impermeable layer means no steady state: the
+    ' drains cannot supply this ET at this spacing
+    For i = 1 To Nx
+        If Y(i) <= dz + 0.000000001 Then NoSupply = True
+    Next i
+    If NoSupply Then
+        SurfConverged = False
+        SurfStatus = "NO STEADY STATE: the drains cannot supply this ET at this spacing - the water table falls to the impermeable layer"
+    End If
+    mSteady = -1
+    If OuterIt >= 6 Then
+        If mHist(OuterIt) <> 0 Then mSteady = Abs(mHist(OuterIt) - mHist(OuterIt - 5)) / Abs(mHist(OuterIt)) * 100
+    End If
+
+    '--- final head field --------------------------------------------------------
+    HRes = SolvePhi(x, w, z, Y, K, IsDrain, Nx, Nz, dz, Phi, Active, JTop) * qET
+    HSolves = HSolves + 1
+    For i = 1 To Nx
+        For j = 1 To Nz
+            If Active(i, j) Then H(i, j) = Hw - qET * Phi(i, j) Else H(i, j) = 0
+        Next j
+    Next i
+    Rmax = 0
+    For i = 1 To Nx
+        If Not FixedY(i) Then
+            Hsurf = H(i, JTop(i)) - qET * (Y(i) - z(JTop(i))) / K(i, JTop(i))
+            If Abs(Hsurf - Y(i)) > Rmax Then Rmax = Abs(Hsurf - Y(i))
+        End If
+    Next i
+    mNum = Hw - Y(1)
+
+    '--- supply from the drain (should equal q * S) ------------------------------
+    Supply = 0
+    For i = 1 To Nx
+        For j = 1 To Nz
+            If IsDrain(i, j) And Active(i, j) Then
+                If j = JTop(i) Then Supply = Supply + qET * w(i)      ' ET straight from the open water
+                For nb = 1 To 4
+                    Select Case nb
+                        Case 1: i2 = i - 1: j2 = j
+                        Case 2: i2 = i + 1: j2 = j
+                        Case 3: i2 = i: j2 = j - 1
+                        Case Else: i2 = i: j2 = j + 1
+                    End Select
+                    If i2 >= 1 And i2 <= Nx And j2 >= 1 And j2 <= Nz Then
+                        If Active(i2, j2) And Not IsDrain(i2, j2) Then
+                            Supply = Supply + FlowCond(i, j, i2, j2, x, w, z, Y, JTop, K, dz) * (Hw - H(i2, j2))
+                        End If
+                    End If
+                Next nb
+            End If
+        Next j
+    Next i
+
+    '--- inverse Hooghoudt:  q L^2 = 8 Kb d m + 4 Ka m (2 hw - m), hw above the drain --
+    Kb = 0: Ka = 0: nBelow = 0: nAbove = 0
+    For i = 1 To Nx
+        For j = 1 To Nz
+            If Active(i, j) Then
+                If z(j) <= D Then Kb = Kb + K(i, j): nBelow = nBelow + 1 Else Ka = Ka + K(i, j): nAbove = nAbove + 1
+            End If
+        Next j
+    Next i
+    If nBelow > 0 Then Kb = Kb / nBelow Else Kb = Kmean
+    If nAbove > 0 Then Ka = Ka / nAbove Else Ka = Kmean
+    de = EquivDepth(D, L, r0)
+    xHoo = 2 * Application.WorksheetFunction.Pi() * D / L
+    hwAbove = Hw - D
+    mHoo = InvHooghoudtDrawdown(qET, L, Ka, Kb, de, hwAbove)
+    mDup = InvHooghoudtDrawdown(qET, L, Ka, Kb, D, hwAbove)
+
+    '--- stream function from the computed flows (negative: flow away from the drain)
+    ReDim Fh(1 To Nx - 1, 1 To Nz), Pv(1 To Nx - 1, 1 To Nz)
+    For i = 1 To Nx - 1
+        acc = 0
+        For j = 1 To Nz
+            Fh(i, j) = 0
+            If Active(i, j) And Active(i + 1, j) Then
+                Fh(i, j) = FlowCond(i, j, i + 1, j, x, w, z, Y, JTop, K, dz) * (H(i, j) - H(i + 1, j))
+            End If
+            Pv(i, j) = acc + Fh(i, j) / 2
+            acc = acc + Fh(i, j)
+        Next j
+    Next i
+    PsiAbs = 0
+    For i = 1 To Nx
+        For j = 1 To Nz
+            PsiOK(i, j) = Active(i, j) And Not IsDrain(i, j)
+            Psi(i, j) = 0
+            If PsiOK(i, j) Then
+                If i > 1 And i < Nx Then
+                    xl = (x(i - 1) + x(i)) / 2: xr = (x(i) + x(i + 1)) / 2
+                    t = (x(i) - xl) / (xr - xl)
+                    Psi(i, j) = (1 - t) * Pv(i - 1, j) + t * Pv(i, j)
+                End If
+                If Abs(Psi(i, j)) > PsiAbs Then PsiAbs = Abs(Psi(i, j))
+            End If
+        Next j
+    Next i
+    Application.StatusBar = "Writing results..."
+
+    '--- results (I21:J44) --------------------------------------------------------
+    ws.Range("J21:K44").ClearContents
+    ws.Range("I20").Value = "Results"
+    ws.Range("I21").Value = "Drain level above impermeable layer D = C4 - C3 (ft)"
+    ws.Range("J21").Value = D
+    ws.Range("I22").Value = "Water level at the drains: above impermeable layer / above drain level (ft)"
+    ws.Range("J22").Value = Hw
+    ws.Range("K22").Value = hwAbove
+    ws.Range("I23").Value = "Drawdown midway between the drains, numerical (ft)"
+    ws.Range("J23").Value = mNum
+    ws.Range("I24").Value = "Water table midway: depth below ground (ft)"
+    ws.Range("J24").Value = Ground - Y(1)
+    ws.Range("I25").Value = "Water table midway: height above drain level (ft; negative = below)"
+    ws.Range("J25").Value = Y(1) - D
+    ws.Range("I26").Value = "Drawdown, inverse Hooghoudt (ft)"
+    If mHoo >= 0 Then ws.Range("J26").Value = mHoo Else ws.Range("J26").Value = "no solution (ET too high for this spacing)"
+    If mHoo > hwAbove Then ws.Range("K26").Value = "water table midway below drain level: outside the equation's assumptions"
+    ws.Range("I27").Value = "Drawdown, Dupuit (inverse Hooghoudt with d = D) (ft)"
+    If mDup >= 0 Then ws.Range("J27").Value = mDup Else ws.Range("J27").Value = "no solution"
+    ws.Range("I28").Value = "Drawdown numerical / inverse Hooghoudt"
+    If mHoo > 0 Then ws.Range("J28").Value = mNum / mHoo Else ws.Range("J28").Value = "n/a"
+    ws.Range("I29").Value = "Equivalent depth de (ft)"
+    ws.Range("J29").Value = de
+    ws.Range("I30").Value = "Supply from the drain, half spacing (ft2/day per ft of drain)"
+    ws.Range("J30").Value = Supply
+    ws.Range("I31").Value = "Supply / (ET * S) (should be 1)"
+    ws.Range("J31").Value = Supply / (qET * S)
+    ws.Range("I32").Value = "Psi range, absolute (ft2/day)"
+    ws.Range("J32").Value = PsiAbs
+    ws.Range("I33").Value = "Grid: columns (refined) / smallest dx (ft)"
+    ws.Range("J33").Value = Nx
+    ws.Range("K33").Value = dxMin
+    ws.Range("I34").Value = "K below drain Kb (in/hr)"
+    ws.Range("J34").Value = Kb / FTDAY_PER_INHR
+    ws.Range("I35").Value = "K above drain Ka (in/hr)"
+    ws.Range("J35").Value = Ka / FTDAY_PER_INHR
+    ws.Range("I36").Value = "Max residual of the head equations, final solve (ft)"
+    ws.Range("J36").Value = HRes
+    ws.Range("I37").Value = "Free surface"
+    ws.Range("J37").Value = SurfStatus
+    ws.Range("I38").Value = "Water table: max |H - y| on the final surface (ft)"
+    ws.Range("J38").Value = Rmax
+    ws.Range("I39").Value = "x = 2*pi*D/L (de formula: series if x > 0.5)"
+    ws.Range("J39").Value = xHoo
+    ws.Range("I40").Value = "K used"
+    If UseVarK Then ws.Range("J40").Value = "by layer (" & nLay & " layers)" Else ws.Range("J40").Value = "single value (C7)"
+    ws.Range("I41").Value = "Relaxation Omega actually used / outer iterations / head solves"
+    ws.Range("J41").Value = OmegaEff
+    ws.Range("K41").Value = OuterIt & " / " & HSolves
+    ws.Range("I42").Value = "Nodes inside the drain (below the water level)"
+    ws.Range("J42").Value = nDrain
+    If nDrain < 3 Then ws.Range("K42").Value = "few: lower dz or raise r0 to resolve the drain"
+    ws.Range("I43").Value = "Change in drawdown over the last 5 outer iterations (%)"
+    If mSteady >= 0 Then ws.Range("J43").Value = mSteady Else ws.Range("J43").Value = "n/a (fewer than 6 iterations)"
+    ws.Range("I44").Value = "Raster files"
+
+    '--- water-table profile (E:G) -----------------------------------------------
+    ws.Range("E1:G2000").ClearContents
+    ws.Range("E1").Value = "x (ft)"
+    ws.Range("F1").Value = "y, numerical (ft)"
+    ws.Range("G1").Value = "y, Dupuit (ft)"
+    ReDim arr(1 To Nx, 1 To 3)
+    For i = 1 To Nx
+        arr(i, 1) = x(i): arr(i, 2) = Y(i): arr(i, 3) = Ydup(i)
+    Next i
+    ws.Range("E2").Resize(Nx, 3).Value = arr
+
+    '--- grids sheet ------------------------------------------------------------------
+    Set wg = GetOrAddSheet(SHEET_SUBGRIDS, ws)
+    wg.Cells.ClearContents
+    rH = 1
+    rPsi = rH + Nz + 4
+    rK = rPsi + Nz + 4
+    WriteGridBlock wg, rH, "Head H (ft) - rows z (ft above the impermeable layer), columns x (ft from the midpoint)", _
+                   H, Active, x, z, Nx, Nz, 1#
+    WriteGridBlock wg, rPsi, "Stream function Psi (ft2/day; negative = flow away from the drain) - blank inside the drain", _
+                   Psi, PsiOK, x, z, Nx, Nz, 1#
+    WriteGridBlock wg, rK, "Conductivity K (in/hr)", K, Active, x, z, Nx, Nz, 1# / FTDAY_PER_INHR
+    wg.Cells(rK + Nz + 4, 1).Value = "Water table y (ft) at each column"
+    ReDim arr(1 To 1, 1 To Nx)
+    For i = 1 To Nx: arr(1, i) = Y(i): Next i
+    wg.Cells(rK + Nz + 5, 2).Resize(1, Nx).Value = arr
+    wg.Cells(rK + Nz + 5, 1).Value = "y"
+
+    '--- raster files (Subirrigation_Head / _Psi) --------------------------------------
+    If WriteRas Then
+        RasDir = Trim$(CStr(ws.Range("C15").Value))
+        If RasDir = "" Then RasDir = ThisWorkbook.Path
+        If RasDir = "" Then
+            RasNote = "not written: save the workbook first, or enter a folder in C15"
+        ElseIf Not FolderExists(RasDir) Then
+            RasNote = "not written: folder not found: " & RasDir
+        Else
+            If Right$(RasDir, 1) <> Application.PathSeparator Then RasDir = RasDir & Application.PathSeparator
+            nR = CLng(S / dz + 0.5)
+            If nR < 1 Then nR = 1
+            dxr = S / nR
+            ResampleToRaster H, Active, x, Y, z, Nx, Nz, nR, dxr, S, D, r0, Hw, True, FR, VR
+            RasNote = WriteRaster(RasDir & "Subirrigation_Head", FR, VR, nR + 1, Nz, dxr, dz)
+            If RasNote = "" Then
+                ResampleToRaster Psi, PsiOK, x, Y, z, Nx, Nz, nR, dxr, S, D, r0, Hw, False, FR, VR
+                RasNote = WriteRaster(RasDir & "Subirrigation_Psi", FR, VR, nR + 1, Nz, dxr, dz)
+            End If
+            If RasNote = "" Then RasNote = RasDir & "Subirrigation_Head.grd/.asc, Subirrigation_Psi.grd/.asc"
+        End If
+    Else
+        RasNote = "not written (C14 = FALSE)"
+    End If
+    ws.Range("J44").Value = RasNote
+
+    '--- charts ----------------------------------------------------------------------
+    Application.StatusBar = "Drawing the flow net..."
+    DrawFlowNetCore ws, SHEET_SUBGRIDS, SHEET_SUBDATA, True
+    Application.StatusBar = False
+
+    Msg = "Subirrigation solution: " & SurfStatus & vbCrLf & _
+          "Drawdown midway (numerical) = " & Format(mNum, "0.000") & " ft" & vbCrLf
+    If mHoo >= 0 Then
+        Msg = Msg & "Drawdown (inverse Hooghoudt) = " & Format(mHoo, "0.000") & " ft" & vbCrLf
+    Else
+        Msg = Msg & "Inverse Hooghoudt: no solution (ET too high for this spacing)" & vbCrLf
+    End If
+    Msg = Msg & "Water table midway: " & Format(Ground - Y(1), "0.00") & " ft below ground" & vbCrLf & _
+          "Supply / (ET * S) = " & Format(Supply / (qET * S), "0.0000")
+    If Created Then Msg = "The Subirrigation sheet was created with the site inputs of the Flow net sheet; " & _
+                          "check the water level (C5) and the ET rate (C17)." & vbCrLf & vbCrLf & Msg
+    If NoSupply Then
+        MsgBox Msg, vbExclamation
+    Else
+        MsgBox Msg, vbInformation
+    End If
+End Sub
+
+' Smaller root of  q L^2 = 8 Kb d m + 4 Ka m (2 hw - m)  for the drawdown m
+' (hw = water level above the drain, heights above drain level, as in the
+' Drain spacing recalculator's inverse Hooghoudt).  -1 if there is no real
+' root (the drains cannot supply q at this spacing).
+Private Function InvHooghoudtDrawdown(ByVal q As Double, ByVal L As Double, ByVal Ka As Double, _
+                                      ByVal Kb As Double, ByVal d As Double, ByVal hw As Double) As Double
+    Dim a As Double, b As Double, c As Double, disc As Double
+    a = 4 * Ka
+    b = -(8 * Kb * d + 8 * Ka * hw)
+    c = q * L * L
+    If a = 0 Then
+        If b = 0 Then InvHooghoudtDrawdown = -1 Else InvHooghoudtDrawdown = -c / b
+        Exit Function
+    End If
+    disc = b * b - 4 * a * c
+    If disc < 0 Then
+        InvHooghoudtDrawdown = -1
+    Else
+        InvHooghoudtDrawdown = (-b - Sqr(disc)) / (2 * a)
+    End If
+End Function
+
+' The Subirrigation sheet; created after Flow net on first use, with the site
+' inputs (spacing, depths, drain, K, grid, layers, drawing) copied from Flow net.
+Private Function GetSubSheet(ByRef Created As Boolean) As Worksheet
+    Dim sh As Worksheet, src As Worksheet, k As Long
+    Created = False
+    On Error Resume Next
+    Set sh = ThisWorkbook.Worksheets(SHEET_SUB)
+    Set src = ThisWorkbook.Worksheets(SHEET_MAIN)
+    On Error GoTo 0
+    If Not sh Is Nothing Then
+        Set GetSubSheet = sh
+        Exit Function
+    End If
+    If src Is Nothing Then
+        Set sh = ThisWorkbook.Worksheets.Add(After:=ThisWorkbook.Worksheets(ThisWorkbook.Worksheets.Count))
+    Else
+        Set sh = ThisWorkbook.Worksheets.Add(After:=src)
+    End If
+    sh.Name = SHEET_SUB
+    Created = True
+    If Not src Is Nothing Then
+        sh.Range("C2:C4").Value = src.Range("C2:C4").Value
+        sh.Range("C6:C16").Value = src.Range("C6:C16").Value
+        sh.Range("J3:J5").Value = src.Range("J3:J5").Value
+        k = 0
+        Do While Not IsEmpty(src.Cells(19 + k, 2).Value) And k < 200
+            k = k + 1
+        Loop
+        If k > 0 Then sh.Range("B19").Resize(k, 2).Value = src.Range("B19").Resize(k, 2).Value
+        sh.Columns("A").ColumnWidth = src.Columns("A").ColumnWidth
+        sh.Columns("B").ColumnWidth = src.Columns("B").ColumnWidth
+        sh.Columns("I").ColumnWidth = src.Columns("I").ColumnWidth
+        sh.Range("C11").Value = 60
+    End If
+    Set GetSubSheet = sh
+End Function
+
+'==============================================================================
 ' FLOW NET DRAWING
 ' Reads the last solution from the Grids sheet, traces equipotentials
 ' (contours of head) and streamlines (contours of the stream function) by
@@ -673,7 +1306,8 @@ End Sub
 ' the plot area is sized so that one foot up is drawn Exag times longer
 ' than one foot across, and the axes stay in real feet.
 '==============================================================================
-Private Sub DrawFlowNetCore(ByVal ws As Worksheet)
+Private Sub DrawFlowNetCore(ByVal ws As Worksheet, ByVal GridsName As String, ByVal DataName As String, _
+                            ByVal IsSub As Boolean)
     Dim wg As Worksheet, wd As Worksheet
     Dim co As ChartObject, ch As Chart, sr As Series
     Dim Nx As Long, Nz As Long, i As Long, j As Long, k As Long, nLev As Long
@@ -684,7 +1318,7 @@ Private Sub DrawFlowNetCore(ByVal ws As Worksheet)
     Dim S As Double, D As Double, r0 As Double, Ground As Double, Exag As Double
     Dim nDrops As Long, nChan As Long, Full As Boolean, UseVarK As Boolean
     Dim hMin As Double, hMax As Double, pMax As Double, lev As Double, anyH As Boolean
-    Dim tX As Double, tZ As Double, th As Double, zb As Double, xMin As Double
+    Dim tX As Double, tZ As Double, th As Double, zb As Double, xMin As Double, lX As Double, lZ As Double
     Dim eqX() As Variant, eqZ() As Variant, nEq As Long
     Dim stX() As Variant, stZ() As Variant, nSt As Long
     Dim wtX() As Variant, wtZ() As Variant, nWt As Long
@@ -696,15 +1330,18 @@ Private Sub DrawFlowNetCore(ByVal ws As Worksheet)
     Dim PW As Double, PH As Double, ratio As Double, MinGap As Double, LastX As Double
     Dim cX() As Double, cZ() As Double, cT() As String, nC As Long
     Dim ActualExag As Double
+    Dim SolveName As String, pMin As Double, pExt As Double, Hw As Double
+    Dim wlX() As Variant, wlZ() As Variant, nWl As Long, tick As Double
     Dim psX() As Variant, psZ() As Variant, nPs As Long, psT() As String, dPsi As Double
     Dim qX() As Double, qZ() As Double, qT() As String, nQ As Long, PsiFmt As String
     Dim nSeries As Long, nLabSer As Long
 
     On Error Resume Next
-    Set wg = ThisWorkbook.Worksheets(SHEET_GRIDS)
+    Set wg = ThisWorkbook.Worksheets(GridsName)
     On Error GoTo 0
+    If IsSub Then SolveName = "SolveSubirrigation" Else SolveName = "SolveFreeSurface"
     If wg Is Nothing Then
-        MsgBox "There is no solution to draw yet: run SolveFreeSurface first.", vbExclamation
+        MsgBox "There is no solution to draw yet: run " & SolveName & " first.", vbExclamation
         Exit Sub
     End If
 
@@ -724,7 +1361,7 @@ Private Sub DrawFlowNetCore(ByVal ws As Worksheet)
         Nz = Nz + 1
     Loop
     If Nx < 2 Or Nz < 2 Then
-        MsgBox "The Grids sheet does not hold a solution: run SolveFreeSurface first.", vbExclamation
+        MsgBox "The " & GridsName & " sheet does not hold a solution: run " & SolveName & " first.", vbExclamation
         Exit Sub
     End If
     rPsi = 1 + Nz + 4
@@ -802,7 +1439,7 @@ Private Sub DrawFlowNetCore(ByVal ws As Worksheet)
     nC = 0
     For k = 1 To nDrops - 1
         lev = hMin + k * (hMax - hMin) / nDrops
-        ContourLevel Hn, Hok, x, z, Nx, Nz, lev, eqX, eqZ, nEq, tX, tZ
+        ContourLevel Hn, Hok, x, z, Nx, Nz, lev, eqX, eqZ, nEq, tX, tZ, lX, lZ
         If tZ >= 0 Then
             nC = nC + 1
             cX(nC) = tX: cZ(nC) = tZ: cT(nC) = Format(lev, "0.00")
@@ -825,34 +1462,39 @@ Private Sub DrawFlowNetCore(ByVal ws As Worksheet)
     Next k
 
     '--- streamlines: equal flow channels ----------------------------------------
-    pMax = 0
+    ' the stream function is positive for drainage (flow toward the drain) and
+    ' negative for subirrigation (flow away from it): contour toward the
+    ' extreme that is larger in size, and label sizes
+    pMax = 0: pMin = 0
     For i = 1 To Nx
         For j = 1 To Nz
             If Pok(i, j) Then
                 If Pn(i, j) > pMax Then pMax = Pn(i, j)
+                If Pn(i, j) < pMin Then pMin = Pn(i, j)
             End If
         Next j
     Next i
+    If Abs(pMin) > Abs(pMax) Then pExt = pMin Else pExt = pMax
     ReDim qX(1 To nChan), qZ(1 To nChan), qT(1 To nChan)
     ReDim psX(1 To 64), psZ(1 To 64), psT(1 To 64)
     nQ = 0: nPs = 0
-    If pMax > 0 Then
-        dPsi = pMax / nChan
+    If pExt <> 0 Then
+        dPsi = pExt / nChan
         ' enough decimals to tell neighbouring streamlines apart
         PsiFmt = "0.00"
-        If dPsi < 0.05 Then PsiFmt = "0.000"
-        If dPsi < 0.005 Then PsiFmt = "0.0000"
+        If Abs(dPsi) < 0.05 Then PsiFmt = "0.000"
+        If Abs(dPsi) < 0.005 Then PsiFmt = "0.0000"
         For k = 1 To nChan - 1
             lev = k * dPsi
-            ContourLevel Pn, Pok, x, z, Nx, Nz, lev, stX, stZ, nSt, tX, tZ
-            If tZ >= 0 Then
+            ContourLevel Pn, Pok, x, z, Nx, Nz, lev, stX, stZ, nSt, tX, tZ, lX, lZ
+            If lZ >= 0 Then
                 nQ = nQ + 1
-                qX(nQ) = tX: qZ(nQ) = tZ: qT(nQ) = Format(lev, PsiFmt)
+                qX(nQ) = lX: qZ(nQ) = lZ: qT(nQ) = Format(Abs(lev), PsiFmt)
             End If
         Next k
-        ' label each streamline where it enters the water table (its highest
-        ' point); on the left half when the full spacing is shown, so the
-        ' labels do not collide with the head labels on the right
+        ' label each streamline where it meets the water table (its point
+        ' nearest the midpoint); on the left half when the full spacing is
+        ' shown, so the labels do not collide with the head labels on the right
         LastX = 1E+30
         For k = 1 To nQ
             If Abs(qX(k) - LastX) >= MinGap Then
@@ -888,6 +1530,20 @@ Private Sub DrawFlowNetCore(ByVal ws As Worksheet)
             PushPt drX, drZ, nDr, -S + r0 * Cos(th), D + r0 * Sin(th)
         Next k
     End If
+    ReDim wlX(1 To 16), wlZ(1 To 16)
+    nWl = 0
+    If IsSub Then
+        Hw = Ground - CDbl(ws.Range("C5").Value)
+        tick = 0.06 * (S - xMin)
+        If tick < 4 * r0 Then tick = 4 * r0
+        PushPt wlX, wlZ, nWl, S - tick, Hw
+        PushPt wlX, wlZ, nWl, S, Hw
+        If Full Then
+            PushPt wlX, wlZ, nWl, Empty, Empty
+            PushPt wlX, wlZ, nWl, -S, Hw
+            PushPt wlX, wlZ, nWl, -S + tick, Hw
+        End If
+    End If
     PushPt bsX, bsZ, nBs, xMin, 0#
     PushPt bsX, bsZ, nBs, S, 0#
     PushPt gdX, gdZ, nGd, xMin, Ground
@@ -909,12 +1565,12 @@ Private Sub DrawFlowNetCore(ByVal ws As Worksheet)
     End If
 
     '--- write the data ----------------------------------------------------------
-    Set wd = GetOrAddSheet(SHEET_NETDATA, ws)
+    Set wd = GetOrAddSheet(DataName, ws)
     wd.Cells.ClearContents
-    wd.Range("A1:T1").Value = Array("Equipotentials x (ft)", "z (ft)", "Streamlines x (ft)", "z (ft)", _
+    wd.Range("A1:V1").Value = Array("Equipotentials x (ft)", "z (ft)", "Streamlines x (ft)", "z (ft)", _
         "Water table x (ft)", "z (ft)", "Drain x (ft)", "z (ft)", "Impermeable layer x (ft)", "z (ft)", _
         "Ground surface x (ft)", "z (ft)", "Layer boundaries x (ft)", "z (ft)", "Head label x (ft)", "z (ft)", "Head (ft)", _
-        "Psi label x (ft)", "z (ft)", "Psi (ft2/day)")
+        "Psi label x (ft)", "z (ft)", "Psi (ft2/day)", "Water level x (ft)", "z (ft)")
     WriteBuffer wd, 1, eqX, eqZ, nEq
     WriteBuffer wd, 3, stX, stZ, nSt
     WriteBuffer wd, 5, wtX, wtZ, nWt
@@ -925,9 +1581,8 @@ Private Sub DrawFlowNetCore(ByVal ws As Worksheet)
     WriteBuffer wd, 15, lbX, lbZ, nLb
     For k = 1 To nLb: wd.Cells(1 + k, 17).Value = lbT(k): Next k
     WriteBuffer wd, 18, psX, psZ, nPs
+    WriteBuffer wd, 21, wlX, wlZ, nWl
     For k = 1 To nPs: wd.Cells(1 + k, 20).Value = psT(k): Next k
-
-    UpdateProfileChart ws, Nx
 
     '--- the chart ------------------------------------------------------------------
     On Error Resume Next
@@ -943,11 +1598,20 @@ Private Sub DrawFlowNetCore(ByVal ws As Worksheet)
         ch.SeriesCollection(1).Delete
     Loop
     nSeries = 0
-    If nSt > 0 Then AddXY ch, "Streamlines (labels: stream function, ft2/day; " & Format(dPsi, PsiFmt) & _
-        " per flow channel)", wd, 3, nSt, RGB(215, 48, 39), 1, msoLineSolid: nSeries = nSeries + 1
+    If nSt > 0 Then
+        If IsSub Then
+            AddXY ch, "Streamlines (labels: flow from the drain, ft2/day; " & Format(Abs(dPsi), PsiFmt) & _
+                " per flow channel)", wd, 3, nSt, RGB(215, 48, 39), 1, msoLineSolid
+        Else
+            AddXY ch, "Streamlines (labels: stream function, ft2/day; " & Format(Abs(dPsi), PsiFmt) & _
+                " per flow channel)", wd, 3, nSt, RGB(215, 48, 39), 1, msoLineSolid
+        End If
+        nSeries = nSeries + 1
+    End If
     If nEq > 0 Then AddXY ch, "Equipotentials (labels: head, ft)", wd, 1, nEq, RGB(31, 120, 180), 1, msoLineDash: nSeries = nSeries + 1
     AddXY ch, "Water table", wd, 5, nWt, RGB(0, 0, 0), 1.75, msoLineSolid: nSeries = nSeries + 1
     AddXY ch, "Drain", wd, 7, nDr, RGB(64, 64, 64), 2.5, msoLineSolid: nSeries = nSeries + 1
+    If nWl > 0 Then AddXY ch, "Water level held at the drains", wd, 21, nWl, RGB(0, 112, 192), 2.5, msoLineSolid: nSeries = nSeries + 1
     AddXY ch, "Impermeable layer", wd, 9, nBs, RGB(0, 0, 0), 2.5, msoLineSolid: nSeries = nSeries + 1
     AddXY ch, "Ground surface", wd, 11, nGd, RGB(140, 81, 10), 1.5, msoLineLongDash: nSeries = nSeries + 1
     If nLy > 0 Then AddXY ch, "Layer boundaries", wd, 13, nLy, RGB(150, 150, 150), 0.75, msoLineRoundDot: nSeries = nSeries + 1
@@ -969,8 +1633,13 @@ Private Sub DrawFlowNetCore(ByVal ws As Worksheet)
     End If
     ch.DisplayBlanksAs = xlNotPlotted
     ch.HasTitle = True
-    ch.ChartTitle.Text = "Flow net: " & nDrops & " equal head drops, " & nChan & _
-                         " equal flow channels (vertical exaggeration " & Exag & "x)"
+    If IsSub Then
+        ch.ChartTitle.Text = "Subirrigation flow net: " & nDrops & " equal head drops, " & nChan & _
+                             " equal flow channels (vertical exaggeration " & Exag & "x)"
+    Else
+        ch.ChartTitle.Text = "Flow net: " & nDrops & " equal head drops, " & nChan & _
+                             " equal flow channels (vertical exaggeration " & Exag & "x)"
+    End If
     ch.ChartTitle.Font.Size = 11
     ch.HasLegend = True
     ch.Legend.Position = xlLegendPositionBottom
@@ -996,6 +1665,7 @@ Private Sub DrawFlowNetCore(ByVal ws As Worksheet)
     Err.Clear
     On Error GoTo 0
     SizePlotArea ch, PW, PH
+    UpdateProfileChart ws, Nx, IsSub          ' the water-table chart, last (secondary)
     ' report the exaggeration actually drawn (Excel may round the plot area)
     On Error Resume Next
     ActualExag = (ch.PlotArea.InsideHeight / Ground) / (ch.PlotArea.InsideWidth / (S - xMin))
@@ -1157,12 +1827,16 @@ End Sub
 ' edges; ambiguous (saddle) cells are split using the cell-centre value.
 ' The segments are joined into polylines through their shared edges and
 ' appended to the buffer, each followed by a gap.  topX/topZ return the
-' highest point on the contour (topZ = -1 if the level does not occur).
+' highest point on the contour (topZ = -1 if the level does not occur) and
+' leftX/leftZ the point nearest the midpoint (smallest x) - for a streamline,
+' where it meets the water table, since water moves toward the drain in
+' drainage and away from it in subirrigation.
 '==============================================================================
 Private Sub ContourLevel(ByRef F() As Double, ByRef Ok() As Boolean, ByRef x() As Double, ByRef z() As Double, _
                          ByVal Nx As Long, ByVal Nz As Long, ByVal lev As Double, _
                          ByRef bx() As Variant, ByRef bz() As Variant, ByRef n As Long, _
-                         ByRef topX As Double, ByRef topZ As Double)
+                         ByRef topX As Double, ByRef topZ As Double, _
+                         ByRef leftX As Double, ByRef leftZ As Double)
     Dim NH As Long, NE As Long, nSeg As Long, maxSeg As Long
     Dim ex() As Double, ez() As Double, segA() As Long, segB() As Long
     Dim eSeg1() As Long, eSeg2() As Long, used() As Boolean
@@ -1172,7 +1846,7 @@ Private Sub ContourLevel(ByRef F() As Double, ByRef Ok() As Boolean, ByRef x() A
     Dim eB As Long, eR As Long, eT As Long, eL As Long
     Dim cross(1 To 4) As Long, nc As Long
 
-    topZ = -1
+    topZ = -1: leftX = 1E+30: leftZ = -1
     NH = (Nx - 1) * Nz                       ' horizontal edges (i,j)-(i+1,j)
     NE = NH + Nx * (Nz - 1)                  ' plus vertical edges (i,j)-(i,j+1)
     maxSeg = 2 * (Nx - 1) * (Nz - 1) + 1
@@ -1236,12 +1910,14 @@ Private Sub ContourLevel(ByRef F() As Double, ByRef Ok() As Boolean, ByRef x() A
             ' walk forward from there, emitting points
             PushPt bx, bz, n, ex(e), ez(e)
             If ez(e) > topZ Then topZ = ez(e): topX = ex(e)
+            If ex(e) < leftX Then leftX = ex(e): leftZ = ez(e)
             guard = 0
             Do
                 used(sg) = True
                 e2 = OtherEdge(segA, segB, sg, e)
                 PushPt bx, bz, n, ex(e2), ez(e2)
                 If ez(e2) > topZ Then topZ = ez(e2): topX = ex(e2)
+                If ex(e2) < leftX Then leftX = ex(e2): leftZ = ez(e2)
                 nxt = OtherSeg(eSeg1, eSeg2, e2, sg)
                 If nxt = 0 Then Exit Do
                 If used(nxt) Then Exit Do
@@ -1519,12 +2195,14 @@ End Function
 '                   water-table elevation Y (on the water table H = z), so
 '                   the head near the surface follows the water table
 '                   smoothly instead of stepping from column to column.
-'   IsHead = False: (stream function) raster nodes inside the drain are
-'                   blank, and a dry column contributes nothing.
+'   IsHead = False: (stream function) raster nodes inside the drain (at or
+'                   below WaterLevel: drain level for drainage, the held
+'                   water level for subirrigation) are blank, and a dry
+'                   column contributes nothing.
 Private Sub ResampleToRaster(ByRef F() As Double, ByRef Valid() As Boolean, ByRef x() As Double, _
                              ByRef Y() As Double, ByRef z() As Double, ByVal Nx As Long, ByVal Nz As Long, _
                              ByVal nR As Long, ByVal dxr As Double, ByVal S As Double, ByVal D As Double, _
-                             ByVal r0 As Double, ByVal IsHead As Boolean, _
+                             ByVal r0 As Double, ByVal WaterLevel As Double, ByVal IsHead As Boolean, _
                              ByRef FR() As Double, ByRef VR() As Boolean)
     Dim ir As Long, j As Long, lo As Long, hi As Long
     Dim xx As Double, t As Double, Yr As Double
@@ -1545,7 +2223,7 @@ Private Sub ResampleToRaster(ByRef F() As Double, ByRef Valid() As Boolean, ByRe
                     If Not vLo Then fLo = Y(lo): vLo = True
                     If Not vHi Then fHi = Y(hi): vHi = True
                 End If
-                If (Not IsHead) And ((xx - S) ^ 2 + (z(j) - D) ^ 2 <= r0 * r0) And (z(j) <= D + 0.000000001) Then
+                If (Not IsHead) And ((xx - S) ^ 2 + (z(j) - D) ^ 2 <= r0 * r0) And (z(j) <= WaterLevel + 0.000000001) Then
                     ' inside the drain: leave the stream function blank
                 ElseIf vLo And vHi Then
                     FR(ir, j) = (1 - t) * fLo + t * fHi: VR(ir, j) = True
