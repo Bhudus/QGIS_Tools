@@ -46,3 +46,18 @@ jobs:
             git pull --rebase origin main
             git push origin HEAD:main
           fi
+      - name: Rebuild the QGIS plugin repository file
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 .github/scripts/build_plugins_xml.py
+          git add plugins.xml
+          if git diff --cached --quiet; then
+            echo "plugins.xml unchanged"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Rebuild plugins.xml from the latest releases"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
