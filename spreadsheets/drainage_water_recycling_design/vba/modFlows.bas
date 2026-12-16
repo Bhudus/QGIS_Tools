@@ -240,12 +240,14 @@ Public Function LoadWeather(ByVal raiPath As String, ByVal temPath As String) As
      Exit Function
   End If
   calc = Application.Calculation
+  Application.EnableEvents = False
   Application.Calculation = xlCalculationManual
   ws.Range("C" & FIRST_ROW).Resize(MAX_DAYS, 2).Value = w
   ws.Range("D4").Value = "in/day"
   ws.Range("FlowSource").Value = CStr(ws.Range("FlowSource").Value) & "; weather from " & Mid$(raiPath, InStrRev(raiPath, "\") + 1)
   Application.Calculation = calc
-  Application.Calculate
+  Application.EnableEvents = True
+  AutoUpdate
   If miss > 0 Then MsgBox "The weather files have no rain or temperature for " & Format$(miss, "#,##0") & " of the " & Format$(n, "#,##0") & " days of drain flow. Those days count as dry, with no crop use.", vbExclamation, "Weather"
   LoadWeather = True
 End Function
@@ -300,6 +302,7 @@ Public Function LoadPltFile(ByVal f As String) As Boolean
      Exit Function
   End If
   Set ws = Worksheets("Flows")
+  Application.EnableEvents = False
   Application.Calculation = xlCalculationManual
   ws.Range("B" & FIRST_ROW & ":D" & FIRST_ROW + MAX_DAYS - 1).ClearContents
   ws.Range("B" & FIRST_ROW).Resize(n, 1).Value = q
@@ -309,6 +312,7 @@ Public Function LoadPltFile(ByVal f As String) As Boolean
   Sheets("DMData").Range("PltPath").Value = f
   Application.Calculation = calc
   Application.Calculate
+  Application.EnableEvents = True
   If extra Then MsgBox "The file has more than 41 years. The first " & MAX_DAYS & " days were used.", vbInformation, "DRAINMOD"
   LoadPltFile = True
 End Function
@@ -450,6 +454,7 @@ Public Sub LoadSite()
   If MsgBox("Replace the areas, reservoir and soil on Main, and the site values on Settings, with those of " & site & "?", vbYesNo + vbQuestion, "Load Site") <> vbYes Then Exit Sub
   keys = Array("drained_ac", "irrigated_ac", "surface_ac", "depth_ft", "side_slope", "awc_in_in", "ratio", "water_up_ft", "earthwork_cuyd", "storage_acft", "inlet_ft", "lift_ft")
   cells_ = Array("Acres", "IrrigAc", "SurfAc", "WaterD", "SideZ", "AvailW", "LenRatio", "WaterUp", "EarthIn", "EarthRef", "InletFt", "LiftFt")
+  Application.EnableEvents = False
   For i = 0 To UBound(keys)
      c = SiteColumn(CStr(keys(i)))
      v = Empty
@@ -463,6 +468,8 @@ Public Sub LoadSite()
   Next i
   c = SiteColumn("liner")
   If c > 0 Then If LCase$(Trim$(CStr(s.Cells(r, c).Value))) = "likely" Then Sheets("Settings").Range("LinerYN").Value = "Yes"
+  Application.EnableEvents = True
+  AutoUpdate
   If skipped <> "" Then MsgBox "The plugin gave no value for these, so they were not changed:" & skipped, vbInformation, "Load Site"
 End Sub
 

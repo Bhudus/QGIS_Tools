@@ -1,6 +1,6 @@
 # Drainage Water Recycling Design
 
-**Workbook:** `Drainage_Water_Recycling.xlsm` · Version 1 ·
+**Workbook:** `Drainage_Water_Recycling.xlsm` · Version 1.1 ·
 [download zip](https://github.com/Bhudus/QGIS_Tools/raw/main/spreadsheets/drainage_water_recycling_design/drainage_water_recycling_design.zip)
 
 Sizes a reservoir that stores tile drainage and returns it to the crop as irrigation. From daily drain
@@ -10,9 +10,8 @@ soils, to make the daily values.
 
 ## Needs
 
-* Excel. The calculations are formulas and work with macros off.
-* Windows Excel with macros enabled, for the buttons: DRAINMOD runs, reading files, trying sizes and the
-  Word report.
+* Windows Excel with macros enabled. The daily water balance, DRAINMOD runs, reading files, trying sizes
+  and the Word report are macros.
 * DRAINMOD (`dmhydro.exe`, free from
   [NC State University](https://bae.ncsu.edu/agricultural-water-management/drainmod/download/)) and
   internet access, only for making new flows.
@@ -38,11 +37,12 @@ The layout follows [Bioreactor Sizing](../bioreactor_sizing/) and
 | **Sites** | The CSV of the [Drainage Water Recycling](../../drainage_water_recycling/) QGIS plugin |
 | **Report** | The design report, to print or export to Word |
 | **Guide** | Steps, method, limits and references |
-| **Balance**, **Crop Curves** | The daily calculation |
+| **Balance**, **Crop Curves** | The daily steps, written by **Update Daily Balance**, and the crop coefficient for each day |
 
 ## Use
 
-Blue numbers are inputs.
+Blue numbers are inputs. The results follow each change. If Main says *Out of date*, click **Update
+Results**.
 
 1. Type the areas, reservoir, irrigation, soil and crop on **Main**. Or click **Import Plugin CSV** on
    **Sites**, pick the site on **Main** and click **Load Site**.
@@ -92,4 +92,6 @@ separate, simpler calculation and has not been compared with it.
 
 ## Versions
 
+* **1.1** – The daily balance runs in a macro. It was about 360,000 linked formulas that Excel recalculated
+  on opening and after every change. The results are the same.
 * **1** – First version.
