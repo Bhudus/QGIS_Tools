@@ -1,6 +1,6 @@
 # Saturated Buffer Design
 
-**Workbook:** `Saturated_Buffer_Design.xlsm` · Version 3 ·
+**Workbook:** `Saturated_Buffer_Design.xlsm` · Version 3.1 ·
 [download zip](https://github.com/Bhudus/QGIS_Tools/raw/main/spreadsheets/saturated_buffer_design/saturated_buffer_design.zip)
 
 Designs a saturated buffer for a tile outlet after NRCS Conservation Practice Standard 604, and
@@ -91,6 +91,8 @@ as removed. Measure the conductivity on site before final design.
 
 ## Versions
 
+* **3.1** – Fixed: the nitrate load was zero and the load reduction #DIV/0! in Excel, because the nitrate
+  cell was named NO3, which Excel reads as a cell address. This affected every earlier version.
 * **3** – The look of Bioreactor Sizing: title banner, Main sheet with a picture of the buffer, Settings,
   Process and the numbered report, with export to Word. The calculations are unchanged.
 * **2.1** – Fixed: the Locate from Map button had no macro behind it.

@@ -373,7 +373,7 @@ Public Sub LoadSite()
   End If
   If MsgBox("Replace the values on Main, and the buffer site values on Settings, with those of " & site & "?", vbYesNo + vbQuestion, "Load Site") <> vbYes Then Exit Sub
   keys = Array("drained_ac", "coef_in_day", "length_ft", "width_ft", "k_ft_day", "restr_ft", "wt_ft", "drop_ft", "porosity", "lambda_day", "no3_mg_l", "max_bank_ft", "om_pct", "structures")
-  cells_ = Array("Acres", "Coef", "bufL", "bufW", "bufK", "Restr", "WTd", "Drop", "Por", "Lam", "NO3", "Bank", "OMp", "Nstr")
+  cells_ = Array("Acres", "Coef", "bufL", "bufW", "bufK", "Restr", "WTd", "Drop", "Por", "Lam", "NitrateN", "Bank", "OMp", "Nstr")
   For i = 0 To UBound(keys)
      c = 0
      For n = 1 To 40
