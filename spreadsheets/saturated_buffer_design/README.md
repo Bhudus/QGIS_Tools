@@ -1,6 +1,6 @@
 # Saturated Buffer Design
 
-**Workbook:** `Saturated_Buffer_Design.xlsm` · Version 2 ·
+**Workbook:** `Saturated_Buffer_Design.xlsm` · Version 2.1 ·
 [download zip](https://github.com/Bhudus/QGIS_Tools/raw/main/spreadsheets/saturated_buffer_design/saturated_buffer_design.zip)
 
 Designs a saturated buffer for a tile outlet after NRCS Conservation Practice Standard 604, and
@@ -85,6 +85,7 @@ as removed. Measure the conductivity on site before final design.
 
 ## Versions
 
+* **2.1** – Fixed: the Locate from Map button had no macro behind it.
 * **2** – New Flow File sheet: runs DRAINMOD for a field, as Bioreactor Sizing does. Reads `.plt` files and
   takes monthly soil temperatures from `.ost` files. The workbook now has macros.
 * **1** – First version.

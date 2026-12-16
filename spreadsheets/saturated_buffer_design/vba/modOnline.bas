@@ -1120,6 +1120,152 @@ Private Function NV(ByVal nm As String) As Double
     NV = ThisWorkbook.Names(nm).RefersToRange.Cells(1, 1).Value
 End Function
 
+'-------------------------------------------------- Locate from Map -----
+' Button "Locate from Map" (New Flow File, below Generate Daily Flow Files): opens a map in
+' the web browser (as in the County Simulations workbook); the user zooms,
+' clicks the field and presses "Use this point", which puts the location on
+' the clipboard. The state, county and site latitude/longitude are then set
+' from that point, and the soil becomes SSURGO at the site.
+Private Sub WriteLocateMap(ByVal path As String, ByVal token As String, ByVal lat0 As Double, ByVal lon0 As Double, ByVal z0 As Integer)
+    Dim f As Integer
+    f = FreeFile
+    Open path For Output As #f
+    Print #f, "<!DOCTYPE html>"
+    Print #f, "<html><head><meta charset=""utf-8""><title>DRAINMOD - Locate from map</title>"
+    Print #f, "<meta name=""viewport"" content=""width=device-width, initial-scale=1"">"
+    Print #f, "<link rel=""stylesheet"" href=""https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"">"
+    Print #f, "<script src=""https://unpkg.com/leaflet@1.9.4/dist/leaflet.js""></script>"
+    Print #f, "<style>"
+    Print #f, "html,body{height:100%;margin:0;font-family:Segoe UI,Arial,sans-serif}"
+    Print #f, "#map{position:absolute;top:0;bottom:0;left:0;right:0}"
+    Print #f, "#panel{position:absolute;top:10px;left:54px;z-index:1000;background:#fff;padding:10px 12px;border-radius:6px;box-shadow:0 1px 6px rgba(0,0,0,.35);max-width:370px;font-size:13px}"
+    Print #f, "#panel b{font-size:15px}"
+    Print #f, "#coords{font-family:Consolas,monospace;margin:8px 0}"
+    Print #f, "button{font-size:13px;padding:5px 10px;cursor:pointer}"
+    Print #f, "#use{background:#1F4E79;color:#fff;border:0;border-radius:4px}"
+    Print #f, "#use:disabled{background:#9aa5b1;cursor:default}"
+    Print #f, "#msg{color:#0a6b0a;margin-top:6px;font-weight:600}"
+    Print #f, "#find{width:220px;padding:4px}"
+    Print #f, ".note{margin-top:6px;color:#555}"
+    Print #f, "</style></head><body>"
+    Print #f, "<div id=""map""></div>"
+    Print #f, "<div id=""panel""><b>DRAINMOD: locate the site</b>"
+    Print #f, "<div class=""note"">Zoom in and click the field. Then click <i>Use this point</i> and return to Excel.</div>"
+    Print #f, "<div style=""margin-top:8px""><input id=""find"" placeholder=""Find a place, e.g. Champaign, IL""> <button id=""go"">Find</button></div>"
+    Print #f, "<div id=""coords"">No point selected</div>"
+    Print #f, "<button id=""use"" disabled>Use this point</button>"
+    Print #f, "<div id=""msg""></div>"
+    Print #f, "<div class=""note"">Layers (top right): streets or aerial imagery; soil map units (SSURGO) appear when zoomed in.</div></div>"
+    Print #f, "<script>"
+    Print #f, "var TOKEN='" & token & "', LAT0=" & NumStr(lat0, 5) & ", LON0=" & NumStr(lon0, 5) & ", Z0=" & z0 & ";"
+    Print #f, "var map=L.map('map').setView([LAT0,LON0],Z0);"
+    Print #f, "var esri='https://server.arcgisonline.com/ArcGIS/rest/services/';"
+    Print #f, "var streets=L.tileLayer(esri+'World_Street_Map/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Tiles &copy; Esri, HERE, Garmin, USGS, NGA, EPA, USDA, NPS'}).addTo(map);"
+    Print #f, "var imgBase=L.tileLayer(esri+'World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imagery &copy; Esri, Maxar, Earthstar Geographics'});"
+    Print #f, "var imgLabels=L.tileLayer(esri+'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',{maxZoom:19});"
+    Print #f, "var img=L.layerGroup([imgBase,imgLabels]);"
+    Print #f, "var soils=L.tileLayer.wms('https://SDMDataAccess.sc.egov.usda.gov/Spatial/SDM.wms',{layers:'mapunitpoly',format:'image/png',transparent:true,minZoom:12,attribution:'USDA-NRCS SSURGO'}).addTo(map);"
+    Print #f, "L.control.layers({'Streets':streets,'Aerial imagery':img},{'Soil map units':soils}).addTo(map);"
+    Print #f, "var mk=null,pt=null;"
+    Print #f, "map.on('click',function(e){pt=e.latlng;if(mk){mk.setLatLng(pt);}else{mk=L.marker(pt).addTo(map);}"
+    Print #f, "document.getElementById('coords').textContent='Latitude '+pt.lat.toFixed(5)+', Longitude '+pt.lng.toFixed(5);"
+    Print #f, "document.getElementById('use').disabled=false;document.getElementById('msg').textContent='';});"
+    Print #f, "function copyText(t){if(navigator.clipboard&&window.isSecureContext){return navigator.clipboard.writeText(t);}"
+    Print #f, "return new Promise(function(res,rej){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();"
+    Print #f, "try{if(document.execCommand('copy')){res();}else{rej();}}catch(x){rej(x);}document.body.removeChild(a);});}"
+    Print #f, "document.getElementById('use').onclick=function(){if(!pt){return;}"
+    Print #f, "var t='DRAINMOD_POINT '+TOKEN+' '+pt.lat.toFixed(6)+','+pt.lng.toFixed(6);"
+    Print #f, "copyText(t).then(function(){document.getElementById('msg').textContent='Location copied. Return to Excel and click OK.';},"
+    Print #f, "function(){document.getElementById('msg').textContent='Could not copy automatically. In Excel click OK, then type: '+pt.lat.toFixed(6)+', '+pt.lng.toFixed(6);});};"
+    Print #f, "function findPlace(){var q=document.getElementById('find').value;if(!q){return;}"
+    Print #f, "fetch('https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&maxLocations=1&countryCode=USA&SingleLine='+encodeURIComponent(q))"
+    Print #f, ".then(function(r){return r.json();}).then(function(j){if(j.candidates&&j.candidates.length){var c=j.candidates[0].location;map.setView([c.y,c.x],13);}else{alert('Place not found');}})"
+    Print #f, ".catch(function(){alert('Place search is not available');});}"
+    Print #f, "document.getElementById('go').onclick=findPlace;"
+    Print #f, "document.getElementById('find').onkeydown=function(e){if(e.key==='Enter'){findPlace();}};"
+    Print #f, "</script></body></html>"
+    Close #f
+End Sub
+
+Public Sub LocateFromMap()
+    Dim lat0 As Double, lon0 As Double, z0 As Integer, token As String, path As String
+    Dim txt As String, lat As Double, lon As Double, ans As VbMsgBoxResult, a As Variant, b As Variant
+
+    On Error GoTo Failed
+    a = Sheets("New Flow File").Range("SiteLat").Value
+    b = Sheets("New Flow File").Range("SiteLon").Value
+    If IsNumeric(a) And IsNumeric(b) And Not IsEmpty(a) And Not IsEmpty(b) Then
+        lat0 = a: lon0 = b: z0 = 11
+    Else
+        lat0 = 42: lon0 = -91: z0 = 5
+    End If
+    Randomize
+    token = CStr(Int(Rnd * 900000) + 100000)
+    path = OnlineFolder() & "map\"
+    EnsureFolder path
+    path = path & "locate.html"
+    WriteLocateMap path, token, lat0, lon0, z0
+    ThisWorkbook.FollowHyperlink path
+
+    Do
+        ans = MsgBox("A map has opened in your web browser." & vbLf & vbLf & _
+            "1. Zoom in and click the field (use 'Find a place' or the aerial imagery layer if helpful)." & vbLf & _
+            "2. Click 'Use this point' on the map." & vbLf & _
+            "3. Come back here and click OK." & vbLf & vbLf & _
+            "The state, county and site latitude/longitude will be set from that point, " & _
+            "and the soil will be the SSURGO soil at the point.", _
+            vbOKCancel + vbInformation, "Locate from Map")
+        If ans = vbCancel Then Exit Sub
+        txt = ClipboardText()
+        If ParseMapPoint(txt, token, lat, lon) Then Exit Do
+        txt = InputBox("No location from the map was found on the clipboard." & vbLf & vbLf & _
+            "Click 'Use this point' on the map and press OK again, or type the location here as" & vbLf & _
+            "latitude, longitude   (for example 40.1123, -88.2410):", "Locate from Map")
+        If Trim$(txt) <> "" Then
+            If ParseMapPoint("DRAINMOD_POINT " & token & " " & txt, token, lat, lon) Then Exit Do
+            MsgBox "Could not read '" & txt & "' as latitude, longitude.", vbExclamation, "Locate from Map"
+        End If
+    Loop
+
+    ApplyMapLocation lat, lon
+    Exit Sub
+Failed:
+    gLocating = False
+    Application.EnableEvents = True
+    Application.StatusBar = False
+    Application.Cursor = xlDefault
+    MsgBox "Locate from Map failed: " & Err.Description, vbExclamation, "Locate from Map"
+End Sub
+
+Private Function ClipboardText() As String
+    Dim d As Object
+    On Error Resume Next
+    Set d = GetObject("New:{1C3B4210-F441-11CE-B9EA-00AA006B1A69}")
+    d.GetFromClipboard
+    ClipboardText = d.GetText
+    If ClipboardText = "" Then ClipboardText = CreateObject("htmlfile").parentWindow.clipboardData.GetData("text")
+    On Error GoTo 0
+End Function
+
+' "DRAINMOD_POINT <token> lat,lon" -> lat, lon (token must match this map)
+Private Function ParseMapPoint(ByVal txt As String, ByVal token As String, ByRef lat As Double, ByRef lon As Double) As Boolean
+    Dim p As Long, s As String, parts() As String
+    p = InStr(txt, "DRAINMOD_POINT " & token & " ")
+    If p = 0 Then Exit Function
+    s = Trim$(Mid$(txt, p + Len("DRAINMOD_POINT " & token & " ")))
+    s = Replace(s, ";", ",")
+    If InStr(s, ",") = 0 Then s = Replace(Application.WorksheetFunction.Trim(s), " ", ",")
+    parts = Split(s, ",")
+    If UBound(parts) < 1 Then Exit Function
+    If Not IsNumeric(Val(parts(0))) Or Trim$(parts(0)) = "" Or Trim$(parts(1)) = "" Then Exit Function
+    lat = Val(Trim$(parts(0))): lon = Val(Trim$(parts(1)))
+    If lon > 0 And lat < 0 Then
+        Dim t As Double
+        t = lat: lat = lon: lon = t
+    End If
+    ParseMapPoint = (lat > 14 And lat < 72 And lon > -180 And lon < -52)
+End Function
+
 Private Function FipsToState(ByVal fips As String) As String
     Select Case fips
         Case "17": FipsToState = "Illinois"
