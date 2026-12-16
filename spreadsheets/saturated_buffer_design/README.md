@@ -1,12 +1,12 @@
 # Saturated Buffer Design
 
-**Workbook:** `Saturated_Buffer_Design.xlsm` · Version 2.1 ·
+**Workbook:** `Saturated_Buffer_Design.xlsm` · Version 3 ·
 [download zip](https://github.com/Bhudus/QGIS_Tools/raw/main/spreadsheets/saturated_buffer_design/saturated_buffer_design.zip)
 
 Designs a saturated buffer for a tile outlet after NRCS Conservation Practice Standard 604, and
 estimates the nitrate it removes from daily drain flows. It can run DRAINMOD for the field, with
 Daymet weather and SSURGO soils, to make those flows. The design is worksheet formulas; macros are
-used only to make new flows and to read `.plt` files.
+used to make new flows, read `.plt` files, load a site, run the buttons and export the report.
 
 ## Needs
 
@@ -20,33 +20,40 @@ Windows blocks macros in downloaded files: see *Opening a downloaded workbook* i
 
 ## Sheets
 
+The layout follows [Bioreactor Sizing](../bioreactor_sizing/).
+
 | Sheet | What it does |
 |---|---|
-| **Guide** | Steps, equations, limits and references |
-| **Sites** | Paste the CSV from the [Saturated Buffers](../../saturated_buffer/) QGIS plugin here (a made-up example is in place) |
-| **Design** | Inputs and results for one site: capacity, residence time, annual removal, low and high removal coefficients, pipe size, water over the boards, main backed up, and cost per pound of nitrate |
+| **Main** | The design on one screen: inputs, soil and nitrate properties, derived parameters and the load reduction, around a picture of the buffer |
+| **Settings** | Bank, control structure, monthly water table, nitrate and soil temperature, distribution pipe, costs, and low and high removal coefficients |
+| **Process** | The equations |
 | **New Flow File** | Runs DRAINMOD for a field and puts the daily drain flows on **Flows** |
 | **Flows** | Up to 41 years of daily drain flow, with the flow treated and nitrate removed each day |
 | **Width and Length** | Annual removal for 15 widths and 15 lengths, and the best width |
 | **Years** | Results for each year, wet and dry |
 | **Code 604** | Ten checks worked out from the design and nine to confirm on site |
-| **Report** | One page to print |
+| **Sites** | Paste the CSV from the [Saturated Buffers](../../saturated_buffer/) QGIS plugin here (a made-up example is in place) |
+| **Report** | The design report, to print or export to Word |
+| **Guide** | Steps, equations, limits and references |
 
 ## Use
 
-Yellow cells with blue text are inputs; green cells are results.
+Blue numbers are inputs.
 
-1. Paste the plugin's CSV at A5 of **Sites**, header row included, or skip this step.
-2. On **Design**, pick the site. Anything typed under *Your value* replaces the plugin's value.
-3. Get the daily drain flows on **Flows** in one of three ways:
-   * **New Flow File**, below, runs DRAINMOD.
-   * **Read a .plt file**, on **Flows**, reads a DRAINMOD daily output file.
-   * Set the first day and the unit, and paste one flow a day at B6. Clear old values below your last
-     day.
-4. Choose the width and length from **Width and Length**, and type them on **Design**.
-5. Answer the questions on **Code 604** and print **Report**.
+1. Type the drained area, buffer, soil and nitrate on **Main**. Or paste the plugin's CSV at A5 of
+   **Sites**, header row included, pick the site on **Main** and click **Load Site**. Loading a site
+   replaces the values on **Main** and the *Buffer Site* panel of **Settings**, so type measured values
+   afterwards.
+2. Check **Settings**.
+3. Get the daily drain flows in one of three ways:
+   * **Create new plt & ost files** opens New Flow File, below, which runs DRAINMOD.
+   * **Read existing plt & ost files** reads a DRAINMOD daily output file.
+   * On **Flows**, set the first day and the unit, and paste one flow a day at B6. Clear old values
+     below your last day.
+4. Choose the width and length from **Width and Length**, and type them on **Main**.
+5. Answer the questions on **Code 604**, then click **View Report**.
 
-The example flows are the DRAINMOD record in the [Bioreactor Sizing](../bioreactor_sizing/) workbook.
+The example flows are the DRAINMOD record in the Bioreactor Sizing workbook.
 
 ## New Flow File
 
@@ -56,19 +63,18 @@ The sheet of the same name in [Bioreactor Sizing](../bioreactor_sizing/), for th
 have from Bioreactor Sizing or DRAINMOD Drainage Design). Install DRAINMOD and copy `dmhydro.exe` and
 `DMSOILP.EXE` into `C:\DDESIGN\Program`.
 
-1. Choose the state and county, type the latitude and longitude, or click **Locate from Map**. A change
+1. Click the state, choose the county, and type the latitude and longitude, or click **Locate from Map**. A change
    of county sets the site to the county's centroid.
 2. The soil is the dominant SSURGO soil at the site, or any soil in the state's list.
-3. Enter the drain depth and spacing, the crop, and whether the field has managed drainage. *Yes* opens
-   the weir schedule, for controlled drainage or subirrigation.
+3. Enter the drain depth and spacing, the crop, and whether the field has drainage water management. Its box
+   opens the weir schedule, for controlled drainage or subirrigation.
 4. Choose the years of Daymet weather (1980 on, up to 41 years), or your own `.RAI` and `.TEM` files.
 5. Click **Generate Daily Drain Flows**. The flows are saved as a `.plt` file and put on **Flows**. If
    DRAINMOD wrote soil temperatures (`.ost`), you are asked whether to use their monthly means on
-   **Design**.
+   **Settings**.
 
-Compared with Bioreactor Sizing, the state, county and crop are lists in cells instead of option
-buttons, and the weir schedule cannot follow the bioreactor's stoplogs. The weir here is in the field's
-drains; the boards of the saturated buffer are on **Design** and do not change the drain flow.
+The weir here is in the field's drains. The boards of the saturated buffer are set by the water table on
+**Main** and do not change the drain flow.
 
 ## Method
 
@@ -85,6 +91,8 @@ as removed. Measure the conductivity on site before final design.
 
 ## Versions
 
+* **3** – The look of Bioreactor Sizing: title banner, Main sheet with a picture of the buffer, Settings,
+  Process and the numbered report, with export to Word. The calculations are unchanged.
 * **2.1** – Fixed: the Locate from Map button had no macro behind it.
 * **2** – New Flow File sheet: runs DRAINMOD for a field, as Bioreactor Sizing does. Reads `.plt` files and
   takes monthly soil temperatures from `.ost` files. The workbook now has macros.

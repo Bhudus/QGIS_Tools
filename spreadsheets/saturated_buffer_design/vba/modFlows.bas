@@ -93,7 +93,7 @@ Public Sub GenerateFlows()
             "and are on the Flows sheet.", vbInformation, "DRAINMOD"
   End If
   UseSoilTemperatures CStr(PltFile)
-  Worksheets("Design").Activate
+  Worksheets("Main").Activate
   Exit Sub
 
 Failed:
@@ -125,7 +125,7 @@ Private Function CheckInputs() As Boolean
   CheckInputs = (msg = "")
 End Function
 
-' Button "Read a .plt file" on the Flows sheet
+' Button "Read existing plt & ost files" on Main, and "Read a .plt file" on Flows
 Public Sub ReadPltFile()
   Dim f As String, startAt As String
   startAt = CStr(Sheets("DMData").Range("PltPath").Value)
@@ -183,22 +183,22 @@ Public Function LoadPltFile(ByVal f As String) As Boolean
 End Function
 
 ' Offers the mean monthly soil temperatures of DRAINMOD's .ost file, at the middle
-' of the saturated soil below the pipe, for the soil temperatures on Design.
+' of the saturated soil below the pipe, for the soil temperatures on Settings.
 Private Sub UseSoilTemperatures(ByVal pltPath As String)
   Dim ost As String, t(1 To 12) As Double, depthCm As Double, m As Integer, s As String
   If InStrRev(pltPath, ".") = 0 Then Exit Sub
   ost = Left$(pltPath, InStrRev(pltPath, ".")) & "ost"
   If Not FileHasData(ost) Then Exit Sub
-  depthCm = 30.48 * (Sheets("Design").Range("WTd").Value + Sheets("Design").Range("Restr").Value) / 2
+  depthCm = 30.48 * (Sheets("Main").Range("WTd").Value + Sheets("Main").Range("Restr").Value) / 2
   If Not MonthlySoilTemp(ost, depthCm, t) Then Exit Sub
   For m = 1 To 12
      s = s & Format$(DateSerial(2001, m, 1), "mmm") & " " & NumStr(t(m), 1) & IIf(m = 6, vbLf, "   ")
   Next m
   If MsgBox("DRAINMOD also simulated the soil temperature. Use its monthly means at " & NumStr(depthCm / 30.48, 1) & _
-            " ft, the middle of the saturated soil, for the soil temperatures on Design (deg C)?" & vbLf & vbLf & s, _
+            " ft, the middle of the saturated soil, for the soil temperatures on Settings (deg C)?" & vbLf & vbLf & s, _
             vbYesNo + vbQuestion, "Soil temperature") = vbYes Then
      For m = 1 To 12
-        Sheets("Design").Range("C" & 34 + m).Value = Round(t(m), 1)
+        Sheets("Settings").Range("SoilTemps").Cells(m, 1).Value = Round(t(m), 1)
      Next m
   End If
 End Sub
@@ -266,7 +266,7 @@ Public Sub CountyChanged()
 End Sub
 
 Public Sub ShowManagedDrainage()
-  Sheets(NFF).Columns("F:L").EntireColumn.Hidden = (Sheets(NFF).Range("IntWTMFlag").Value = 0)
+  Sheets(NFF).Columns("I:O").EntireColumn.Hidden = (Sheets(NFF).Range("IntWTMFlag").Value = 0)
 End Sub
 
 Public Sub PickRainfallFile()
@@ -303,4 +303,93 @@ Public Sub UpdateSoilList()
   Else
      UpdateIllinoisHydricSoils
   End If
+End Sub
+
+'------------------------------------------------------- moving about ------
+Public Sub OpenNewFlowFile()
+  GoToSheet NFF
+End Sub
+
+Public Sub OpenReport()
+  Application.Calculate
+  GoToSheet "Report"
+End Sub
+
+Public Sub OpenCode604()
+  GoToSheet "Code 604"
+End Sub
+
+Public Sub OpenSettings()
+  GoToSheet "Settings"
+End Sub
+
+Public Sub ReturnToMain()
+  GoToSheet "Main"
+End Sub
+
+Public Sub GoToSheet(ByVal nm As String)
+  Worksheets(nm).Visible = xlSheetVisible
+  Worksheets(nm).Activate
+  On Error Resume Next
+  ActiveWindow.ScrollRow = 1
+  ActiveWindow.ScrollColumn = 1
+End Sub
+
+'------------------------------------------------------- pictures of buttons
+' A click on a state, a crop or the drainage water management box. The button's
+' name ends in the choice: "state_North Dakota", "crop_Continuous Corn".
+Public Sub PickState()
+  ChooseState Mid$(CStr(Application.Caller), 7)
+End Sub
+
+Public Sub ChooseState(ByVal st As String)
+  If Sheets(NFF).Range("StateChoice").Value <> st Then Sheets(NFF).Range("StateChoice").Value = st
+End Sub
+
+Public Sub PickCrop()
+  Sheets(NFF).Range("CropChoice").Value = Mid$(CStr(Application.Caller), 6)
+End Sub
+
+Public Sub ToggleManaged()
+  Dim r As Range
+  Set r = Sheets(NFF).Range("ManagedChoice")
+  If r.Value = "Yes" Then r.Value = "No" Else r.Value = "Yes"
+End Sub
+
+'------------------------------------------------------- QGIS plugin site ---
+' Button "Load Site": the values of the chosen site on the Sites sheet (the CSV
+' of the Saturated Buffers plugin) replace those on Main and Settings.
+Public Sub LoadSite()
+  Dim s As Worksheet, r As Long, i As Long, c As Long, keys As Variant, cells_ As Variant, site As String
+  Dim n As Long, skipped As String, v As Variant
+  Set s = Worksheets("Sites")
+  site = Trim$(CStr(Sheets("Main").Range("SiteName").Value))
+  For i = 6 To 105
+     If site <> "" And CStr(s.Cells(i, 1).Value) = site Then r = i: Exit For
+  Next i
+  If r = 0 Then
+     MsgBox "Choose a site in the box above. Its values come from the Sites sheet, where the CSV of the Saturated Buffers QGIS plugin is pasted.", vbInformation, "Load Site"
+     Exit Sub
+  End If
+  If MsgBox("Replace the values on Main, and the buffer site values on Settings, with those of " & site & "?", vbYesNo + vbQuestion, "Load Site") <> vbYes Then Exit Sub
+  keys = Array("drained_ac", "coef_in_day", "length_ft", "width_ft", "k_ft_day", "restr_ft", "wt_ft", "drop_ft", "porosity", "lambda_day", "no3_mg_l", "max_bank_ft", "om_pct", "structures")
+  cells_ = Array("Acres", "Coef", "bufL", "bufW", "bufK", "Restr", "WTd", "Drop", "Por", "Lam", "NO3", "Bank", "OMp", "Nstr")
+  For i = 0 To UBound(keys)
+     c = 0
+     For n = 1 To 40
+        If LCase$(Trim$(CStr(s.Cells(5, n).Value))) = keys(i) Then c = n: Exit For
+     Next n
+     v = Empty
+     If c > 0 Then v = s.Cells(r, c).Value
+     If IsNumeric(v) And Not IsEmpty(v) Then
+        If i <= 10 Then
+           Sheets("Main").Range(cells_(i)).Value = v
+        Else
+           Sheets("Settings").Range(cells_(i)).Value = v
+        End If
+     Else
+        skipped = skipped & vbLf & keys(i)
+     End If
+  Next i
+  If skipped <> "" Then MsgBox "The plugin gave no value for these, so they were not changed:" & skipped, vbInformation, "Load Site"
 End Sub

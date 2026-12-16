@@ -1,6 +1,7 @@
 Attribute VB_Name = "modOnline"
 ' Carried over from Bioreactor_Sizing.xlsm (Module2). Changed: ApplyMapLocation and
-' SiteLabels set cells instead of form controls, and WTmanagement has no stoplog schedule.
+' SiteLabels set cells instead of form controls, WTmanagement has no stoplog schedule, and
+' ExportReportToWord has this workbook's titles and report rows.
 '==========================================================================
 ' ONLINE WEATHER DATA AND MANAGED DRAINAGE (from County_Simulations.xlsm)
 '   Observed weather: Daymet single-pixel API (ORNL DAAC), 1980 onward.
@@ -1119,6 +1120,96 @@ End Function
 Private Function NV(ByVal nm As String) As Double
     NV = ThisWorkbook.Names(nm).RefersToRange.Cells(1, 1).Value
 End Function
+
+'------------------------------------------------------ Report to Word ----
+' "Export report to Word" button on the Report sheet: copies the report tables
+' (as Word tables), the charts (as pictures) and the references into a new
+' Word document and saves it as .docx. Without Word, offers a PDF instead.
+Public Sub ExportReportToWord()
+    Dim ws As Worksheet, f As Variant, wd As Object, doc As Object, co As ChartObject
+    Dim n As Long, sh As Object, wMax As Single, defName As String
+    Set ws = Worksheets("Report")
+    Application.Calculate
+    defName = "Saturated_Buffer_Report_" & Format$(Date, "yyyy-mm-dd") & ".docx"
+    If ThisWorkbook.Path <> "" Then defName = ThisWorkbook.Path & "\" & defName
+    f = Application.GetSaveAsFilename(defName, "Word document (*.docx), *.docx", , "Export the report to Word")
+    If VarType(f) = vbBoolean Then Exit Sub
+    On Error Resume Next
+    Set wd = CreateObject("Word.Application")
+    On Error GoTo Failed
+    If wd Is Nothing Then
+        If MsgBox("Microsoft Word was not found on this computer. Save the report as a PDF instead?", _
+                  vbYesNo + vbQuestion, "Export report") = vbYes Then
+            f = Left$(f, InStrRev(f, ".")) & "pdf"
+            ws.ExportAsFixedFormat 0, f            ' xlTypePDF
+            MsgBox "The report was saved as" & vbLf & f, vbInformation, "Export report"
+        End If
+        Exit Sub
+    End If
+    Application.StatusBar = "Exporting the report to Word ..."
+    Set doc = wd.Documents.Add
+    With doc.PageSetup
+        .LeftMargin = 36: .RightMargin = 36: .TopMargin = 50: .BottomMargin = 50
+    End With
+    wMax = doc.PageSetup.PageWidth - doc.PageSetup.LeftMargin - doc.PageSetup.RightMargin
+    doc.Sections(1).Headers(1).Range.Text = "Saturated Buffer Design"
+    doc.Sections(1).Footers(1).Range.Text = "Saturated Buffer Sizing, University of Illinois ABE - " & ThisWorkbook.Name
+
+    ' tables: sections 1 to 7
+    PasteReportRange wd, doc, ws.Range("A1:J45"), wMax
+    wd.Selection.EndKey 6                          ' wdStory
+    wd.Selection.InsertBreak 7                     ' wdPageBreak
+
+    ' charts, as pictures
+    wd.Selection.TypeText "Charts"
+    wd.Selection.TypeParagraph
+    For Each co In ws.ChartObjects
+        co.CopyPicture 1, -4147                    ' xlScreen, xlPicture
+        DoEvents
+        wd.Selection.EndKey 6
+        wd.Selection.Paste
+        n = doc.InlineShapes.Count
+        If n > 0 Then
+            Set sh = doc.InlineShapes(n)
+            sh.LockAspectRatio = True
+            If sh.Width > wMax Then sh.Width = wMax
+        End If
+        wd.Selection.EndKey 6
+        wd.Selection.TypeParagraph
+    Next co
+
+    ' references
+    PasteReportRange wd, doc, ws.Range("A82:J85"), wMax
+
+    doc.SaveAs2 CStr(f), 16                        ' wdFormatDocumentDefault (.docx)
+    Application.CutCopyMode = False
+    Application.StatusBar = False
+    wd.Visible = True
+    wd.Activate
+    MsgBox "The report was saved as" & vbLf & f, vbInformation, "Export report"
+    Exit Sub
+Failed:
+    Application.CutCopyMode = False
+    Application.StatusBar = False
+    MsgBox "The report could not be exported to Word: " & Err.Description, vbExclamation, "Export report"
+    If Not wd Is Nothing Then wd.Visible = True
+End Sub
+
+Private Sub PasteReportRange(ByVal wd As Object, ByVal doc As Object, ByVal rng As Range, ByVal wMax As Single)
+    Dim t As Object
+    rng.Copy
+    DoEvents
+    wd.Selection.EndKey 6                          ' wdStory
+    wd.Selection.PasteExcelTable False, False, False
+    Application.CutCopyMode = False
+    If doc.Tables.Count > 0 Then
+        Set t = doc.Tables(doc.Tables.Count)
+        t.AutoFitBehavior 2                        ' wdAutoFitWindow
+        t.Rows.AllowBreakAcrossPages = False
+    End If
+    wd.Selection.EndKey 6
+    wd.Selection.TypeParagraph
+End Sub
 
 '-------------------------------------------------- Locate from Map -----
 ' Button "Locate from Map" (New Flow File, below Generate Daily Flow Files): opens a map in
