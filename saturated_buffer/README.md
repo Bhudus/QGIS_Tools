@@ -13,7 +13,7 @@ workbook, takes the sites from here and works out the annual nitrate removed fro
 
 ## Install
 
-1. Download [`saturated_buffer.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/saturated_buffer/saturated_buffer.zip).
+1. Download [`saturated_buffer.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/saturated_buffer-v0.1.0/saturated_buffer.zip).
 2. In QGIS: **Plugins ▸ Manage and Install Plugins ▸ Install from ZIP**, then pick the zip. Tick
    *Show also experimental plugins* under Settings if QGIS hides it.
 

@@ -1,7 +1,7 @@
 # Saturated Buffer Design
 
 **Workbook:** `Saturated_Buffer_Design.xlsm` · Version 3.2 ·
-[download zip](https://github.com/Bhudus/QGIS_Tools/raw/main/spreadsheets/saturated_buffer_design/saturated_buffer_design.zip)
+[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/saturated_buffer_design-v3.2/saturated_buffer_design.zip)
 
 Designs a saturated buffer for a tile outlet after NRCS Conservation Practice Standard 604, and
 estimates the nitrate it removes from daily drain flows. It can run DRAINMOD for the field, with
