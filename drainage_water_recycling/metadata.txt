@@ -1,0 +1,22 @@
+[general]
+name=Drainage Water Recycling
+qgisMinimumVersion=3.22
+description=Finds places near tile outlets for a reservoir that stores drainage water for irrigation, shapes it, and gives its storage, earthwork and inlet lift.
+about=For each tile outlet, from a drainage network or a point layer, the tool tries rectangular reservoirs over the land around it, sets each at the level where the soil dug out makes the embankment (or lower where the bank would be too high), and ranks the places by the cost of earthwork, inlet pipe and tile to move. It keeps out of the areas you give and checks the ground slope, the soils (SSURGO: seepage, bedrock, seasonal water table, flooding, available water) and whether the water stands high enough to make an embankment pond under NRCS Code 378. Outputs: sites, reservoirs, inlet pipes, a stage and storage table, an HTML report, and a CSV for the Drainage Water Recycling Design workbook, which sizes the reservoir from daily flows. A screen for planning; borings, seepage, wetlands and permits must be checked on site.
+version=0.1.0
+author=Richard Cooke
+email=raccooke@gmail.com
+
+tracker=https://github.com/Bhudus/QGIS_Tools/issues
+repository=https://github.com/Bhudus/QGIS_Tools
+homepage=https://bhudus.github.io/QGIS_Tools/
+
+changelog=0.1.0 - First version: reservoir siting and shaping for drainage water recycling, with a CSV for the Drainage Water Recycling Design workbook.
+
+tags=drainage,tile,subsurface drainage,drainage water recycling,reservoir,pond,irrigation,earthwork,nitrate,conservation drainage,NRCS 436
+category=Vector
+icon=icon.png
+hasProcessingProvider=yes
+experimental=True
+deprecated=False
+server=False
