@@ -1,0 +1,22 @@
+[general]
+name=Saturated Buffers
+qgisMinimumVersion=3.22
+description=Finds where saturated buffers fit along ditches and streams below tile outlets, lays out the distribution pipe, and estimates the flow and nitrate each would treat.
+about=For each tile outlet, from a drainage network or a point layer, the tool takes cross sections of the ditch or stream bank from the DEM and rates each one against NRCS Code 604: bank height, organic matter, sand or gravel layers, the restrictive layer, and head toward the channel. Soils come from SSURGO or typed values. It lays the distribution pipe along the usable bank, splits it where the ground needs a new water level, and gives the flow into the buffer, its share of the drainage system capacity, the residence time, the nitrate removed, the width that removes the most nitrate (McEachran et al., 2020), the pipe size, and the tile backed up by the raised water level. Outputs: sites, distribution pipes, buffer areas, bank stations, an HTML report, and a CSV for the Saturated Buffer Design workbook. A screen for planning; confirm soils and bank stability on site.
+version=0.1.0
+author=Richard Cooke
+email=raccooke@gmail.com
+
+tracker=https://github.com/Bhudus/QGIS_Tools/issues
+repository=https://github.com/Bhudus/QGIS_Tools
+homepage=https://bhudus.github.io/QGIS_Tools/
+
+changelog=0.1.0 - First version: saturated buffer siting and layout along ditches and streams, with a CSV for the Saturated Buffer Design workbook.
+
+tags=drainage,tile,subsurface drainage,saturated buffer,riparian buffer,nitrate,water quality,conservation drainage,NRCS 604
+category=Vector
+icon=icon.png
+hasProcessingProvider=yes
+experimental=True
+deprecated=False
+server=False
