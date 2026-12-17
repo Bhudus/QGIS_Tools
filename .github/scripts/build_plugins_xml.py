@@ -11,6 +11,7 @@ Run it after release_downloads.py, which attaches every zip to a release. Each
   - the download is the release whose notes carry that zip's sha256
   - a plugin marked deprecated in its folder is deprecated here too, even when
     its zip was made before that
+  - a plugin named in .github/plugins_in_testing.txt is left out
 
 If any plugin cannot be listed correctly nothing is written, so the last good
 plugins.xml stays in place, and the run fails with the reason.
@@ -37,6 +38,7 @@ from release_downloads import REPO, all_releases, sha256, tool_zips  # noqa: E40
 OWNER, NAME = REPO.split("/")
 PAGES = f"https://{OWNER.lower()}.github.io/{NAME}"
 OUT = "plugins.xml"
+TESTING = ".github/plugins_in_testing.txt"
 REQUIRED = ("name", "version", "description", "author", "qgisMinimumVersion")
 # plugins.xml element <- metadata.txt key
 FIELDS = (
@@ -64,6 +66,14 @@ def is_true(value):
 def xml_safe(text):
     """Drop the control characters XML does not allow."""
     return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f￾￿]", "", text)
+
+
+def in_testing():
+    """Folder names of the plugins to leave out for now."""
+    if not os.path.exists(TESTING):
+        return set()
+    with open(TESTING, encoding="utf-8") as f:
+        return {n for n in (line.split("#")[0].strip() for line in f) if n}
 
 
 def plugin_zips():
@@ -130,7 +140,13 @@ def entry(tool, path, releases):
 def build(releases):
     """(list of elements sorted by name, list of errors, list of warnings)."""
     els, errors, warnings = [], [], []
-    for tool, path in plugin_zips():
+    zips, held = plugin_zips(), in_testing()
+    for name in sorted(held - {tool for tool, _ in zips}):
+        warnings.append(f"{name} in {TESTING} is not a plugin folder here")
+    for tool, path in zips:
+        if tool in held:
+            print(f"{tool}: left out, in testing")
+            continue
         try:
             el, warn = entry(tool, path, releases)
             els.append(el)

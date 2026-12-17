@@ -978,28 +978,6 @@ Requires the PDAL command-line program (for example from the OSGeo4W installer).
     <experimental>True</experimental>
     <deprecated>False</deprecated>
   </pyqgis_plugin>
-  <pyqgis_plugin name="Wetland Screen" version="0.2.0">
-    <description>Screens fields for wetland, stream and floodplain issues before drainage design, from National Wetlands Inventory wetlands, SSURGO hydric soils, NHD streams and ditches, FEMA flood zones and your own certified wetland determinations, with lateral effect setbacks and a planned tile check, a High / Moderate / Low rating, reasons, next steps and a printable report.</description>
-    <about>For the "Drainage needed?" step of drainage design, in the lower 48 states. For each field it downloads, from public web services, National Wetlands Inventory wetlands, SSURGO soil map units with their hydric percentage (Soil Data Access), NHD large-scale flowlines and FEMA National Flood Hazard Layer zones, and overlays them with the field and a search distance around it, together with an optional layer of your own NRCS certified wetland determination polygons. Each field is rated High (mapped wetland in the field), Moderate (hydric soils, nearby wetlands, streams or ditches, floodplain or floodway) or Low, with the reasons, next steps (AD-1026 and certified wetland determination, Section 404, floodplain permits) and the features found, in a styled layer set and a printable HTML report. This is a screen of public maps, not a wetland determination. Uses only QGIS.</about>
-    <version>0.2.0</version>
-    <qgis_minimum_version>3.34</qgis_minimum_version>
-    <author_name>Richard Cooke</author_name>
-    <author_email>raccooke@gmail.com</author_email>
-    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
-    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
-    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
-    <category>Vector</category>
-    <tags>wetlands,lateral effect,setback,nwi,hydric soils,ssurgo,swampbuster,wetland determination,nhd,fema,floodplain,compliance,drainage,permits</tags>
-    <changelog>0.2.0 - Lateral effect setbacks around the wetlands to keep (NEH 650 Chapter 19 with SSURGO and Rosetta, NRCS organic soil table, optional state setback table) and a planned tile check (in wetland, within setback, clear), with new layers and report sections.
-0.1.0 - First release: NWI, hydric soil, NHD and FEMA screen with optional determination layer, rating, next steps and HTML report; settings kept while the project is open.</changelog>
-    <icon>https://bhudus.github.io/QGIS_Tools/wetland_screen/icon.png</icon>
-    <file_name>wetland_screen.zip</file_name>
-    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/wetland_screen-v0.2.0/wetland_screen.zip</download_url>
-    <create_date>2026-12-04T19:07:06Z</create_date>
-    <update_date>2026-12-04T19:07:06Z</update_date>
-    <experimental>True</experimental>
-    <deprecated>False</deprecated>
-  </pyqgis_plugin>
   <pyqgis_plugin name="Yield Compare" version="0.5.1">
     <description>Statistically compare crop yields from two or more yield-monitor point layers, allowing for spatial autocorrelation, and test whether yield drops midway between tile drains.</description>
     <about>Choose two or more (up to 8) point layers (e.g. yield-monitor shapefiles) with a yield column and, ideally, the harvest pass column. Reports descriptive, non-parametric and robust statistics, normality tests and exceedance values, and tests whether the fields have equal means, medians, variances and histograms, with the difference in mean yield and its 95% confidence interval; with three or more fields, tests across all fields plus pairwise comparisons adjusted for the number of pairs (Holm). Every test allows for spatial autocorrelation (a variogram-based correlation model with harvest-pass effects), so p-values are honest for yield-monitor data. Yield vs distance to tile: with a tile network (e.g. from Illini Subsurface Drain Layout), compares yield over the tile with yield midway between laterals, in distance bands across the drain spacing, and beyond the reach of the tile. Optional least-squares and reweighted regression of yield against another column, with slope tests. Colours both layers by yield. Includes sample data (Load sample fields): two synthetic fields with known answers, and four real drained strips (2019 corn) with their tile network, location masked. Opens from Vector → Tile Drainage → Compare Field Yields. Started as a port of the University of Illinois VB6 Yield Statistics program.</about>
