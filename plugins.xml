@@ -1,0 +1,1030 @@
+<?xml version='1.0' encoding='utf-8'?>
+<plugins>
+  <pyqgis_plugin name="As-Built Check" version="0.1.0">
+    <description>Compares the tile as logged during installation (RTK) with the design network: off-grade tile, bellies, flat or reversed grade, depth and unlogged stretches; and writes the as-built network for the other drainage tools. Or checks the as-built on its own, with no design, for bellies, reverse grade, depth and gaps.</description>
+    <about>Reads an installation log (RTK points, or logged runs as lines) with the tile elevation, or a reference such as the GPS antenna less an offset, and the design Drainage Network from the Illini layout and design tools. Each logged point is matched to its design line and compared at the same station: deviation from the design tile, water held in bellies (sags), grade over a moving window (judged against the log's own scatter), depth below the ground (from a DEM or the design ground), and stretches with no logged point. Every check is also made on the design tile, so faults of the installation are told from issues already in the design. Writes the as-built points, a per-line check and the as-built network: the design network with the logged tile elevation at its vertices (optionally the logged positions), its invert, grade and depth fields updated, and the capacity at the as-built grade.</about>
+    <version>0.1.0</version>
+    <qgis_minimum_version>3.22</qgis_minimum_version>
+    <author_name>Richard Cooke and Anamelechi Falasy</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Vector</category>
+    <tags>drainage,tile,subsurface drainage,as-built,rtk,installation,grade,quality control</tags>
+    <changelog>0.1.0 - First version: as-built check of an installation log against the design network, with an as-built network output; or of the as-built on its own (logged points by run, logged runs or a network), with no design.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/as_built/icon.png</icon>
+    <file_name>as_built.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/as_built-v0.1.0/as_built.zip</download_url>
+    <create_date>2026-12-01T15:36:14Z</create_date>
+    <update_date>2026-12-01T15:36:14Z</update_date>
+    <experimental>False</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Boundary Contours" version="1.5.0">
+    <description>Contour lines from a DEM, optionally sink-filled and smoothed, limited to a boundary polygon, with index contours, a clipped DEM and a hillshade.</description>
+    <about>Works like Raster &gt; Extraction &gt; Contour, with more options. It can process only the part of the DEM inside a boundary polygon layer and clip the contours to it. It can contour a depression-filled DEM, with pits filled flat to their spill level, using a built-in Priority-Flood fill or SAGA Wang &amp; Liu. It can smooth the DEM (Gaussian) and/or the lines (Chaikin). It flags every Nth contour as an index contour (INDEX/TYPE fields), with optional automatic styling and labels. It can add the DEM clipped to the boundary and a hillshade map. The DEM is colored with the Depressions and Laylines schemes (Hypsometric green - yellow - brown by default), stretched to exaggerate elevation differences, with the hillshade blended over it. It remembers the last-run settings for each project. Available in the Processing Toolbox and under Raster &gt; Tile Drainage. Uses only QGIS, GDAL and numpy.</about>
+    <version>1.5.0</version>
+    <qgis_minimum_version>3.16</qgis_minimum_version>
+    <qgis_maximum_version>4.99</qgis_maximum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Raster</category>
+    <tags>contour,contours,index contour,dem,raster,boundary,clip,fill sinks,filled dem,smoothing,hillshade,clip dem,color ramp,tile drainage,drainage,terrain</tags>
+    <changelog>1.5.0 - DEM color schemes from Depressions and Laylines (Hypsometric green - yellow - brown by default, Greens, Tan / brown), stretched over the 2nd to 98th percentile, exaggerated (equal area per color) or linear; hillshade multiplied at 45%, multidirectional by default.
+1.4.0 - Options to add the DEM clipped to the boundary and a hillshade map (vertical exaggeration, sun direction, multidirectional), with a color ramp that exaggerates elevation differences, hillshade Multiply blending and tidy layer order.
+1.3.0 - First release: contours clipped to a boundary (selected features only, buffer, minimum length), index contours with automatic styling and labels, contours from a sink-filled DEM (built-in Priority-Flood or SAGA Wang &amp; Liu) with an optional Filled / smoothed DEM output, Gaussian DEM smoothing and Chaikin line smoothing, and last-run settings remembered per project.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/boundary_contours/icon.svg</icon>
+    <file_name>boundary_contours.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/boundary_contours-v1.5.0/boundary_contours.zip</download_url>
+    <create_date>2026-12-01T15:36:15Z</create_date>
+    <update_date>2026-12-06T16:04:20Z</update_date>
+    <experimental>False</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Crop History" version="0.1.0">
+    <description>Crop history and rotation of fields from the USDA NASS Cropland Data Layer (CDL), downloaded year by year from CropScape: main crop by year, crop sequence, rotation class, years in corn, soybeans, small grain and hay, a rotation map and the latest CDL.</description>
+    <about>For the background-information step of drainage design, and for the crop inputs of drainage return-on-investment and DRAINMOD studies. For one or more field boundaries in the lower 48 states, downloads the Cropland Data Layer for each year from the CropScape web service (cached locally) and reports, per field and year, the main crop, its share of the field, the second crop and every crop over 1%; and per field, the sequence of main crops, the rotation (corn-soybean, continuous corn, continuous soybean, corn-soybean-small grain, row crops with hay, hay or forage, other cropping, mostly non-cropland), the most common crop, years in each crop group, and flags for fields split between crops or rotations and years with no data. A rotation map shows the rotation of every CDL cell, and the latest CDL loads with its official colours. Uses only QGIS, GDAL and numpy.</about>
+    <version>0.1.0</version>
+    <qgis_minimum_version>3.34</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Analysis</category>
+    <tags>crops,cropland data layer,cdl,cropscape,nass,usda,rotation,crop history,land use,drainage,agriculture</tags>
+    <changelog>0.1.0 - First release: field crop history, crop sequences and rotation classes from the CDL, rotation map, latest CDL, download cache; settings kept while the project is open.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/crop_history/icon.png</icon>
+    <file_name>crop_history.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/crop_history-v0.1.0/crop_history.zip</download_url>
+    <create_date>2026-12-01T15:36:17Z</create_date>
+    <update_date>2026-12-01T15:36:17Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Depressions and Laylines" version="0.4.0">
+    <description>Depressions and laylines (flow channels) in a field from a LiDAR DEM, for subsurface drainage design.</description>
+    <about>For subsurface (tile) drainage design. From a field's bare-earth DEM (for example from the LiDAR Field DEM plugin):
+Depressions: depth = filled DEM - unfilled DEM; cells deeper than a set depth (default 0.75 ft) inside the field are mapped as polygons with area, maximum and mean depth, storage volume and pond level - candidate spots for surface inlets or extra laterals.
+Laylines: the flow channels within the field, routed downhill over the filled DEM, with Strahler order and contributing area - the natural routes for mains and submains.
+Contours: optional contour lines of the filled DEM (default 1 ft), with labeled index contours.
+Sinks are filled with the Wang &amp; Liu (2006) method when no filled DEM is given. Pure Python + NumPy; needs no SAGA or GRASS.</about>
+    <version>0.4.0</version>
+    <qgis_minimum_version>3.22</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Analysis</category>
+    <tags>drainage,tile drainage,subsurface drainage,depressions,laylines,flow,dem,LiDAR,agriculture,field,hydrology</tags>
+    <changelog>0.4.0 - Also listed under Raster → Tile Drainage with the other drainage tools (existing menu entry kept). Fixed "provider has been deleted" error when unloading or reinstalling.
+0.3.1 - When no filled DEM is supplied, the DEM filled here (Wang &amp; Liu) is saved and added to the map.
+0.3.0 - DEM color scheme choice: Hypsometric green-yellow-brown (default), Greens or Tan/brown, stretched over the field (2nd-98th percentile), with an optional multiplied hillshade (on by default). Darker contours.
+0.2.2 - Colors the DEM with the Greens color ramp (option, on by default).
+0.2.1 - Contours are drawn from the filled DEM.
+0.2.0 - Optional contours output (default 1 ft interval, labeled index contour every 5th), clipped to the field.
+0.1.0 - First release as a separate plugin (the tool started in LiDAR Field DEM 0.4.0): depressions deeper than 0.75 ft from filled - unfilled DEM; laylines = flow channels within the field.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/depressions_laylines/icon.svg</icon>
+    <file_name>depressions_laylines.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/depressions_laylines-v0.4.0/depressions_laylines.zip</download_url>
+    <create_date>2026-12-01T15:36:19Z</create_date>
+    <update_date>2026-12-01T15:36:19Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Design Reports" version="0.1.3">
+    <description>Writes the Illinois drainage system design report and subirrigation design report (Word) from their templates, filled from your design layers: site data, soil map, depth/spacing simulations, watershed, depressions and run-on areas, LiDAR topographic map with laylines, design information, system maps with pipe sizes, lengths and slopes, irrigated area, subirrigation zones and zonal overlay maps.</description>
+    <about>Two Processing tools, one per template (both templates ship with the plugin). They take the field boundary, the LiDAR DEM, the Illini Subsurface Drainage network, existing tile, the SSURGO drainage soil map (or Soil Data Access), Crop History, the StreamStats Delineator watershed, outlet and streams, the Depressions and Laylines outputs (or find depressions, run-on areas and laylines from the DEM themselves) and, for subirrigation, the Controlled Drainage Zones zones and structures. Each pipe is labeled with its size, length (nearest 10 ft) and slope (nearest 0.05 %); a pipe schedule and the component table follow the system map. Large fields are split into map sheets at the largest scale (1:3,600 drainage, 1:2,400 subirrigation, with the topographic map on the same sheets). The subirrigation report delineates the irrigated area by the half-spacing / third-of-recommended-spacing rule, labels each zone with acres and minimum elevation, checks that the drainage coefficient is at least the irrigation coefficient, and draws an overlay map per structure with the impacted area (limited to 1 ft above the control elevation when structures are more than 1 ft apart). Uses only QGIS.</about>
+    <version>0.1.3</version>
+    <qgis_minimum_version>3.34</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Analysis</category>
+    <tags>drainage,tile,subirrigation,design,report,controlled drainage,depressions,run-on,watershed,illinois,nrcs</tags>
+    <changelog>0.1.3 - Pipe summary table (total length by pipe size and material) after the components, now the default; the full pipe schedule, both or none can be chosen. Materials per pipe from a material field in the network when it has one.
+0.1.2 - Maximum pages for the system (tile) and topographic maps: fewer sheets at a smaller standard scale, with a warning when that is below the template's scale.
+0.1.1 - Toolbar button for the subirrigation report (with its own icon) next to the drainage one.
+0.1.0 - First release: drainage system design and subirrigation design reports from the Illinois templates; settings kept while the project is open.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/design_reports/icon.png</icon>
+    <file_name>design_reports.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/design_reports-v0.1.3/design_reports.zip</download_url>
+    <create_date>2026-12-01T15:36:21Z</create_date>
+    <update_date>2026-12-01T15:36:21Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Drain spacing recalculator" version="0.4.0">
+    <description>Recalculates drain and subirrigation spacings on a soil map from SSURGO or SoilGrids drainage soil map, for a new drain depth, coefficients and water table heights.</description>
+    <about>Companion to SSURGO drainage soil map and SoilGrids drainage soil map. Pick a soil map they made, enter a drain depth, drainage coefficient, mid-drain water table, impermeable layer depth or subirrigation water levels, and get a copy of the soil map with new drain and subirrigation spacings, their range from low and high Ksat, and the drain footage and cost for each soil. A field summary table gives two design spacings for the whole field: the one that needs the same total drain length, and the narrowest spacing among soils covering a set share of the field. Uses each soil's layer-by-layer Ksat (ksat_prof field), so no internet connection is needed. Run it again for each scenario.</about>
+    <version>0.4.0</version>
+    <qgis_minimum_version>3.22</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Vector</category>
+    <tags>drainage,drain spacing,subirrigation,hooghoudt,ssurgo,soilgrids,soil,agriculture,tile</tags>
+    <changelog>0.4.0 - "Color soils by" option: distinct soils (QGIS Greens ramp, the default), drainage class, drain spacing or texture above the drains.
+0.3.0 - New label option: drain depth / spacing (e.g. 3.5 ft / 70 ft).
+0.2.0 - Spacing ranges from low and high Ksat; drain footage and optional cost per soil; Field summary table with two design spacings for the field (equal drain length, and narrowest soil over a set share of the field).
+0.1.0 - First release: one scenario per run, US customary or metric units, Hooghoudt drain spacing with an optional mid-drain water table and inverse Hooghoudt subirrigation spacing, using each soil's ksat_prof field.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/drain_spacing_recalc/icon.png</icon>
+    <file_name>drain_spacing_recalc.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/drain_spacing_recalc-v0.4.0/drain_spacing_recalc.zip</download_url>
+    <create_date>2026-12-01T15:36:24Z</create_date>
+    <update_date>2026-12-06T20:48:56Z</update_date>
+    <experimental>False</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Drainage Intensity" version="0.2.0">
+    <description>Maps the drainage intensity of a designed tile network (in/day or mm/day) by the Hooghoudt or Kirkham equation, from each drain's depth, the local spacing between drains and the soil.</description>
+    <about>Takes the Drainage Network made by Illini Subsurface Drain Layout, Illini Subirrigation Layout or Illini Drainage System Design and maps, cell by cell, how fast its drains can remove water: by Hooghoudt's equation with the water table between the drains (van der Molen and Wesseling equivalent depth), or by Kirkham's equation for a ponded surface, as in DRAINMOD. The local spacing comes from the network itself (the distance from each drain to the drainage divide, or to the field edge), and the drain depth from its tile and ground elevations. The soil comes from a soil map such as the SSURGO or SoilGrids drainage soil maps (with the layer profile, the conductivities are worked out for each drain's own depth) or from uniform values. The raster is drawn in classes against a target drainage coefficient, and the log gives the field's mean and median intensity and the share below the target. Uses numpy and GDAL, which come with QGIS.</about>
+    <version>0.2.0</version>
+    <qgis_minimum_version>3.22</qgis_minimum_version>
+    <author_name>Richard Cooke and Anamelechi Falasy</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Analysis</category>
+    <tags>drainage,tile,subsurface drainage,hooghoudt,kirkham,drainmod,drainage intensity,soil</tags>
+    <changelog>0.2.0 - A second raster output, Drainage intensity values: the drainage intensity in each cell (in/day or mm/day), drawn on a continuous scale.
+0.1.0 - First version: Hooghoudt and Kirkham drainage intensity maps of a tile network, with local spacing from the network, drain depths from its Z and M values, and soil from a soil map or uniform values.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/drainage_intensity/icon.png</icon>
+    <file_name>drainage_intensity.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/drainage_intensity-v0.2.0/drainage_intensity.zip</download_url>
+    <create_date>2026-12-01T15:36:26Z</create_date>
+    <update_date>2026-12-01T15:36:26Z</update_date>
+    <experimental>False</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Drainage outlet" version="2.6.0">
+    <description>Traces the natural downhill path from a field boundary or drainage system outlet point to the nearest downstream stream within its StreamStats watershed, and optionally to a district drain or district tile.</description>
+    <about>Given drainage system outlet point(s) (tile outlets, culverts, ditch ends) or a field boundary and the USGS StreamStats watershed that contains them, the plugin fills depressions in a DEM, computes D8 flow directions and traces the steepest-descent path to the first stream (mapped NHD lines and/or DEM-derived channels). If a district drain line layer is given, it also traces a path from each start to the district drain: natural downhill flow where it gets there, otherwise a route along the lowest ground. A DEM can be supplied or downloaded from USGS 3DEP. Pure Python/NumPy/GDAL - no GRASS, SAGA or WhiteboxTools required.</about>
+    <version>2.6.0</version>
+    <qgis_minimum_version>3.16</qgis_minimum_version>
+    <qgis_maximum_version>3.99</qgis_maximum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Analysis</category>
+    <tags>hydrology,drainage,district drain,district tile,legal drain,tile drainage,outlet,streamstats,flow path,watershed,dem,agriculture</tags>
+    <changelog>2.6.0 - Optional district drain: second output with a path from each start to the district drain (natural flow, or routed over the lowest ground when flow misses it), with climb and max cut
+2.5.0 - Downloaded 3DEP DEM is saved as an output (feet in US mode)
+2.4.0 - Runs as a background task (status-bar progress and cancel); results load when finished
+2.3.0 - Single toolbar button opens the tool window directly (map-pick buttons removed; pick a point from inside the window)
+2.2.1 - Field mode: path always starts on the field boundary (fixes lines inside the field when a stream buffer overlaps it or flow re-enters a concave field)
+2.2.0 - Field boundary mode: finds the field's natural outlet automatically (no point needed); Pick field on map tool
+2.1.0 - Pick an outlet point on the map (toolbar map tool or point parameter)
+2.0.0 - Input is now drainage-system outlet point(s) instead of fields; optional snap to flow line; output keeps point attributes
+1.1.0 - Feet / US survey feet DEMs and US customary outputs (ft, acres, mi²)</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/drainage_outlet/icon.png</icon>
+    <file_name>drainage_outlet.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/drainage_outlet-v2.6.0/drainage_outlet.zip</download_url>
+    <create_date>2026-12-01T15:36:28Z</create_date>
+    <update_date>2026-12-01T15:36:28Z</update_date>
+    <experimental>False</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="DRAINMOD Climate-Scenario Weather Files" version="0.3.1">
+    <description>Creates DRAINMOD weather files (.RAI, .TEM) for future climate scenarios from downscaled CMIP6 data (NASA NEX-GDDP-CMIP6, LOCA2, or any NetCDF/THREDDS source).</description>
+    <about>Pick a location (or a point layer), choose GCMs and SSP scenarios, and the plugin extracts daily precipitation and maximum/minimum temperature for the grid cell, converts model calendars (no-leap, 360-day) to real dates, converts units, and writes ready-to-use DRAINMOD .RAI (hourly rainfall) and .TEM (daily Tmax/Tmin) files, identical to the output of DRAINMOD's weather utility, plus .wea text files, plus an optional Hargreaves PET (.PET) file and an ensemble summary. Sources: NASA NEX-GDDP-CMIP6 via the NCCS THREDDS NetCDF Subset Service (no download of full files), LOCA2 regional files from UCSD, local NetCDF files, or any THREDDS NCSS endpoint.</about>
+    <version>0.3.1</version>
+    <qgis_minimum_version>3.16</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Plugins</category>
+    <tags>drainmod,climate change,cmip6,loca2,nex-gddp,weather,precipitation,temperature,hydrology,drainage</tags>
+    <changelog>0.3.1 If QGIS cannot open a secure connection (e.g. "SSL handshake failed"), downloads are retried with Python's HTTPS client
+0.3.0 Writes DRAINMOD .PET files (daily Hargreaves PET)
+0.2.1 Option for Daymet-style leap years (add Dec 31 with 0 rain, Dec 30 temperatures)
+0.2.0 Writes native .RAI/.TEM files (writer from DRAINMOD_Weather_Files by Richard Cooke); station ID; Qt6 support
+0.1.0 First version</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/drainmod_climate/icon.png</icon>
+    <file_name>drainmod_climate.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_climate-v0.3.1/drainmod_climate.zip</download_url>
+    <create_date>2026-12-01T15:36:29Z</create_date>
+    <update_date>2026-12-01T15:36:29Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="DRAINMOD Soil File Builder" version="0.1.0">
+    <description>Click the map to build a DRAINMOD soil input (.soi) file from SSURGO data.</description>
+    <about>Queries USDA-NRCS Soil Data Access for the map unit at a clicked point, combines SSURGO horizons into at most five layers, estimates the soil water characteristic with the van Genuchten equation from texture (Rosetta or Carsel &amp; Parrish class averages, or the Rosetta 3 web service, optionally with the 33 and 1500 kPa water contents), and writes a DRAINMOD .soi file. Requires an internet connection.</about>
+    <version>0.1.0</version>
+    <qgis_minimum_version>3.16</qgis_minimum_version>
+    <qgis_maximum_version>4.99</qgis_maximum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Plugins</category>
+    <tags>drainmod,ssurgo,soil,hydrology,drainage,van genuchten</tags>
+    <changelog>0.1.0 First version</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/drainmod_soi/icon.svg</icon>
+    <file_name>drainmod_soi.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_soi-v0.1.0/drainmod_soi.zip</download_url>
+    <create_date>2026-12-01T15:36:31Z</create_date>
+    <update_date>2026-12-01T15:36:31Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="DRAINMOD_Weather_Files" version="2.0.1">
+    <description>Click a point on the map to download Daymet daily precipitation and min/max temperature and write DRAINMOD weather files (.RAI, .TEM).</description>
+    <about>Uses the ORNL DAAC Daymet Single Pixel Extraction API (North America, 1980 to present). For the clicked point it writes daily precipitation (mm) and Tmax/Tmin (deg C) as .wea text files, and converts them to DRAINMOD hourly rainfall (.RAI) and daily temperature (.TEM) files. Leap-year Dec 31 (omitted by Daymet) is filled with zero rainfall and Dec 30 temperatures. Requires internet access.</about>
+    <version>2.0.1</version>
+    <qgis_minimum_version>3.16</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Web</category>
+    <tags>daymet,drainmod,weather,climate,precipitation,temperature,drainage,hydrology</tags>
+    <changelog>2.0.1 If QGIS cannot open a secure connection to Daymet (e.g. "SSL handshake failed"), retries with Python's HTTPS client; clearer network error message</changelog>
+    <file_name>DRAINMOD_Weather_Files.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/DRAINMOD_Weather_Files-v2.0.1/DRAINMOD_Weather_Files.zip</download_url>
+    <create_date>2026-12-01T15:36:12Z</create_date>
+    <update_date>2026-12-01T15:36:12Z</update_date>
+    <experimental>False</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Existing Tile Finder" version="0.1.0">
+    <description>Finds old tile lines in aerial and drone imagery of a field, with their dominant directions and spacing, and georeferences and traces scanned paper tile maps.</description>
+    <about>For mapping the existing tile before new drainage design. Downloads NAIP imagery for a field (lower 48 states), or uses any aerial, drone or historical image. Removes the slow brightness changes across the field to bring out narrow stripes, runs line filters in 24 directions, traces the strongest lines and joins pieces that line up, and reports the line sets with their direction and spacing, for checking with a tile probe or locator. For old paper tile maps: places a scan over the field, fits it to links drawn from points on the scan to their true positions (Helmert, affine, 2nd order polynomial or thin plate spline, with link residuals), moves lines already digitized on the scan, and traces the tile lines of one colour into a line layer. Uses only QGIS (numpy and GDAL).</about>
+    <version>0.1.0</version>
+    <qgis_minimum_version>3.34</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Raster</category>
+    <tags>tile,drainage,subsurface drainage,existing tile,aerial imagery,naip,drone,georeferencing,scanned maps,line detection</tags>
+    <changelog>0.1.0 - First release: NAIP download, tile line finding in imagery with line sets, directions and spacing, and placing, fitting and tracing scanned tile maps.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/existing_tile_finder/icon.png</icon>
+    <file_name>existing_tile_finder.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/existing_tile_finder-v0.1.0/existing_tile_finder.zip</download_url>
+    <create_date>2026-12-05T15:49:02Z</create_date>
+    <update_date>2026-12-05T15:49:02Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Field Run-on" version="0.1.0">
+    <description>Maps the run-on areas of a field: the land outside it whose surface water flows into it, from the field boundary and a DEM of its watershed. Vector and raster maps with their areas, the inlets where the water enters, and smoothed polygon boundaries.</description>
+    <about>For tile and surface drainage design: run-on is extra water the field's surface inlets, waterways and outlet have to carry. Routes water by D8 steepest descent over the Wang &amp; Liu filled DEM (re-filled with a tiny gradient so flats and filled depressions drain to their spill point) and marks every cell outside the field whose flow path enters it. Splits the run-on by inlet (one area for each place water enters the field, with the inlet as a point and the acres it carries) or into connected areas. Outputs run-on polygons (optionally smoothed) with acres, hectares, share of the field and an open flag where the area reaches the edge of the DEM, a raster of each run-on cell's area, and the inlet points. Works with a StreamStats watershed and a LiDAR or 3DEP DEM; large DEMs are resampled for routing. Uses only QGIS, GDAL and numpy.</about>
+    <version>0.1.0</version>
+    <qgis_minimum_version>3.34</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Analysis</category>
+    <tags>drainage,run-on,runon,surface water,watershed,dem,lidar,flow routing,d8,tile drainage,surface inlet,waterway</tags>
+    <changelog>0.1.0 - First release: run-on areas by inlet or connected, vector (smoothed) and raster maps with areas, inlet points, open flag; settings kept while the project is open.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/field_runon/icon.png</icon>
+    <file_name>field_runon.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/field_runon-v0.1.0/field_runon.zip</download_url>
+    <create_date>2026-12-01T15:36:33Z</create_date>
+    <update_date>2026-12-01T15:36:33Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Flow Net" version="1.2">
+    <description>Builds a flow net (equipotentials and streamlines) from head and stream-function ASCII grids, with vertical exaggeration.</description>
+    <about>Reads the head and stream-function grids written by the Tile Flow Net Excel workbook (FreeSurface_Head.asc and FreeSurface_Psi.asc for drainage, Subirrigation_Head.asc and Subirrigation_Psi.asc for subirrigation: 2-D free-surface flow to and from parallel tile drains) and contours them into equipotentials (equal head drops) and streamlines (equal flow channels, or a square net from K), plus the outline of the saturated section and the drains. Vertical exaggeration (default 10), labelled heads, mirroring to show the full spacing from drain to drain, and an optional exaggerated head raster for shading. Runs from the Processing Toolbox (Flow net &gt; Groundwater) or the Plugins menu. Uses only QGIS (GDAL contouring).</about>
+    <version>1.2</version>
+    <qgis_minimum_version>3.16</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Analysis</category>
+    <tags>groundwater,flow net,drainage,tile,hydrogeology,contour,stream function,hooghoudt</tags>
+    <changelog>1.2 - Subirrigation grids from the Tile Flow Net workbook (v2): the stream function is negative there (flow away from the drain), and the streamlines are now spaced by its size in either direction.
+1.1 - Reads grids with a hole where the drain is (the stream function is blank inside the drain), so streamlines end at the drain; adds a Drain polygon layer.
+1.0 - First release: equipotentials, streamlines, section outline and exaggerated head raster from the head and stream-function grids.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/flownet/icon.svg</icon>
+    <file_name>flownet.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/flownet-v1.2/flownet.zip</download_url>
+    <create_date>2026-12-04T15:41:02Z</create_date>
+    <update_date>2026-12-13T01:08:12Z</update_date>
+    <experimental>False</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Illini Drainage System Design" version="3.0.4">
+    <description>Designs a complete subsurface tile drainage system in one run from drawn mains and submains (Illini Drainage Tools routines E-K), writing an Illini drainage network.</description>
+    <about>Runs, as a single Processing tool, the Illini Drainage Tools routines: e. Hydraulic Network Fixer, f. Network Flow-Path Generator, g. Tile Network Ordering, h. Network Elevation Exports, i. Network Flow Lengths, j. Tile Burying System and k. Network Pipe Sizing. No additional Processing providers (such as SAGA) are required.</about>
+    <version>3.0.4</version>
+    <qgis_minimum_version>3.16</qgis_minimum_version>
+    <author_name>Anamelechi FALASY &amp; Richard COOKE</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Analysis</category>
+    <tags>python, drainage, tile drainage, pipe sizing, network, burying, Strahler</tags>
+    <changelog>3.0.4 - Sizing: a pipe with no fall (sizing slope zero or negative, e.g. after an edit in Tile Profile) is sized as if laid at 0.1% and flagged 'no fall ... fix the grade', instead of being given 42 in, which the rule that a pipe never gets smaller downstream then carried to every pipe below it.
+3.0.3 - Shared layout engine kept in step with Illini Subsurface Drain Layout 0.23.2; designs of drawn networks are unchanged.
+3.0.2 - Sizing: no pipe is now sized smaller than a pipe draining into it (a short steep link near the outlet had sized smaller than the flatter pipe above); such links are flagged 'sized up to N in to match the pipe above', also with drainage coefficients by tile order.
+3.0.1 - Laterals: a drawn line that no other line drains into is now a lateral in the Drainage Network (it came out as a submain), drawn blue, with the log counting submains and laterals.
+3.0.0 - The design now uses the Illini Subsurface Drain Layout engine for steps G to K, and writes the same Drainage Network as the layout tool: lines from node to node with the tile (Z) and ground (M) elevation at every vertex and the layout's fields, ready for Tile Profile and the Tile Size Calculator (it replaces Network Pipe Sizings). New burying methods Minimum cover, Fewest grade breaks and Least cost besides Routine J, with the shortest run, largest change of grade at a break, cost of a grade break and excavation weight; new Outlet Invert Elevation and Bury from the Outlet Invert; DEM elevation units. Steps G to J remain available as intermediate layers.
+2.1.0 - Also listed under Raster → Tile Drainage with the other drainage tools (existing menu entry kept). Fixed "provider has been deleted" error when unloading or reinstalling.
+2.0.2 - New option "Lower the Outlet for Low Ground": junctions downstream of low-ground segments are deepened, and the outlet may go down to the Lower Tile Depth, so those segments keep the minimum grade; downstream segments always keep the minimum grade. Absolute Lower Tile Depth default is now 6 ft. A positive Offset Depth now lowers the outlet. Junctions are matched by vertex coordinates instead of ground elevation, and the outlet end is the end no other segment touches.
+2.0.1 - Tile Burying System (step J): tile can no longer be placed above the ground; each grade now starts from the buried tile at the downstream junction and is kept between the absolute upper and lower depths. OutSlope now uses each segment's own length. The offset moves the outlet and the whole network follows it. New BURY_CHECK field flags segments whose grade is outside the slope limits.
+2.0.0 - Renamed to Illini Drainage System Design. Step H (Network Elevation Exports) no longer needs SAGA: end point elevations and terrain profiles are sampled from the DEM directly. Fixed missing Point_ID in End Point Elevations.
+1.0.0 - First standalone release. Includes the fix for per-segment drainage coefficient and spacing in pipe sizing.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/illini_drainage_system_design/icon.svg</icon>
+    <file_name>illini_drainage_system_design.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/illini_drainage_system_design-v3.0.4/illini_drainage_system_design.zip</download_url>
+    <create_date>2026-12-01T15:36:35Z</create_date>
+    <update_date>2026-12-01T15:36:35Z</update_date>
+    <experimental>False</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Illini Main Tile Locator" version="0.7.0">
+    <description>Locates a subsurface (tile) drainage main from an outlet, a DEM and a field boundary, for laterals parallel or perpendicular to the contour lines.</description>
+    <about>Prompts for the outlet location (click on the map), the DEM and the field boundary, and finds the tile main that best serves laterals installed either parallel to the contour lines (across the slope) or perpendicular to them (down the slope). It traces the path a lateral would take from every part of the field, builds candidate mains from the outlet (low-ground thalweg, fall line, contour headers with or without following the field edge, straight mains on every bearing, and dog-legs along the low side then up the slope), and scores each by the drainable area whose laterals reach it with enough fall, within the maximum lateral length (by default the capacity of the lateral tile, from the maxLength routine) and without converging into a draw, less the cost of its length and of any length that cannot be buried within the depth and slope limits. The chosen main is buried with any of the burying methods of the Illini Subsurface Drain Layout plugin: Routine J (Tile Burying System of the Illini Drainage Tools, with optional constant slope, outlet offset and outlet lowering), Minimum cover, Fewest grade breaks or Least cost (with the shortest run, largest change of grade at a break, cost of a grade break and excavation weight), optionally from a fixed outlet invert. Outputs: a Candidate mains layer with the chosen main and the four best distinct runners-up, each with its served area, length, grade, depths and burying notes (select one to use as the Main line(s) input of the Illini Subsurface Drain Layout plugin). A curved chosen main can be smoothed or turned into straight sections of a minimum length, and the chosen main is also written in straight sections as a layer the Tile Profile plugin can read. Optionally adds submains to the chosen main, one at a time along the low ground, straight, or as contour headers, until the field is covered as far as the outlet allows. Uses only QGIS, GDAL and numpy. Terrain handling and the burying methods come from the Illini Subsurface Drain Layout plugin and the Illini Drainage Tools by Anamelechi Falasy and Richard Cooke, University of Illinois Urbana-Champaign (GPL v3).</about>
+    <version>0.7.0</version>
+    <qgis_minimum_version>3.34</qgis_minimum_version>
+    <author_name>Richard Cooke and Anamelechi Falasy</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Analysis</category>
+    <tags>drainage,tile,subsurface,agriculture,main,dem,contour,outlet,illini,burying</tags>
+    <changelog>0.7.0 - All the burying methods of Illini Subsurface Drain Layout: new Burying method setting with Routine J (default, unchanged), Minimum cover, Fewest grade breaks and Least cost, with the shortest run between grade breaks, largest change of grade at a break, cost of a grade break and excavation weight; new Routine J constant slope option; new Bury from the outlet invert setting for every method. With Fewest grade breaks or Least cost, candidates and submains are screened with Routine J, the best 15 candidates buried again and ranked with the chosen method, and the chosen main, runners-up, the main for Tile Profile and the network with its submains buried with it. Fix: a straight main that was trimmed kept every resampled point, so the Chosen main in straight sections layer gave it one section per point (e.g. 183 for a two-leg dog-leg); trimming now keeps the main's own corners and that layer keeps only the corners of a straight main.
+0.6.0 - New layer: the chosen main in straight sections, with tile (Z) and ground (M) at every corner and grade break and the Drainage network fields, so it opens in Tile Profile.
+0.5.0 - A curved chosen main can be smoothed, or turned into straight sections no shorter than a given length.
+0.4.0 - Also listed under Raster → Tile Drainage with the other drainage tools (existing menu entry kept).
+0.3.0 - Renamed Illini Main Tile Locator (folder illini_main_tile_locator; uninstall the old Main Tile Locator first). Maximum lateral length defaults to the capacity of a 4-inch tile on a 0.1% slope (maxLength routine, Table 6), with drainage intensity, diameter, slope and tile material adjustable; a fixed length or no limit can still be chosen.
+0.2.0 - Optional submains to cover the field; maximum lateral length back to 1320 ft by default; candidates labelled by rank.
+0.1.0 - First release: candidate mains for laterals parallel or perpendicular to the contours, lateral-coverage scoring, trimming and Routine J burying; outputs the chosen main with four distinct runners-up.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/illini_main_tile_locator/icon.png</icon>
+    <file_name>illini_main_tile_locator.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/illini_main_tile_locator-v0.7.0/illini_main_tile_locator.zip</download_url>
+    <create_date>2026-12-01T15:36:36Z</create_date>
+    <update_date>2026-12-01T15:36:36Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Illini Subirrigation Layout" version="0.5.3">
+    <description>Zonal subirrigation (controlled drainage) tile layout from a DEM, field boundary and outlet: every drainage subsystem is contained within its own elevation zone and held by its own control structure.</description>
+    <about>Cuts the field into zones (elevation bands one interval high, or zone polygons you supply, e.g. from the Water Management Zones plugin) and lays out a tile system in which each zone is one subsystem. Laterals stay inside their zone, keep a setback from every zone boundary and join only their own zone's collectors; a zone no collector reaches gets its own submain with an unperforated connector to a lower zone. Control structures are placed wherever a collector carries water out of a zone, with board (stop-log) elevations that hold the managed water table a set depth below each zone's low ground. Reports, per zone, the share of land with the water table within the control depth, the share of tile below the board, and the water supply rate. Tile burying with Routine J, Minimum cover, Fewest grade breaks, Least cost, or Level within zones (the tile of each zone near level below its board). The layout, tile burying and pipe sizing (Routine K, with the Strahler order of Routine G) are those of the Illini Subsurface Drain Layout plugin, ported from the Illini Drainage Tools by Anamelechi Falasy and Richard Cooke, University of Illinois Urbana-Champaign (GPL v3). Uses only QGIS, GDAL and numpy.</about>
+    <version>0.5.3</version>
+    <qgis_minimum_version>3.34</qgis_minimum_version>
+    <author_name>Richard Cooke and Anamelechi Falasy</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Analysis</category>
+    <tags>drainage,tile,subsurface,subirrigation,controlled drainage,drainage water management,zones,control structure,agriculture,layout,dem,illini</tags>
+    <changelog>0.5.3 - Sizing: a pipe with no fall (sizing slope zero or negative, e.g. after an edit in Tile Profile) is sized as if laid at 0.1% and flagged 'no fall ... fix the grade', instead of being given 42 in, which the rule that a pipe never gets smaller downstream then carried to every pipe below it.
+0.5.2 - Layout: laterals laid against the ground (following the contours to a collector uphill of them, so the tile could not fall) are turned round and their low end carried downhill to a collector or a draining lateral, flagged 'turned to drain downhill'; with the parallel pattern and laterals across the slope, where the main up the fall line from the outlet would climb out of a valley floor and leave the far side lower than it, the main follows the low ground instead, with a warning.
+0.5.1 - Sizing: no pipe is now sized smaller than a pipe draining into it (a short steep link near the outlet had sized smaller than the flatter pipe above); such links are flagged 'sized up to N in to match the pipe above'. Layout: a lateral whose trace stopped short on flat or rough ground, with no collector near, is carried on downhill to a collector or to a lateral that reaches one (flagged 'carried downhill'), and no lateral tees into one that does not drain; the warning now counts the laterals draining into an unconnected one.
+0.5.0 - New optional No-tile zones input: polygons (ponds, waterways, building sites, wetlands) cut out of the field like holes in the boundary; laterals keep the boundary setback from them, collectors go around them, and solid connectors are routed around them instead of across. New option Mains and submains may cross the no-tile zones (for grassed waterways): laterals stay out of the zones, the main and the solid connectors may run across them.
+0.4.0 - New Report units setting: the layout report (with its zone and structure tables) and the summary in the log in acres, feet and gpm (the default) or hectares, metres and L/s.
+0.3.0 - New lateral shape 8-point (Illini Subsurface Drain Layout engine 0.21.0): laterals bend with the terrain, every leg in one of the 8 compass directions.
+0.2.0 - Built on the Illini Subsurface Drain Layout engine 0.20.0: one drainage coefficient for every line (default 0.375 inch/day) with D_COEFF, DRAIN_SPACE and PIPE_TYPE fields; burying methods Routine J, Minimum cover, Fewest grade breaks and Least cost, with the shortest run and largest change of grade at a break; Bury from the outlet invert; layout problems only in flag. New burying method Level within zones: the tile of each zone near level and at or below the zone's board, with few grade breaks, so all of it can take water in from the structure.
+0.1.0 - First release. Zonal subirrigation layout built on the Illini Subsurface Drain Layout engine (0.15.1): elevation-band or supplied zones, laterals contained within their zone, zone submains and connectors, control structures at every zone exit with board elevations, per-zone water-table control, tile below the board and water supply, a Subirrigation zones layer, a Control structures layer and an optional Water-table status raster.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/illini_subirrigation_layout/icon.png</icon>
+    <file_name>illini_subirrigation_layout.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/illini_subirrigation_layout-v0.5.3/illini_subirrigation_layout.zip</download_url>
+    <create_date>2026-12-01T15:36:38Z</create_date>
+    <update_date>2026-12-01T15:36:38Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Illini Subsurface Drain Layout" version="0.23.3">
+    <description>Automated subsurface (tile) drainage layout, tile burying and pipe sizing from a DEM, field boundary, outlet and lateral spacing.</description>
+    <about>Lays out mains, submains and evenly spaced laterals running near parallel or near perpendicular to the field contours, in parallel/gridiron or herringbone patterns, around an automatically routed main or one you supply, with straight or contour-following laterals, as one connected network. Buries the tile with the scheme of Routine J (Tile Burying System) of the Illini Drainage Tools: from the outlet upstream, toward a target depth band, within minimum and maximum slopes and absolute depth limits, with optional constant slope, outlet offset and outlet lowering for low ground, or as shallow as the minimum cover allows, with the fewest grade breaks or at least cost, optionally from a fixed outlet invert. Sizes the pipes with Routine K (Network Pipe Sizing), using the Strahler tile order of Routine G. Writes the Routine J fields (ElevDepth1/2, BuryDepth1/2, InSlope, OutSlope, BURY_CHECK), the Routine K fields (TILE_ORDER, D_COEFF, D_AREA, CUM_SEG_FLOW, ACTUAL_SIZE, NOMINAL) and a line-ID layer (Surface Layout) for the Illini Drainage Tools, and optionally a raster of tile elevation and depth that highlights where the tile is outside the depth limits. Also imports LANDRAIN network (.NET) files as Illini networks. Uses only QGIS, GDAL and numpy. The burying and sizing schemes are ported from the Illini Drainage Tools by Anamelechi Falasy and Richard Cooke, University of Illinois Urbana-Champaign (GPL v3).</about>
+    <version>0.23.3</version>
+    <qgis_minimum_version>3.34</qgis_minimum_version>
+    <author_name>Richard Cooke and Anamelechi Falasy</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Analysis</category>
+    <tags>drainage,tile,subsurface,agriculture,layout,dem,contour,herringbone,illini,burying</tags>
+    <changelog>0.23.3 - Sizing: a pipe with no fall (sizing slope zero or negative, e.g. after an edit in Tile Profile) is sized as if laid at 0.1% and flagged 'no fall ... fix the grade', instead of being given 42 in, which the rule that a pipe never gets smaller downstream then carried to every pipe below it.
+0.23.2 - Layout: laterals laid against the ground (following the contours to a collector uphill of them, so the tile could not fall) are turned round and their low end carried downhill to a collector or a draining lateral, flagged 'turned to drain downhill'; with the parallel pattern and laterals across the slope, where the main up the fall line from the outlet would climb out of a valley floor and leave the far side lower than it, the main follows the low ground instead, with a warning.
+0.23.1 - Sizing: no pipe is now sized smaller than a pipe draining into it (a short steep link near the outlet had sized smaller than the flatter pipe above); such links are flagged 'sized up to N in to match the pipe above'. Layout: a lateral whose trace stopped short on flat or rough ground, with no collector near, is carried on downhill to a collector or to a lateral that reaches one (flagged 'carried downhill'), and no lateral tees into one that does not drain; the warning now counts the laterals draining into an unconnected one.
+0.23.0 - New optional No-tile zones input: polygons (ponds, waterways, building sites, wetlands) cut out of the field like holes in the boundary; laterals keep the boundary setback from them and mains and submains go around them. New option Mains and submains may cross the no-tile zones (for grassed waterways): laterals stay out of the zones, the main may run in them.
+0.22.0 - New Report units setting: the layout report and the summary in the log in acres and feet (the default) or hectares and metres, whatever the design units.
+0.21.0 - New lateral shape 8-point: laterals bend with the terrain like contour-following ones, but every leg runs in one of the 8 compass directions, the one nearest the contours, turning 45 degrees at a time and copying a neighbour's legs so the spacing holds.
+0.20.0 - New burying methods: Fewest grade breaks (each pipe as a chain of straight runs with as few grade breaks as possible, within the minimum cover, maximum depth and slope limits, closest to the target band) and Least cost (grade breaks balanced against distance from the target depth, with an optional excavation weight). Both take a shortest run between breaks and an optional largest change of grade at a break, for plows and laser grade control. New Bury from the outlet invert setting, for every burying method: the outlet tile is held at the outlet invert. Grade notes in BURY_CHECK are now drawn purple whatever their capitalization.
+0.19.0 - New Processing tool Import LANDRAIN network: reads a LANDRAIN .NET file and writes it as an Illini network (tile and ground elevations, pipe sizes, mains, submains and laterals, tile order and sizing fields), placed from the survey origin, so LANDRAIN designs can be checked in Tile Profile and sized and priced in the Tile Size Calculator.
+0.18.0 - Sizing uses one drainage coefficient for every line (default 0.375 inch/day), in D_COEFF, in place of the intensity options and per-order list; new DRAIN_SPACE and PIPE_TYPE fields. Use the Tile Size Calculator plugin for coefficients by tile order or by pipe.
+0.17.0 - New Burying method setting: Routine J (default) or Minimum cover, which buries the tile as shallow as the minimum cover and grade allow (the method of the retired Subsurface Drainage Layout plugin).
+0.16.0 - flag now holds layout problems only (outlet, connectors, unconnected laterals, pipe size); depth problems are in min_depth/max_depth, the Tile depth check layer and the log (which now also counts pipes with less than the minimum cover), and grade problems stay in BURY_CHECK.
+0.15.1 - Settings are saved each time the tool runs and reopen with it; Plugins → Illini Subsurface Drain Layout → Reset saved settings to defaults goes back to the plugin defaults.
+0.15.0 - New Sharpest bend setting (default 120 degrees between tile legs): sharper corners in laterals, connectors and generated mains are rounded, with junctions kept joined.
+0.14.1 - Fix: the Tile elevation raster now loads when written as a temporary output (QGIS was given a different temporary file name from the one written).
+0.14.0 - Default target grade for contour-following laterals 0.1%. Optional Tile elevation raster (made by default; skip it in the outputs): tile elevation, tile depth and a depth check on the analysis grid, loaded with a Tile depth check layer that highlights where the tile is shallower than the minimum cover or deeper than the maximum depth.
+0.13.0 - The Drainage network layer now stores the tile elevation (Z) and ground elevation (M) at every vertex, with every Routine J grade break kept as a vertex, for the Tile Profile plugin.
+0.12.0 - Also listed under Raster → Tile Drainage with the other drainage tools (existing menu entry kept).
+0.11.1 - New icon: a field with its parallel laterals and main.
+0.11.0 - Straight laterals can also run northwest-southeast or northeast-southwest. A fixed-bearing header now gets out of a narrow corner at the outlet.
+0.10.0 - New "Straight laterals: bearing" setting: keep straight laterals running north-south or east-west (map grid); with the parallel pattern the main runs at right angles to them, following the field edge.
+0.9.0 - Pipe sizing corrections to Routines G and K: single-wall pipe now uses Manning's n by size (0.015 up to 8 in, 0.017 to 12 in, 0.020 above; it was always 0.015); drain spacing is rounded to the nearest foot instead of truncated; tile order is the standard Strahler order at every junction. New TileLength field: length rounded to the nearest 5 ft, or the nearest metre.
+0.8.0 - Pipe sizing with Routine K (Network Pipe Sizing) of the Illini Drainage Tools, using the Strahler tile order of Routine G: pipe material, drainage intensity or per-order drainage coefficients, InSlope or OutSlope; Routine K fields (TILE_ORDER, FLOW_LENGTH, D_COEFF, D_AREA, CUM_SEG_FLOW, ACTUAL_SIZE, NOMINAL) and pipe length by nominal size.
+0.7.1 - Lengths in flags, warnings and log messages are now given in the design units (feet or metres).
+0.7.0 - Optional user-supplied main line(s): the line ending nearest the outlet is the main, other lines become submains; lines may run outside the field; the outlet is optional when a main is given. The line-ID output layer is renamed Surface Layout (parameter SURFACE_LAYOUT). Laterals now run down the slope by default.
+0.6.0 - First public release. Automated layout (parallel/gridiron or herringbone; straight or contour-following laterals, near parallel) as one connected network, tile burying with the Routine J scheme of the Illini Drainage Tools, Routine J output fields and a line-ID layer.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/illini_subsurface_drain_layout/icon.png</icon>
+    <file_name>illini_subsurface_drain_layout.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/illini_subsurface_drain_layout-v0.23.3/illini_subsurface_drain_layout.zip</download_url>
+    <create_date>2026-12-01T15:36:40Z</create_date>
+    <update_date>2026-12-01T15:36:40Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Illinois Drainfield Suitability" version="0.4.0">
+    <description>Screens for suitable septic seepage bed sites under the Illinois Private Sewage Disposal Code (77 Ill. Adm. Code 905).</description>
+    <about>Adds a Processing algorithm that rates soil polygons by Design Group, loading rate or perc time, checks vertical separation to the limiting layer, applies the Illustration D setbacks to wells, water lines, surface water, dwellings, property lines and drains, and flags areas large enough for a seepage bed sized at 1.5 times the field area. A screening tool only; the local health department's permit governs.</about>
+    <version>0.4.0</version>
+    <qgis_minimum_version>3.16</qgis_minimum_version>
+    <qgis_maximum_version>4.99</qgis_maximum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Analysis</category>
+    <tags>septic,seepage bed,drainfield,onsite wastewater,private sewage,Illinois,soils,suitability,setbacks</tags>
+    <changelog>0.4.0 - Every county in the table has now been checked: Perry, Cass and Franklin ordinances entered; 7 more counties apply the state code; the rest are marked not found with their health departments and notes.
+0.3.6 - County table gains a min_sep_in column: a county can require more separation between the bed bottom and the limiting layer than the state's 24 or 36 in. Stephenson County requires 48 in.
+0.3.5 - County table adds Jo Daviess and Morgan; Carroll, Whiteside, Rock Island, Mercer, Sangamon, Menard and Christian marked not found with their health departments and notes.
+0.3.4 - County table adds Stephenson, Henry and Lee ordinances and LaSalle zoning notes; Winnebago, Boone, Bureau and Putnam marked not found.
+0.3.3 - County table adds Stark, De Witt, Macon, Madison, St. Clair, Monroe and Jersey ordinances and Woodford lot sizes; Marshall, Livingston and Logan marked not found.
+0.3.2 - County table adds Coles, Ogle, Adams, Macoupin, Kendall and DeKalb ordinances; Grundy notes; Woodford and Kankakee marked not found.
+0.3.1 - Collar counties: McHenry, Lake and Will ordinances entered; Cook uses the state code; Kane and DuPage marked not found.
+0.3.0 - The county table covers all 102 Illinois counties. Counties not yet researched name their health department and use state minimums, and the log says so.
+0.2.2 - County table adds Fulton County and its neighbors: Peoria, Knox, Tazewell, McDonough, Mason, Schuyler and Warren.
+0.2.1 - Fixed "wrapped C/C++ object of type SeepageProvider has been deleted" when upgrading or reinstalling.
+0.2.0 - County rules: finds the county from the location (US Census geocoder) and applies its private sewage rules from counties.csv: larger setbacks, reserve area, minimum field area and minimum loading rate, with the ordinance source and notes in the log. Champaign, McLean, Piatt, Ford, Douglas, Vermilion and Edgar counties are in the table. Soil fields default to those of SSURGO septic soil map (design_grp, limit_in, texture). Also listed under Vector → Tile Drainage with the other drainage tools, and under Vector → Illinois Drainfield Suitability.
+0.1.0 - First release: soils rated by Design Group, loading rate or perc time; vertical separation to the limiting layer; Illustration D setbacks; seepage bed sized at 1.5 times the field area; optional slope limit and county reserve area.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/il_drainfield_suitability/icon.png</icon>
+    <file_name>il_drainfield_suitability.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/il_drainfield_suitability-v0.4.0/il_drainfield_suitability.zip</download_url>
+    <create_date>2026-12-01T20:26:53Z</create_date>
+    <update_date>2026-12-07T19:34:00Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Layout from Template" version="1.4.0">
+    <description>Creates a print layout of the current map from a .qpt template, or a ready-made layout with title, legend, scale bar and north arrow.</description>
+    <about>Pick a print layout template (.qpt), or leave it blank for a default layout with a title, legend, scale bar, north arrow and a frame around everything. The main map is set to the current map canvas, or zoomed to the selected layer with the map frame resized to the layer's shape so it just fits. The page is landscape or portrait to match the selected layer. Optionally exports the layout to PDF or an image. Runs from a toolbar button, the Plugins menu, or the Processing Toolbox, so it also works in models and batch mode.</about>
+    <version>1.4.0</version>
+    <qgis_minimum_version>3.16</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Analysis</category>
+    <tags>layout,print,template,qpt,processing,map,legend,scale bar</tags>
+    <changelog>1.4.0 - Scale bar uses two round-valued segments and a smaller font so its numbers no longer overlap.
+1.3.0 - Fit map to selected layer: zooms to the layer and resizes the map frame to its shape.
+1.2.0 - Legend has a visible frame; scale bar text stays inside the outer frame.
+1.1.0 - Template is optional: builds a default layout (title, map, legend, north arrow, scale bar, outer frame), landscape or portrait from the selected layer's shape.
+1.0.0 - First release: print layout from a .qpt template set to the current map canvas, as a Processing tool with optional PDF/image export.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/layout_from_template/icon.svg</icon>
+    <file_name>layout_from_template.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/layout_from_template-v1.4.0/layout_from_template.zip</download_url>
+    <create_date>2026-12-01T15:36:44Z</create_date>
+    <update_date>2026-12-01T15:36:44Z</update_date>
+    <experimental>False</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="LiDAR Field DEM" version="0.4.5">
+    <description>Bare-earth DEM for a field boundary from Illinois (ISGS ILHMP) or USGS 3DEP LiDAR.</description>
+    <about>Given a field boundary, finds the LiDAR covering it and builds a bare-earth DEM clipped to the field.
+ISGS (Illinois Height Modernization Program): queries the ISGS collection service, reads the collection tile index, and pulls only the needed LAS tiles out of the county-wide zip using HTTP range requests.
+USGS 3DEP (any U.S. state): streams the field's points from the public AWS Entwine Point Tile archive.
+Ground points are triangulated and rasterized with PDAL, then clipped to the field plus a 100 ft margin with GDAL. Optionally also writes a DEM with sinks filled by the Wang &amp; Liu (2006) method.
+Requires the PDAL command-line program (for example from the OSGeo4W installer).</about>
+    <version>0.4.5</version>
+    <qgis_minimum_version>3.22</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Analysis</category>
+    <tags>LiDAR,dem,elevation,pdal,illinois,isgs,3dep,agriculture,field,terrain</tags>
+    <changelog>0.4.5 - Filled DEM (Wang &amp; Liu) is built by default; hillshade layer is off by default.
+0.4.4 - Runs QGIS Fix geometries on the boundary layer before anything else.
+0.4.3 - Repairs self-intersecting boundaries (e.g. StreamStats watersheds) instead of silently producing no DEM; a failed clip now stops the run. USGS 3DEP collection years read correctly (IL_MidNorth_3_D22 = 2022; ..._2012_LAS_2017 = 2012), so the newest data is used.
+0.4.2 - Large areas (watersheds) are gridded tile by tile, so PDAL no longer runs out of memory; clearer message if PDAL crashes.
+0.4.1 - DEM colors (hypsometric, greens, tan/brown) stretched to the field, with hillshade, as in Depressions and Laylines.
+0.4.0 - Also listed under Raster → Tile Drainage with the other drainage tools (existing menu entry kept). Fixed "provider has been deleted" error when unloading or reinstalling.
+0.3.2 - Default minimum slope across filled sinks is 0.06 degrees.
+0.3.1 - Find collections and Build in background run as QGIS background tasks.
+0.3.0 - Optional DEM with sinks filled (Wang &amp; Liu); blank cell size = 10 x the LiDAR native cell size.
+0.2.2 - Trace the field boundary on the map from the LiDAR Field DEM window.
+0.2.1 - Read LZMA-compressed ISGS tile indexes (e.g. Champaign 2008).
+0.2.0 - Find collections window and Processing tool listing the LiDAR years available for a field.
+0.1.9 - Use "LiDAR" spelling throughout the interface and docs.
+0.1.8 - Automatic source (default); fields outside Illinois always use USGS 3DEP.
+0.1.7 - Cell size optional; blank uses the native cell size of the source DEM.
+0.1.6 - DEM extends 100 ft beyond the field (adjustable) for outlets outside the field.
+0.1.5 - Default output CRS EPSG:3435/3436 in Illinois; PDAL uses the LAS file CRS (fixes CRS error).
+0.1.4 - Buffer entered in feet (default 50 ft); default cell size 20 ft.
+0.1.3 - Fix empty default_srs for tile indexes without an EPSG code.
+0.1.2 - DEM cell size entered in feet (default 3 ft).
+0.1.1 - Fix HTTP header reading (rawHeaderPairs not available).
+0.1.0 - First release: ISGS and USGS 3DEP sources, TIN-based bare-earth DEM, tile cache.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/lidar_field_dem/icon.svg</icon>
+    <file_name>lidar_field_dem.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/lidar_field_dem-v0.4.5/lidar_field_dem.zip</download_url>
+    <create_date>2026-12-01T15:36:47Z</create_date>
+    <update_date>2026-12-01T15:36:47Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Local to World Coordinates" version="0.1.0">
+    <description>Moves a survey made in local coordinates, such as an old total-station survey on an assumed origin (N 5000, E 5000, elevation 100), onto a projected coordinate system (State Plane, UTM), from control points known in both systems or from one reference point and a rotation.</description>
+    <about>Reads the point file from the data collector (P, N, E, Z, D in any of the usual column orders, header lines skipped) or any vector layer in local coordinates (a DXF of the survey), in US survey feet, feet or metres. The transformation is fitted by least squares to two or more control points (GPS shots of survey points that can still be found, or points digitized on imagery), matched by point number or by their local coordinates, with the shift, rotation and optionally the scale solved; each control point is checked by leaving it out and seeing how far the others put it, and points far off are flagged. Or it is given by one reference point (local coordinates and world position, which can be typed as latitude/longitude) and the azimuth of local north. Ground distances can be brought to the grid with the combined scale factor at the site. Elevations are kept, shifted by a constant, shifted to the control elevations, or shifted to a DEM such as LiDAR (median difference). Writes the survey in world coordinates (with latitude and longitude), the control-point check, and a world point file in the same column order for the data collector; the log gives the transformation so later files from the same site can be converted without the control.</about>
+    <version>0.1.0</version>
+    <qgis_minimum_version>3.22</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Vector</category>
+    <tags>survey,total station,local coordinates,coordinate transformation,helmert,state plane,control points,georeference</tags>
+    <changelog>0.1.0 - First version: local survey (point file or layer) to world coordinates, from control points (best fit with leave-one-out check) or one reference point and a rotation; ground-to-grid scale; elevation shift by constant, control or DEM; world point file for the data collector.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/local_to_world/icon.svg</icon>
+    <file_name>local_to_world.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/local_to_world-v0.1.0/local_to_world.zip</download_url>
+    <create_date>2026-12-01T15:36:52Z</create_date>
+    <update_date>2026-12-01T15:36:52Z</update_date>
+    <experimental>False</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Random Point Selection" version="1.1.0">
+    <description>Randomly select a specified number or percentage of points from a point layer.</description>
+    <about>Adds a "Random Point Selection" algorithm to the Processing Toolbox (Random Point Selection &gt; Random selection). It randomly selects a given number, or a given percentage, of the points of a point layer (sampling without replacement), with an optional random seed for reproducible results and an optional second output holding the points that were not selected.</about>
+    <version>1.1.0</version>
+    <qgis_minimum_version>3.16</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Vector</category>
+    <tags>random, selection, sampling, points, processing, vector</tags>
+    <changelog>1.1.0 - New Vector → Tile Drainage menu item that opens the Processing dialog. Fixed "provider has been deleted" error when unloading or reinstalling.
+1.0.0 - Initial release</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/random_point_selection/icon.svg</icon>
+    <file_name>random_point_selection.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/random_point_selection-v1.1.0/random_point_selection.zip</download_url>
+    <create_date>2026-12-01T15:36:55Z</create_date>
+    <update_date>2026-12-01T15:36:55Z</update_date>
+    <experimental>False</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Raster Extremes" version="1.1.0">
+    <description>Finds the cells with the maximum and minimum values of a raster band and gives their coordinates.</description>
+    <about>Scans a raster band (in memory-friendly strips, honouring NoData) and reports every cell holding the minimum and maximum value: value, row/column, cell-centre X/Y in the layer CRS and WGS84 lon/lat. Results can be copied as a table and added to the map as a styled point layer.</about>
+    <version>1.1.0</version>
+    <qgis_minimum_version>3.16</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Raster</category>
+    <tags>raster,minimum,maximum,statistics,extremes,cell,coordinates</tags>
+    <changelog>1.1.0 - Also listed under Raster → Tile Drainage with the other drainage tools (existing menu entry kept).</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/raster_extremes/icon.svg</icon>
+    <file_name>raster_extremes.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/raster_extremes-v1.1.0/raster_extremes.zip</download_url>
+    <create_date>2026-12-01T15:36:57Z</create_date>
+    <update_date>2026-12-01T15:36:57Z</update_date>
+    <experimental>False</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="SoilGrids drainage soil map" version="0.7.0">
+    <description>Soil zones with drain and subirrigation spacings for fields anywhere in the world, from ISRIC SoilGrids 2.0 (metric).</description>
+    <about>The worldwide, metric companion to SSURGO drainage soil map. Give it a field boundary, or trace one on the map. It downloads ISRIC SoilGrids 2.0 (250 m) sand, clay and bulk density at six depths to 2 m, groups the cells into soil zones by USDA texture above and below the drains, estimates Ksat with Rosetta 3, and gives each zone a Hooghoudt drain spacing and an inverse Hooghoudt subirrigation spacing, to the nearest metre. SoilGrids values are 250 m predictions, not mapped soils, so treat the results as a first estimate. Requires an internet connection.</about>
+    <version>0.7.0</version>
+    <qgis_minimum_version>3.22</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Vector</category>
+    <tags>soil,soilgrids,isric,drainage,drain spacing,subirrigation,hooghoudt,rosetta,metric,agriculture,field</tags>
+    <changelog>0.7.0 - "Color zones by" option: distinct zones (QGIS Greens ramp, the default), drain spacing or texture above the drains.
+0.6.0 - Drain envelope (sock) selector: for the soil at drain depth, No envelope, Knit sock optional, Knit sock, fine Type H knit sock or Sand sock, from clay and estimated d90 (FAO 60, MSU E3467, ASTM D6707). New fields env_rec, env_why, env_d90, env_aos and label options.
+0.5.0 - Subirrigation water levels set for each zone from its soil properties, following NEH Part 624 Chapter 10: water held below the effective root zone plus a safety zone, and the mid-drain water table at the depth from which the soil can supply peak ET by upward flow (Rosetta 3). New fields hw_m, hm_m, supply_m. Entered values remain an option.
+0.4.0 - New label option: drain depth / spacing (e.g. 1.2 m / 21 m).
+0.3.0 - ksat_prof now includes low and high Ksat (Rosetta 3 estimate plus or minus one standard deviation), for spacing ranges in the Drain spacing recalculator.
+0.2.0 - New ksat_prof field (Ksat of each layer), so the Drain spacing recalculator can recalculate spacings for other drain depths and water levels.
+0.1.0 - First release: SoilGrids 2.0 texture zones above and below the drains, Rosetta 3 Ksat, Hooghoudt drain spacing and inverse Hooghoudt subirrigation spacing in metres.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/soilgrids_drainage_map/icon.png</icon>
+    <file_name>soilgrids_drainage_map.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/soilgrids_drainage_map-v0.7.0/soilgrids_drainage_map.zip</download_url>
+    <create_date>2026-12-01T15:36:59Z</create_date>
+    <update_date>2026-12-06T20:48:58Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="SSURGO drainage soil map" version="1.15.0">
+    <description>Clips USDA SSURGO soil map units to your polygons and saves them as a labeled soil map layer.</description>
+    <about>Give it a field boundary (shapefile or any polygon layer), or trace one by clicking on the map. It sends each polygon to USDA-NRCS Soil Data Access, the database behind Web Soil Survey, and returns the soil map units clipped to the boundary with map unit symbol, soil name, dominant component, drainage class, hydrologic group, acres and Hooghoudt drain spacing for a drain depth and drainage coefficient you enter, plus subirrigation spacing from the inverse Hooghoudt equation. The output is labeled with the soil name, can be saved as a shapefile, and can include the field boundary as a bold outline. Requires an internet connection.</about>
+    <version>1.15.0</version>
+    <qgis_minimum_version>3.22</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Vector</category>
+    <tags>soil,drainage,subirrigation,drain spacing,hooghoudt,ssurgo,web soil survey,usda,nrcs,agriculture,field</tags>
+    <changelog>1.15.0 - "Color soils by" option: distinct soils (QGIS Greens ramp, the default), drainage class, drain spacing or texture above the drains. New tex_above field.
+1.14.0 - Drain envelope (sock) selector: for the soil at drain depth, No envelope, Knit sock optional, Knit sock, fine Type H knit sock or Sand sock, from clay, plasticity index, clay/silt ratio and d90 (FAO 60, MSU E3467, ASTM D6707). New fields env_rec, env_why, env_d90, env_aos and label options.
+1.13.0 - Subirrigation water levels set for each soil from its properties, following NEH Part 624 Chapter 10: water held below the effective root zone plus a safety zone, and the mid-drain water table at the depth from which the soil can supply peak ET by upward flow (Rosetta 3). New fields hw_ft, hm_ft, supply_in. Entered values remain an option.
+1.12.0 - New label option: drain depth / spacing (e.g. 3.5 ft / 70 ft).
+1.11.0 - ksat_prof now includes the low and high Ksat of each horizon, for spacing ranges in the Drain spacing recalculator.
+1.10.0 - New ksat_prof field (Ksat of each horizon), so the Drain spacing recalculator can recalculate spacings for other drain depths and water levels.
+1.9.1 - Drain and subirrigation spacings reported to the nearest 5 ft.
+1.9.0 - Renamed to SSURGO drainage soil map (menu, Processing Toolbox and plugin list). Existing installs upgrade in place.
+1.8.1 - Fixed "No parameter definition for the sink 'OUTPUT'" error in 1.8.0.
+1.8.0 - Subirrigation drain spacing from the inverse Hooghoudt equation (new fields ka_sub, subirr_ft and label options), for an irrigation coefficient, water level at the drains and mid-drain water table you enter.
+1.7.0 - Drain spacing from the Hooghoudt equation (water table at the surface) using SSURGO Ksat, for a drain depth and drainage coefficient you enter. New fields ka_ftday, kb_ftday, barrier_ft, spacing_ft and drain spacing label options.
+1.6.0 - Also listed under Vector → Tile Drainage with the other drainage tools (existing menu entry kept). Fixed "provider has been deleted" error when unloading or reinstalling.
+1.5.0 - New series field and label option: first word of the soil name (e.g. Drummer).
+1.4.0 - Trace a field on the map; optional bold field boundary outline on the soil map.
+1.3.0 - Removed the Illinois productivity index fields.
+1.2.0 - Fewer output fields; added Illinois productivity indexes.
+1.1.0 - Soil names stop at the first comma (no slope or flooding phase).
+1.0.0 - First release: SSURGO map units clipped to field polygons, labeled by soil name.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/ssurgo_soil_map/icon.png</icon>
+    <file_name>ssurgo_soil_map.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/ssurgo_soil_map-v1.15.0/ssurgo_soil_map.zip</download_url>
+    <create_date>2026-12-01T15:37:20Z</create_date>
+    <update_date>2026-12-06T20:49:00Z</update_date>
+    <experimental>False</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="SSURGO septic soil map" version="0.1.1">
+    <description>Clips USDA SSURGO soil map units to your polygons and rates each soil for a septic seepage field or bed under the Illinois Private Sewage Disposal Code.</description>
+    <about>Give it a lot or field boundary, or trace one by clicking on the map. It sends each polygon to USDA-NRCS Soil Data Access, the database behind Web Soil Survey, and returns the soil map units clipped to the boundary with, for the dominant soil of each: the seasonal high water table, restrictive layers and depth to the limiting layer; the texture, structure, consistence and parent material of the most limiting horizon below the bed; its Illustration M texture row; a loading rate and Design Group estimated from Ksat within the range allowed for that texture; the separation 905.60(a)(7) requires and the deepest allowed bed bottom; and the NRCS Septic Tank Absorption Fields rating. The layer is colored by Design Group and is ready to use as the soils layer of Illinois Drainfield Suitability. Screening estimates only; a soil investigation sets the real values. Requires an internet connection.</about>
+    <version>0.1.1</version>
+    <qgis_minimum_version>3.22</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Vector</category>
+    <tags>septic,seepage field,seepage bed,drainfield,onsite wastewater,private sewage,soil,ssurgo,web soil survey,usda,nrcs,illinois</tags>
+    <changelog>0.1.1 - Unloading and reinstalling no longer fail if QGIS has already removed the Processing provider.
+0.1.0 - First release: depth to the limiting layer (seasonal high water table, restrictive layers, fragipan, dense till, bedrock), Illustration M texture row, estimated loading rate and Design Group, required separation and deepest allowed bed bottom, and the NRCS septic tank absorption field rating, ready for Illinois Drainfield Suitability.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/ssurgo_septic_soil/icon.png</icon>
+    <file_name>ssurgo_septic_soil.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/ssurgo_septic_soil-v0.1.1/ssurgo_septic_soil.zip</download_url>
+    <create_date>2026-12-02T18:53:57Z</create_date>
+    <update_date>2026-12-02T18:59:13Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="StreamStats Delineator" version="0.3.0">
+    <description>Click a point to delineate the upstream watershed with USGS StreamStats.</description>
+    <about>Click on or near a stream; the point is snapped to the nearest StreamStats stream-grid cell and the watershed draining to it is delineated with the USGS StreamStats SS-Delineate service. NHDPlus streams inside the watershed are added from the USGS NLDI, and the watershed can be split into sub-basins at stream confluences from NHDPlus catchments, with downstream routing links. Results are added to scratch layers with drainage area, snap distance, region and HUC. Requires internet access; covers US states/regions where StreamStats delineation is available.</about>
+    <version>0.3.0</version>
+    <qgis_minimum_version>3.22</qgis_minimum_version>
+    <qgis_maximum_version>4.99</qgis_maximum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Plugins</category>
+    <tags>watershed,hydrology,delineation,usgs,streamstats,basin</tags>
+    <changelog>0.3.0 - Sub-basins: NHDPlus catchments grouped between confluences of streams of a chosen (or automatic) Strahler order, clipped to the watershed, with ds_sb_id routing; streams get sb_id, order and name.
+0.2.0 - Streams inside each watershed (NHDPlus via USGS NLDI), clipped to the basin; n_streams and stream_km on watersheds.
+0.1.0 - First version: click-to-delineate using pourpoint snap + ss-delineate.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/streamstats_delineator/icon.svg</icon>
+    <file_name>streamstats_delineator.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/streamstats_delineator-v0.3.0/streamstats_delineator.zip</download_url>
+    <create_date>2026-12-01T15:37:22Z</create_date>
+    <update_date>2026-12-01T15:37:22Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Subsurface Drainage Layout" version="0.8.0">
+    <description>SUPERSEDED by Illini Subsurface Drain Layout. Automated subsurface (tile) drainage layout from a DEM, field boundary, outlet and lateral spacing.</description>
+    <about>Superseded by Illini Subsurface Drain Layout, which does everything this plugin does (choose Burying method: Minimum cover for the same burying) and more. This plugin is no longer developed and will be removed from the repository. Lays out mains, submains and evenly spaced laterals running near parallel or near perpendicular to the field contours, in parallel/gridiron or herringbone patterns, around an automatically routed main or one you supply, with straight or contour-following laterals. Designs pipe inverts at minimum cover and grade and flags pipes that are too deep, need long connectors or have no collector downstream. Runs from the Processing Toolbox or the plugin toolbar; uses only QGIS, GDAL and numpy.</about>
+    <version>0.8.0</version>
+    <qgis_minimum_version>3.34</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Analysis</category>
+    <tags>deprecated,drainage,tile,subsurface,agriculture,layout,dem,contour,herringbone</tags>
+    <changelog>0.8.0 - Final version: superseded by Illini Subsurface Drain Layout (Burying method: Minimum cover gives this plugin's burying). Shows a notice when QGIS starts.
+0.7.1 - The target grade for contour-following laterals now defaults to 0.1%.
+0.7.0 - Also listed under Raster → Tile Drainage with the other drainage tools (existing menu entry kept).
+0.6.2 - Lengths in flags, warnings and log messages are now given in the design units (feet or metres).
+0.6.1 - The line-ID output layer is renamed Surface Layout (parameter SURFACE_LAYOUT). Laterals now run down the slope by default.
+0.6.0 - Optional user-supplied main line(s): the line ending nearest the outlet is the main, other lines become submains; lines may run outside the field; the outlet is optional when a main is given.
+0.5.0 - First public release. Automated layout (parallel/gridiron or herringbone; straight or near-parallel contour-following laterals) as one connected network with inverts at minimum cover and grade, drained area for pipe sizing, and a line-ID layer (now Surface Layout) for the Illini Drainage Tools.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/subsurface_drain_layout/icon.png</icon>
+    <file_name>subsurface_drain_layout.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/subsurface_drain_layout-v0.8.0/subsurface_drain_layout.zip</download_url>
+    <create_date>2026-12-01T15:37:23Z</create_date>
+    <update_date>2026-12-01T15:37:23Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>True</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Surface and Blind Inlets" version="0.1.0">
+    <description>Places a surface or blind inlet at the low point of each depression, connects it to the nearest tile with a lead pipe, sizes the inlet and lead, and checks the tile below for the added flow.</description>
+    <about>For each depression (for example from the Depressions and Laylines plugin) the tool finds, from the DEM, the low point, the pond level, depth and volume, and the direct drainage area. It chooses a surface inlet (riser with an orifice plate) or a blind inlet (gravel trench under a sand filter), sets the design flow from the pond's drawdown time or a surface-water coefficient over the drainage area, and runs a straight lead pipe to the nearest main or submain of a Drainage Network from the Illini layout and design tools, with its grade set from the tile elevation and the minimum cover and its size from Manning's equation. It then follows the network down from each junction and checks every pipe's design flow plus the inlet flows against its capacity, giving the size it would need. Outputs: Inlets (points), Lead pipes (lines with tile Z and ground M) and Tile check (lines). Pure Python + NumPy.</about>
+    <version>0.1.0</version>
+    <qgis_minimum_version>3.22</qgis_minimum_version>
+    <author_name>Richard Cooke and Anamelechi Falasy</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Vector</category>
+    <tags>drainage,tile,subsurface drainage,surface inlet,blind inlet,depressions,ponding,pipe sizing</tags>
+    <changelog>0.1.0 - First version: surface and blind inlets at depression low points, lead pipes to the nearest main or submain, inlet and lead sizing, and a capacity check of the tile below.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/inlet_placement/icon.png</icon>
+    <file_name>inlet_placement.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/inlet_placement-v0.1.0/inlet_placement.zip</download_url>
+    <create_date>2026-12-01T15:36:42Z</create_date>
+    <update_date>2026-12-01T15:36:42Z</update_date>
+    <experimental>False</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Surface Interpolation (Minimum Curvature / Natural Neighbor)" version="1.2.0">
+    <description>Minimum curvature (biharmonic spline with tension) or natural neighbor (Sibson) interpolation of point data, as a Processing algorithm.</description>
+    <about>Adds a "Surface interpolation" algorithm to the Processing Toolbox (Surface interpolation &gt; Interpolation). Choose between minimum curvature gridding (with optional tension) and natural neighbor (Sibson) interpolation, using a dialog modelled on the native IDW interpolation algorithm. Both methods are vectorised numpy implementations; no extra Python packages are required (scipy is used for the Delaunay triangulation when present, otherwise the GEOS triangulation built into QGIS).</about>
+    <version>1.2.0</version>
+    <qgis_minimum_version>3.16</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Analysis</category>
+    <tags>interpolation, raster, processing, minimum curvature, natural neighbor, sibson, surface, gridding, spline</tags>
+    <changelog>1.2.0 - New Raster → Tile Drainage menu item that opens the Processing dialog. Fixed "provider has been deleted" error when unloading or reinstalling.
+1.1.1 - Fixed minimum curvature diverging (values of 1e18 and more) on regular lattices / dense data on coarse grid levels
+1.1.0 - Added natural neighbor (Sibson) interpolation and an interpolation method selector
+1.0.0 - Initial release (minimum curvature)</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/min_curvature/icon.svg</icon>
+    <file_name>min_curvature.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/min_curvature-v1.2.0/min_curvature.zip</download_url>
+    <create_date>2026-12-01T15:36:54Z</create_date>
+    <update_date>2026-12-01T15:36:54Z</update_date>
+    <experimental>False</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Tile Angle" version="2.0.0">
+    <description>Measures the direction of a line or between two points as a compass azimuth and a 0-180 lateral direction, ready to paste into Tile Drainage Layout.</description>
+    <about>Click a field edge, a contour line or an existing main, or two points on the map, to get the direction to run tile laterals. The message bar shows the lateral direction (0-180 degrees clockwise from north: 0 = north-south, 90 = east-west), the convention of Tile Drainage Layout's lateral direction, and the full compass azimuth (0-360, following the line's vertex order), in the map canvas CRS. The lateral direction is copied to the clipboard. A Processing tool writes the azimuth and lateral direction of every segment of a line layer to fields. Formerly Line Angle.</about>
+    <version>2.0.0</version>
+    <qgis_minimum_version>3.16</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Vector</category>
+    <tags>line,angle,azimuth,direction,measure,segment,tile,drainage,lateral</tags>
+    <changelog>2.0.0 - Renamed Tile Angle. Directions are now compass azimuths (clockwise from north) as Tile Drainage Layout uses them, instead of angles counter-clockwise from east; the 0-180 lateral direction is copied to the clipboard. Segment angles writes azimuth and direction fields (were angle and orient).
+1.3.0 - Also listed under Vector → Tile Drainage with the other drainage tools (existing menu entry kept).
+1.2.0 - Added two-point tool: click a start and end point to get the angle between them (with snapping).
+1.1.0 - Added Processing algorithm "Segment angles" that writes each segment's angle to a field.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/line_angle/icon.png</icon>
+    <file_name>line_angle.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/line_angle-v2.0.0/line_angle.zip</download_url>
+    <create_date>2026-12-01T15:36:49Z</create_date>
+    <update_date>2026-12-01T15:36:49Z</update_date>
+    <experimental>False</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Tile Drainage Layout" version="2.1.0">
+    <description>Tile drainage layout helper: half-spacing setback guide inside field boundaries, parallel laterals at a set angle, and connection of laterals to a supplied main.</description>
+    <about>For each field boundary polygon, builds the area inset by half of the tile (lateral) spacing plus a guide line on that edge, so laterals in neighboring fields end up one full spacing apart. Optionally fills the inset with parallel laterals at full spacing (set azimuth, per-field angle attribute, or parallel to the longest edge; aligned to the guide line or centered) and connects them to a supplied mains layer by splitting at crossings, extending straight to the main, or adding a shortest connector. A junctions layer marks tees and crosses. Laterals are drawn in their flow direction (downhill on an optional DEM, or toward the main), and an optional no-tile zones layer keeps laterals and connections out of wetlands, wells or utilities. Spacing in feet or meters; geographic layers are processed in the local UTM zone. Available in the Processing Toolbox (Tile Drainage &gt; Layout &gt; Tile drainage layout), the Vector menu, and a toolbar button.</about>
+    <version>2.1.0</version>
+    <qgis_minimum_version>3.16</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Vector</category>
+    <tags>drainage,dem,elevation,tile,buffer,laterals,main,agriculture,field,digitizing,processing</tags>
+    <changelog>2.1.0 Laterals point downhill (optional DEM) with flow/elevation/slope attributes and direction arrows; no-tile zones layer with setback.
+2.0.2 Vector menu renamed to Tile Drainage.
+2.0.1 Fix "TileDrainageProvider has been deleted" error on install/unload.
+2.0.0 Renamed to Tile Drainage Layout. Connect laterals to a supplied main; junctions output.
+1.2.0 Lateral alignment option: start on guide line or centered.
+1.1.0 Optional lateral generation at a specified angle within the buffer.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/tile_drainage_layout/icon.png</icon>
+    <file_name>tile_drainage_layout.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/tile_drainage_layout-v2.1.0/tile_drainage_layout.zip</download_url>
+    <create_date>2026-12-01T15:37:25Z</create_date>
+    <update_date>2026-12-01T15:37:25Z</update_date>
+    <experimental>False</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Tile Machine Export" version="0.1.0">
+    <description>Exports a buried tile drainage network as installation runs for tile plow and trencher grade control, GNSS staking and CAD: 3D shapefiles (WGS 84), KMZ, station CSV, PNEZD points, DXF 3D polylines and a printable run sheet.</description>
+    <about>Takes a buried network (from Illini Subsurface Drain Layout, Illini Drainage System Design, Tile Profile or any line layer with tile elevations) and splits it into installation runs: the main from the outlet up, each submain and lateral from its junction up. For every run it writes the 3D line with control elevations, stations at a set interval and at every grade break and junction (ground, tile invert, control elevation, depth, grade), the grade sections, and the depth and grade settings to key into the display, with checks for reverse or flat grade, shallow cover and excess depth. Elevations can be shifted to the machine's datum from a benchmark reading or an offset, and lowered to the control point of the plow boot. Writes 3D shapefiles of runs and stations (WGS 84 by default, as ag displays need), KMZ, a station CSV, a PNEZD point file for survey data collectors, a DXF of 3D polylines for CAD and construction machine control, and a printable HTML run sheet. The native installable formats of Ag Leader Intellislope and Trimble WM-Drain are not published; load these files as reference lines and use the run sheet for the run settings. Uses only QGIS and numpy.</about>
+    <version>0.1.0</version>
+    <qgis_minimum_version>3.34</qgis_minimum_version>
+    <author_name>Richard Cooke and Anamelechi Falasy</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Vector</category>
+    <tags>drainage,tile,machine control,grade control,tile plow,GNSS,RTK,export,shapefile,kml,dxf,staking,intellislope,wm-drain</tags>
+    <changelog>0.1.0 - First release: installation runs, stations and checks; shapefile, KMZ, CSV, PNEZD, DXF and run-sheet exports; datum offset from a benchmark; settings kept while the project is open.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/tile_machine_export/icon.png</icon>
+    <file_name>tile_machine_export.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/tile_machine_export-v0.1.0/tile_machine_export.zip</download_url>
+    <create_date>2026-12-01T15:37:27Z</create_date>
+    <update_date>2026-12-01T15:37:27Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Tile Outlet Submergence" version="0.1.0">
+    <description>Tile outlet submergence: how much a rising water level in the outlet ditch reduces the flow from a tile drainage system: a rating curve of system outflow and affected area against ditch level, maps of the drainage rate and the hydraulic grade line in every pipe at each ditch level, a ditch level explorer panel, and a report with charts.</description>
+    <about>For a buried tile network from Illini Subsurface Drain Layout (tile elevations and pipe sizes) and the DEM. For each ditch water level, steps the hydraulic grade line up the network from the outlet with Manning's equation (open channel to normal depth, full-pipe friction once surcharged), and reduces the drainage rate wherever the water in a drain stands above its invert, with Hooghoudt's steady-state equation; inflow and friction loss are iterated to a steady state. Writes a rating curve (outflow, % of free outlet, area with drainage reduced by more than 10% and 50%, area not draining, area where the ditch stands above the design water table, HGL rise, surcharged pipe length), a raster of the drainage rate as a share of the free-outlet rate (one band per ditch level), the pipes with their flow and HGL rise at each level, a ditch level explorer panel whose up and down arrows step the map through the levels, and an HTML report with the same explorer, the rating curve and the main's profile. Uses only QGIS, GDAL and numpy.</about>
+    <version>0.1.0</version>
+    <qgis_minimum_version>3.34</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Analysis</category>
+    <tags>drainage,tile,outlet,outlet submergence,submerged outlet,backwater,ditch,hydraulic grade line,manning,hooghoudt,rating curve</tags>
+    <changelog>0.1.0 - First release: ditch level explorer (QGIS panel and report); rating curve as CSV; steady backwater model coupled with Hooghoudt drainage, rating curve, drainage-rate map, pipe HGL rise and report; settings kept while the project is open.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/tile_outlet_submergence/icon.png</icon>
+    <file_name>tile_outlet_submergence.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/tile_outlet_submergence-v0.1.0/tile_outlet_submergence.zip</download_url>
+    <create_date>2026-12-01T15:37:28Z</create_date>
+    <update_date>2026-12-01T15:37:28Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Tile Profile" version="0.9.0">
+    <description>Profile of a tile lateral or main: ground surface, the four tile-depth lines and the tile, shown as soon as you select a pipe; and a check of the whole network that maps where the tile is too shallow or too deep and lists the profiles to check.</description>
+    <about>Select a line in a drainage network made by Illini Subsurface Drain Layout (or Subsurface Drainage Layout) and a docked panel draws the profile of the whole lateral, submain or main it belongs to: the ground surface, the target depth band (upper and lower tile depth), the absolute upper and lower depths, and the tile with its grade breaks, junctions and pipe sizes. Stretches where the tile is outside the absolute depths are shown in red. Hover for station, ground, tile, depth and the slope of each tile section; save the profile as an image or a table. The ground can come from the network layer or from a DEM. Uses only QGIS.</about>
+    <version>0.9.0</version>
+    <qgis_minimum_version>3.34</qgis_minimum_version>
+    <author_name>Richard Cooke and Anamelechi Falasy</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Vector</category>
+    <tags>drainage,tile,subsurface,profile,illini,agriculture</tags>
+    <changelog>0.9.0 - Points can be slid along a lateral (type a Station, or drag sideways on the chart) and deleted (Delete point, or the Delete key) or straightened (Straighten takes out a grade break but keeps the vertex); points can also be dragged up or down on the chart. Previewed in the profile and Check network, and written to the layer by Apply to layer. Remove and Clear moved points become Delete point and Clear edits.
+0.8.1 - The Tile elevation and Tile depth check layers are taken off the map and their temporary files deleted when Tile Profile is closed (or QGIS quits); checking again deletes the files of the check it replaces.
+0.8.0 - Break points: Add break point puts a new tile point on a line at the clicked station, so part of a section can take a different slope; Apply to layer adds the vertex to the line.
+0.7.0 - Apply to layer rechecks each line it changes: BURY_CHECK gets current reverse-grade and depth notes and 'Edited in Tile Profile' in place of Routine J's placement notes, and stale depth items are removed from flag.
+0.6.0 - Slope above: set the slope of the section upstream of a selected point, moving the next point only or the rest of the pipe; previewed and applied like moved points.
+0.5.0 - Flat and reverse tile sections are flagged on the profile (pink) and in Check network. Single tile points can be selected on the chart and lowered or raised on their own (a junction moves the joining pipes with it), previewed and applied to the layer with the network offset.
+0.4.0 - Check network: checks every pipe against the absolute depths, adds Tile elevation and Tile depth check raster layers, and lists the pipes to check; click one to open its profile.
+0.3.0 - Lower network by: preview the whole tile network lowered (or raised) by a set amount, and Apply to layer to write it into the network layer's tile elevations and depths as one undoable edit.
+0.2.0 - Also listed under Vector → Tile Drainage with the other drainage tools. Hovering shows the tile slope of the section under the cursor and highlights the section.
+0.1.0 - First release.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/tile_profile/icon.png</icon>
+    <file_name>tile_profile.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/tile_profile-v0.9.0/tile_profile.zip</download_url>
+    <create_date>2026-12-01T15:37:30Z</create_date>
+    <update_date>2026-12-01T15:37:30Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Tile Size Calculator" version="0.2.3">
+    <description>Bill of materials, cost estimate and printable quote, and set drainage coefficients (one value, by Strahler order or pipe by pipe) and pipe types (for the network or section by section) and resize the pipes of an Illini Subsurface Drain Layout network with Routine K.</description>
+    <about>Works on the Drainage network layer of Illini Subsurface Drain Layout. Choose one drainage coefficient for every line, one per Strahler order (TILE_ORDER), or click pipes on the map and give each its own; set the pipe type for the whole network or for single sections of a pipe, such as part of the main; the panel shows at once how the pipe sizes change (length by nominal size, now and after), and Apply to layer writes D_COEFF, PIPE_TYPE, CUM_SEG_FLOW, ACTUAL_SIZE, NOMINAL and D_AREA as one undoable edit. Sizing follows Routine K of the Illini Drainage Tools (Manning's equation for a full pipe, flow = FLOW_LENGTH x drain spacing x coefficient), as in Illini Subsurface Drain Layout. Uses only QGIS.</about>
+    <version>0.2.3</version>
+    <qgis_minimum_version>3.34</qgis_minimum_version>
+    <author_name>Richard Cooke and Anamelechi Falasy</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Vector</category>
+    <tags>drainage,tile,subsurface,pipe,sizing,drainage coefficient,illini,bill of materials,cost estimate,quote,EQIP</tags>
+    <changelog>0.2.3 - Sizing: a pipe with no fall (sizing slope zero or negative, e.g. after an edit in Tile Profile) is sized as if laid at 0.1% and flagged 'no fall ... fix the grade', instead of being given 42 in, which the rule that a pipe never gets smaller downstream then carried to every pipe below it; the field names a shapefile cuts to 10 characters (FLOW_LENGT, ACTUAL_SIZ, CUM_SEG_FL) are now read and written.
+0.2.2 - Re-sizing: no pipe is now sized smaller than a pipe draining into it (a short steep link near the outlet had sized smaller than the flatter pipe above); such links are flagged 'sized up to N in to match the pipe above'.
+0.2.1 - Bill of materials: From map counts the water control structures from the Control structures layer of Illini Subirrigation Layout or Water Management Zones.
+0.2.0 - Bill of materials and cost estimate: pipe by size and type, tees and wyes by joining angle, reducers, elbows, end caps, outlet pipe, rodent guard, structures, installation and mobilization, priced from an editable price table (CSV import and export, NRCS practice codes), with markup and tax; Bill of materials and Fittings layers, CSV, and a print layout (built-in two-page quote or your template through Layout from Template).
+0.1.0 - First release: one coefficient, by Strahler order or pipe by pipe; pipe type for the network or section by section; preview of the sizes; Apply to layer.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/tile_size_calculator/icon.png</icon>
+    <file_name>tile_size_calculator.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/tile_size_calculator-v0.2.3/tile_size_calculator.zip</download_url>
+    <create_date>2026-12-01T15:37:32Z</create_date>
+    <update_date>2026-12-01T15:37:32Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Water Management Zones" version="0.1.0">
+    <description>Splits a tile-drained field into water management zones for controlled drainage and subirrigation, by elevation interval, and places a water-control structure for each zone, with board settings and the share of each zone under control.</description>
+    <about>For controlled drainage and subirrigation design. With a drainage network (from the Illini Subsurface Drain Layout, Subsurface Drainage Layout, Illini Drainage System Design or Tile Drainage Layout plugins, or drawn by hand), walks the mains and submains up from the outlet and places a control structure wherever the land served since the last one spans more than the zone elevation interval. Each structure gets its zone, board (stop-log) elevation, board height above the tile invert, and the share of its zone where the managed water table is above the tile and within a set depth of the surface. A control-status raster maps controlled land, high ground where the water table is too deep, land whose tile sits above the managed water table and land where it would reach the surface. Without a network, cuts the field into elevation-band zones to lay a zonal system out around. An options table compares several intervals: structures needed against controlled area. Uses only QGIS, GDAL and numpy.</about>
+    <version>0.1.0</version>
+    <qgis_minimum_version>3.34</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Analysis</category>
+    <tags>drainage,tile,controlled drainage,drainage water management,subirrigation,water table,control structure,zones,dem</tags>
+    <changelog>0.1.0 - First release (named Controlled Drainage Zones during testing): zones and control structures from a drainage network or elevation bands, board settings, control-status raster, interval options table, merging of zones smaller than a given area (both modes), structure latitude/longitude, and a layer of each zone's lowest point and the places the network crosses the field boundary (surface elevation and tile depth there), and networks of several separate drainage systems (one outlet each, from an outlets layer or the lowest free end) with optional zone polygons that keep each zone's land on its own system.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/water_management_zones/icon.png</icon>
+    <file_name>water_management_zones.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/water_management_zones-v0.1.0/water_management_zones.zip</download_url>
+    <create_date>2026-12-01T15:37:34Z</create_date>
+    <update_date>2026-12-01T15:37:34Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Wetland Screen" version="0.2.0">
+    <description>Screens fields for wetland, stream and floodplain issues before drainage design, from National Wetlands Inventory wetlands, SSURGO hydric soils, NHD streams and ditches, FEMA flood zones and your own certified wetland determinations, with lateral effect setbacks and a planned tile check, a High / Moderate / Low rating, reasons, next steps and a printable report.</description>
+    <about>For the "Drainage needed?" step of drainage design, in the lower 48 states. For each field it downloads, from public web services, National Wetlands Inventory wetlands, SSURGO soil map units with their hydric percentage (Soil Data Access), NHD large-scale flowlines and FEMA National Flood Hazard Layer zones, and overlays them with the field and a search distance around it, together with an optional layer of your own NRCS certified wetland determination polygons. Each field is rated High (mapped wetland in the field), Moderate (hydric soils, nearby wetlands, streams or ditches, floodplain or floodway) or Low, with the reasons, next steps (AD-1026 and certified wetland determination, Section 404, floodplain permits) and the features found, in a styled layer set and a printable HTML report. This is a screen of public maps, not a wetland determination. Uses only QGIS.</about>
+    <version>0.2.0</version>
+    <qgis_minimum_version>3.34</qgis_minimum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Vector</category>
+    <tags>wetlands,lateral effect,setback,nwi,hydric soils,ssurgo,swampbuster,wetland determination,nhd,fema,floodplain,compliance,drainage,permits</tags>
+    <changelog>0.2.0 - Lateral effect setbacks around the wetlands to keep (NEH 650 Chapter 19 with SSURGO and Rosetta, NRCS organic soil table, optional state setback table) and a planned tile check (in wetland, within setback, clear), with new layers and report sections.
+0.1.0 - First release: NWI, hydric soil, NHD and FEMA screen with optional determination layer, rating, next steps and HTML report; settings kept while the project is open.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/wetland_screen/icon.png</icon>
+    <file_name>wetland_screen.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/wetland_screen-v0.2.0/wetland_screen.zip</download_url>
+    <create_date>2026-12-04T19:07:06Z</create_date>
+    <update_date>2026-12-04T19:07:06Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+  <pyqgis_plugin name="Yield Compare" version="0.5.1">
+    <description>Statistically compare crop yields from two or more yield-monitor point layers, allowing for spatial autocorrelation, and test whether yield drops midway between tile drains.</description>
+    <about>Choose two or more (up to 8) point layers (e.g. yield-monitor shapefiles) with a yield column and, ideally, the harvest pass column. Reports descriptive, non-parametric and robust statistics, normality tests and exceedance values, and tests whether the fields have equal means, medians, variances and histograms, with the difference in mean yield and its 95% confidence interval; with three or more fields, tests across all fields plus pairwise comparisons adjusted for the number of pairs (Holm). Every test allows for spatial autocorrelation (a variogram-based correlation model with harvest-pass effects), so p-values are honest for yield-monitor data. Yield vs distance to tile: with a tile network (e.g. from Illini Subsurface Drain Layout), compares yield over the tile with yield midway between laterals, in distance bands across the drain spacing, and beyond the reach of the tile. Optional least-squares and reweighted regression of yield against another column, with slope tests. Colours both layers by yield. Includes sample data (Load sample fields): two synthetic fields with known answers, and four real drained strips (2019 corn) with their tile network, location masked. Opens from Vector → Tile Drainage → Compare Field Yields. Started as a port of the University of Illinois VB6 Yield Statistics program.</about>
+    <version>0.5.1</version>
+    <qgis_minimum_version>3.22</qgis_minimum_version>
+    <qgis_maximum_version>4.99</qgis_maximum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Vector</category>
+    <tags>yield,yield monitor,precision agriculture,statistics,comparison,t-test,regression</tags>
+    <changelog>0.5.1 - Histograms, Regression and Spatial correlation tabs scroll: each row of panels keeps a readable height however many fields are compared.
+0.5.0 - Real sample data: four drained strips harvested for corn in 2019, with their Illini tile network, location masked (rotated, mirrored, moved; elevations shifted; dates and IDs removed; pass numbers derived). Load sample fields offers synthetic or real. Drain spacing read from DRAIN_SPAC as shapefiles store it. Warning when the header is at least half the drain spacing.
+0.4.0 - Compare up to 8 fields: Add field / Remove; tests across all fields (Welch ANOVA, robust Welch ANOVA on medians, Bartlett, chi-square homogeneity, equal slopes), pairwise comparisons with Holm-adjusted p-values, plain-language summary; test of equal midway loss between fields; drain spacing per field in each field panel.
+0.3.0 - Two synthetic sample fields with tile networks and a Load sample fields button. Drain spacing per field, read from DRAIN_SPACE of the laterals within each field. Layers on a local grid (engineering CRS or no CRS) are analysed in their own units.
+0.2.0 - Spatial autocorrelation: every test and confidence interval allows for it (variogram model with harvest-pass effects, permutation tests for structure); difference in mean yield with 95% CI; Spatial correlation tab. Yield vs distance to tile: yield over the tile vs midway between laterals, distance bands, trend and beyond-reach comparison, with drain spacing and laterals read from Illini networks. Harvest pass column per field.
+0.1.0 - First release: port of the VB6 Yield Statistics program.</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/yield_compare/icon.png</icon>
+    <file_name>yield_compare.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/yield_compare-v0.5.1/yield_compare.zip</download_url>
+    <create_date>2026-12-01T15:37:36Z</create_date>
+    <update_date>2026-12-01T15:37:36Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
+</plugins>
