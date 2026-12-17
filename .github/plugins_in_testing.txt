@@ -1,0 +1,4 @@
+# Plugins kept out of plugins.xml, the list QGIS reads, while they are being tested.
+# One folder name on each line. Delete the line to list the plugin again.
+saturated_buffer
+wetland_screen
