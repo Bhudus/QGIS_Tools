@@ -8,7 +8,7 @@ DRAINMOD weather files (`.RAI` and `.TEM`) in one step.
 1. Download [`DRAINMOD_Weather_Files.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/DRAINMOD_Weather_Files-v2.0.1/DRAINMOD_Weather_Files.zip).
 2. In QGIS: **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Choose `DRAINMOD_Weather_Files.zip`, click **Install Plugin**.
-4. A raindrop button appears on the Plugins toolbar (and under Web → DRAINMOD Weather Files).
+4. A raindrop button appears on the Plugins toolbar (and under **Vector → DRAINMOD**, with the other DRAINMOD plugins).
 
 ## Use
 1. Click the button, then click a point on the map. Any project CRS works.

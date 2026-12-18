@@ -18,7 +18,7 @@ the **van Genuchten** equation, and writes a DRAINMOD `.soi` file.
 
 ## Use
 
-1. Click the toolbar button (soil profile icon) – the dialog opens and the map tool is active.
+1. Click the toolbar button (soil profile icon), or **Vector → DRAINMOD → DRAINMOD soil file from SSURGO or SoilGrids** – the dialog opens and the map tool is active.
 2. Choose the **Soil data** (see [Outside the United States: SoilGrids](#outside-the-united-states-soilgrids)).
    The default uses SSURGO, and SoilGrids wherever SSURGO has no map unit.
 3. Click the map. The map unit and its components appear; the dominant soil

@@ -4,6 +4,9 @@ from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtWidgets import QAction
 
 
+DRAINMOD_MENU = "&DRAINMOD"  # Vector > DRAINMOD, shared by the QGIS_Tools DRAINMOD plugins
+
+
 class DrainmodClimatePlugin(object):
     def __init__(self, iface):
         self.iface = iface
@@ -15,11 +18,11 @@ class DrainmodClimatePlugin(object):
         self.action = QAction(icon, "DRAINMOD Climate-Scenario Weather Files…",
                               self.iface.mainWindow())
         self.action.triggered.connect(self.show)
-        self.iface.addPluginToMenu("&DRAINMOD Climate", self.action)
+        self.iface.addPluginToVectorMenu(DRAINMOD_MENU, self.action)
         self.iface.addToolBarIcon(self.action)
 
     def unload(self):
-        self.iface.removePluginMenu("&DRAINMOD Climate", self.action)
+        self.iface.removePluginVectorMenu(DRAINMOD_MENU, self.action)
         self.iface.removeToolBarIcon(self.action)
         if self.dlg:
             self.dlg.close()

@@ -12,6 +12,8 @@ from qgis.PyQt.QtWidgets import QAction
 from .core import http
 from .compat import qenum
 
+DRAINMOD_MENU = "&DRAINMOD"  # Vector > DRAINMOD, shared by the QGIS_Tools DRAINMOD plugins
+
 
 def qgis_post_json(url, payload):
     """POST JSON through QGIS's network stack (honours QGIS proxy/SSL)."""
@@ -53,7 +55,7 @@ class DrainmodSoiPlugin:
         self.action.setCheckable(True)
         self.action.triggered.connect(self.activate)
         self.iface.addToolBarIcon(self.action)
-        self.iface.addPluginToMenu("&DRAINMOD", self.action)
+        self.iface.addPluginToVectorMenu(DRAINMOD_MENU, self.action)
 
         self.tool = QgsMapToolEmitPoint(self.canvas)
         self.tool.setAction(self.action)
@@ -66,7 +68,7 @@ class DrainmodSoiPlugin:
             self.canvas.unsetMapTool(self.tool)
         self._clear_marker()
         self.iface.removeToolBarIcon(self.action)
-        self.iface.removePluginMenu("&DRAINMOD", self.action)
+        self.iface.removePluginVectorMenu(DRAINMOD_MENU, self.action)
         if self.dialog:
             self.dialog.close()
             self.dialog.deleteLater()

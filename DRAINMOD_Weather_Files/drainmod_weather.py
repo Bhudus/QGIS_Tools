@@ -79,6 +79,9 @@ def _download(url):
 # --------------------------------------------------------------------------
 # Dialog: dates + output folder
 # --------------------------------------------------------------------------
+DRAINMOD_MENU = "&DRAINMOD"  # Vector > DRAINMOD, shared by the QGIS_Tools DRAINMOD plugins
+
+
 class DaymetDialog(QDialog):
     def __init__(self, lat, lon, parent=None):
         super().__init__(parent)
@@ -282,7 +285,7 @@ class DrainmodWeatherPlugin:
         self.action.setCheckable(True)
         self.action.triggered.connect(self.activate)
         self.iface.addToolBarIcon(self.action)
-        self.iface.addPluginToWebMenu("DRAINMOD Weather Files", self.action)
+        self.iface.addPluginToVectorMenu(DRAINMOD_MENU, self.action)
 
         self.tool = QgsMapToolEmitPoint(self.iface.mapCanvas())
         self.tool.setAction(self.action)
@@ -293,7 +296,7 @@ class DrainmodWeatherPlugin:
         if canvas.mapTool() is self.tool:
             canvas.unsetMapTool(self.tool)
         self.iface.removeToolBarIcon(self.action)
-        self.iface.removePluginWebMenu("DRAINMOD Weather Files", self.action)
+        self.iface.removePluginVectorMenu(DRAINMOD_MENU, self.action)
 
     def activate(self):
         self.iface.mapCanvas().setMapTool(self.tool)

@@ -75,6 +75,7 @@ defaults to latitude and longitude truncated to 0.1°, e.g. 35.78, −78.68 →
 2. In QGIS, open **Plugins → Manage and Install Plugins → Install from ZIP**.
 3. Choose `drainmod_climate.zip` and click **Install Plugin**.
 4. QGIS may warn that installing plugins from ZIP can be unsafe. Accept the warning to continue.
+5. Open it from its toolbar button or **Vector → DRAINMOD → DRAINMOD Climate-Scenario Weather Files…**, with the other DRAINMOD plugins.
 
 Requires QGIS 3.16 or newer (Qt5 or Qt6 builds) and an internet connection for
 the online data sources. No extra Python packages are needed.

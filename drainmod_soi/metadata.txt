@@ -5,10 +5,10 @@ qgisMaximumVersion=4.99
 supportsQt6=True
 description=Click the map to build a DRAINMOD soil input (.soi) file from SSURGO, or from SoilGrids anywhere in the world.
 about=Queries USDA-NRCS Soil Data Access for the map unit at a clicked point (or, outside SSURGO coverage, ISRIC SoilGrids 2.0 for the 250 m cell there), combines the horizons into at most five layers, estimates the soil water characteristic with the van Genuchten equation from texture (Rosetta or Carsel & Parrish class averages, or the Rosetta 3 web service, optionally with the 33 and 1500 kPa water contents), and writes a DRAINMOD .soi file. Requires an internet connection.
-version=0.2.0
+version=0.2.1
 author=Richard Cooke
 email=raccooke@gmail.com
-category=Plugins
+category=Vector
 tags=drainmod,ssurgo,soilgrids,isric,soil,hydrology,drainage,van genuchten
 experimental=True
 icon=icon.svg
@@ -17,5 +17,6 @@ repository=https://github.com/Bhudus/QGIS_Tools
 homepage=https://bhudus.github.io/QGIS_Tools/
 deprecated=False
 hasProcessingProvider=no
-changelog=0.2.0 SoilGrids 2.0 outside SSURGO coverage: new Soil data choice (SSURGO, or SoilGrids where there is no SSURGO; SSURGO only; SoilGrids only). Six SoilGrids layers to 2 m with sand, silt, clay, bulk density, organic carbon and 33/1500 kPa water contents; Ksat estimated by the water retention method.
+changelog=0.2.1 Moved to Vector > DRAINMOD, with the other DRAINMOD plugins
+    0.2.0 SoilGrids 2.0 outside SSURGO coverage: new Soil data choice (SSURGO, or SoilGrids where there is no SSURGO; SSURGO only; SoilGrids only). Six SoilGrids layers to 2 m with sand, silt, clay, bulk density, organic carbon and 33/1500 kPa water contents; Ksat estimated by the water retention method.
     0.1.0 First version
