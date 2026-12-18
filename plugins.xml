@@ -222,10 +222,10 @@ Sinks are filled with the Wang &amp; Liu (2006) method when no filled DEM is giv
     <experimental>True</experimental>
     <deprecated>False</deprecated>
   </pyqgis_plugin>
-  <pyqgis_plugin name="DRAINMOD Soil File Builder" version="0.1.0">
-    <description>Click the map to build a DRAINMOD soil input (.soi) file from SSURGO data.</description>
-    <about>Queries USDA-NRCS Soil Data Access for the map unit at a clicked point, combines SSURGO horizons into at most five layers, estimates the soil water characteristic with the van Genuchten equation from texture (Rosetta or Carsel &amp; Parrish class averages, or the Rosetta 3 web service, optionally with the 33 and 1500 kPa water contents), and writes a DRAINMOD .soi file. Requires an internet connection.</about>
-    <version>0.1.0</version>
+  <pyqgis_plugin name="DRAINMOD Soil File Builder" version="0.2.0">
+    <description>Click the map to build a DRAINMOD soil input (.soi) file from SSURGO, or from SoilGrids anywhere in the world.</description>
+    <about>Queries USDA-NRCS Soil Data Access for the map unit at a clicked point (or, outside SSURGO coverage, ISRIC SoilGrids 2.0 for the 250 m cell there), combines the horizons into at most five layers, estimates the soil water characteristic with the van Genuchten equation from texture (Rosetta or Carsel &amp; Parrish class averages, or the Rosetta 3 web service, optionally with the 33 and 1500 kPa water contents), and writes a DRAINMOD .soi file. Requires an internet connection.</about>
+    <version>0.2.0</version>
     <qgis_minimum_version>3.16</qgis_minimum_version>
     <qgis_maximum_version>4.99</qgis_maximum_version>
     <author_name>Richard Cooke</author_name>
@@ -234,13 +234,14 @@ Sinks are filled with the Wang &amp; Liu (2006) method when no filled DEM is giv
     <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
     <repository>https://github.com/Bhudus/QGIS_Tools</repository>
     <category>Plugins</category>
-    <tags>drainmod,ssurgo,soil,hydrology,drainage,van genuchten</tags>
-    <changelog>0.1.0 First version</changelog>
+    <tags>drainmod,ssurgo,soilgrids,isric,soil,hydrology,drainage,van genuchten</tags>
+    <changelog>0.2.0 SoilGrids 2.0 outside SSURGO coverage: new Soil data choice (SSURGO, or SoilGrids where there is no SSURGO; SSURGO only; SoilGrids only). Six SoilGrids layers to 2 m with sand, silt, clay, bulk density, organic carbon and 33/1500 kPa water contents; Ksat estimated by the water retention method.
+0.1.0 First version</changelog>
     <icon>https://bhudus.github.io/QGIS_Tools/drainmod_soi/icon.svg</icon>
     <file_name>drainmod_soi.zip</file_name>
-    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_soi-v0.1.0/drainmod_soi.zip</download_url>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_soi-v0.2.0/drainmod_soi.zip</download_url>
     <create_date>2026-12-01T15:36:31Z</create_date>
-    <update_date>2026-12-01T15:36:31Z</update_date>
+    <update_date>2026-12-18T00:54:16Z</update_date>
     <experimental>True</experimental>
     <deprecated>False</deprecated>
   </pyqgis_plugin>
