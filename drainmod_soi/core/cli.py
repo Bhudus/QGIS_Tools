@@ -10,7 +10,7 @@ from .pipeline import Options, build_from_point, METHODS
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Build a DRAINMOD .soi file from SSURGO")
+    ap = argparse.ArgumentParser(description="Build a DRAINMOD .soi file from SSURGO or SoilGrids")
     ap.add_argument("--lat", type=float, required=True)
     ap.add_argument("--lon", type=float, required=True)
     ap.add_argument("--max-root", type=float, required=True, help="cm")
@@ -22,13 +22,15 @@ def main(argv=None):
     ap.add_argument("--harmonic-ksat", action="store_true")
     ap.add_argument("--extend-to", type=float, help="extend bottom layer to this depth (cm)")
     ap.add_argument("--cokey", help="use this component instead of the dominant one")
+    ap.add_argument("--source", choices=["auto", "ssurgo", "soilgrids"], default="auto",
+                    help="soil data: SSURGO, SoilGrids, or auto (SoilGrids outside SSURGO)")
     ap.add_argument("-o", "--output", help=".soi path (default: print)")
     a = ap.parse_args(argv)
 
     opt = Options(a.max_root, a.avg_root, a.method, a.ksat, a.max_layers,
                   not a.no_merge_similar,
                   "harmonic" if a.harmonic_ksat else "arithmetic", a.extend_to)
-    mu, comp, res = build_from_point(a.lon, a.lat, opt, a.cokey)
+    mu, comp, res = build_from_point(a.lon, a.lat, opt, a.cokey, a.source)
     print("Map unit %s: %s (%s)" % (mu["mukey"], mu["muname"], mu["areasymbol"]),
           file=sys.stderr)
     print("Component %s: %s %s%%" % (comp["cokey"], comp["compname"],

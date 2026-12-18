@@ -12,7 +12,7 @@ from qgis.PyQt.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog,
 
 from .compat import qenum
 from .core import sda
-from .core.pipeline import METHODS, Options, build
+from .core.pipeline import METHODS, SOURCES, Options, build, soilgrids_point
 
 SETTINGS_KEY = "drainmod_soi/"
 
@@ -31,12 +31,13 @@ def _spin(cls, lo, hi, val, decimals=None, suffix=None):
 class SoiDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("DRAINMOD soil file from SSURGO")
+        self.setWindowTitle("DRAINMOD soil file from SSURGO or SoilGrids")
         self.resize(720, 760)
         self.mapunit = None
         self.comps = []
         self.hz_cache = {}
         self.result = None
+        self.source_note = None
         self._building = False
         self._ui()
         self._load_settings()
@@ -53,7 +54,7 @@ class SoiDialog(QDialog):
         lh.addWidget(self.lat)
         lh.addWidget(QLabel("Lon"))
         lh.addWidget(self.lon)
-        btn = QPushButton("Get SSURGO data")
+        btn = QPushButton("Get soil data")
         btn.clicked.connect(self.fetch)
         lh.addWidget(btn)
         lay.addWidget(loc)
@@ -63,6 +64,13 @@ class SoiDialog(QDialog):
         lay.addWidget(self.mu_label)
 
         form = QFormLayout()
+        self.source = QComboBox()
+        for k, v in SOURCES.items():
+            self.source.addItem(v, k)
+        self.source.setToolTip("SoilGrids 2.0 (ISRIC) covers the world at 250 m, with six layers to 2 m. "
+                               "It has no Ksat and no bedrock depth.")
+        form.addRow("Soil data", self.source)
+
         self.comp = QComboBox()
         form.addRow("Component", self.comp)
 
@@ -122,7 +130,7 @@ class SoiDialog(QDialog):
             w.setFont(mono)
             w.setLineWrapMode(qenum(QPlainTextEdit, "LineWrapMode", "NoWrap"))
         self.tabs.addTab(self.preview, ".soi file")
-        self.tabs.addTab(self.details, "Layers && SSURGO data")
+        self.tabs.addTab(self.details, "Layers && soil data")
         lay.addWidget(self.tabs, 1)
 
         bb = QDialogButtonBox()
@@ -149,12 +157,15 @@ class SoiDialog(QDialog):
         self.avg_root.setValue(int(s.value(SETTINGS_KEY + "avg_root", 30)))
         i = self.method.findData(s.value(SETTINGS_KEY + "method", "rosetta"))
         self.method.setCurrentIndex(max(i, 0))
+        i = self.source.findData(s.value(SETTINGS_KEY + "source", "auto"))
+        self.source.setCurrentIndex(max(i, 0))
 
     def _save_settings(self):
         s = QgsSettings()
         s.setValue(SETTINGS_KEY + "max_root", self.max_root.value())
         s.setValue(SETTINGS_KEY + "avg_root", self.avg_root.value())
         s.setValue(SETTINGS_KEY + "method", self.method.currentData())
+        s.setValue(SETTINGS_KEY + "source", self.source.currentData())
 
     # ------------------------------------------------------------- data
     def set_location(self, lon, lat):
@@ -171,24 +182,32 @@ class SoiDialog(QDialog):
 
     def fetch(self):
         lon, lat = self.lon.value(), self.lat.value()
-        self.mu_label.setText("Querying Soil Data Access at %.5f, %.5f …" % (lat, lon))
-        self._busy(True)
-        try:
-            mu = sda.mapunit_at(lon, lat)
-            comps = sda.components(mu["mukey"]) if mu else []
-        except Exception as e:  # noqa: BLE001
+        source = self.source.currentData()
+        mu, comps = None, []
+        if source != "soilgrids":
+            self.mu_label.setText("Querying Soil Data Access at %.5f, %.5f …" % (lat, lon))
+            self._busy(True)
+            try:
+                mu = sda.mapunit_at(lon, lat)
+                comps = sda.components(mu["mukey"]) if mu else []
+            except Exception as e:  # noqa: BLE001
+                self._busy(False)
+                self.mu_label.setText("Soil Data Access request failed.")
+                QMessageBox.warning(self, "SSURGO", "Soil Data Access request failed:\n%s" % e)
+                return
             self._busy(False)
-            self.mu_label.setText("Soil Data Access request failed.")
-            QMessageBox.warning(self, "SSURGO", "Soil Data Access request failed:\n%s" % e)
+        if not mu and source != "ssurgo":
+            self._fetch_soilgrids(lon, lat, source == "auto")
             return
-        self._busy(False)
 
         self.mapunit, self.comps, self.hz_cache = mu, comps, {}
+        self.source_note = None
         self.comp.blockSignals(True)
         self.comp.clear()
         if not mu:
             self.mu_label.setText("No SSURGO map unit at this location "
-                                  "(outside survey coverage?).")
+                                  "(outside survey coverage?). Choose SoilGrids under "
+                                  "Soil data to use it here.")
             self.comp.blockSignals(False)
             self._show_error("")
             return
@@ -203,6 +222,38 @@ class SoiDialog(QDialog):
             self.comp.setCurrentIndex(self.comp.findData(default["cokey"]))
         self.comp.blockSignals(False)
         self._component_changed()
+
+    def _fetch_soilgrids(self, lon, lat, after_ssurgo):
+        """Load the SoilGrids cell at the point as a one-component 'map unit'."""
+        self.mu_label.setText("%sQuerying SoilGrids at %.5f, %.5f …"
+                              % ("No SSURGO here. " if after_ssurgo else "", lat, lon))
+        self._busy(True)
+        try:
+            mu, comp, hz, note = soilgrids_point(lon, lat)
+        except LookupError as e:
+            self._busy(False)
+            self.comp.clear()
+            self.mu_label.setText(str(e))
+            self._show_error("")
+            return
+        except Exception as e:  # noqa: BLE001
+            self._busy(False)
+            self.mu_label.setText("SoilGrids request failed.")
+            QMessageBox.warning(self, "SoilGrids", "SoilGrids request failed:\n%s" % e)
+            return
+        self._busy(False)
+        self.mapunit, self.comps, self.hz_cache = mu, [comp], {comp["cokey"]: hz}
+        self.source_note = note
+        self.mu_label.setText(
+            "<b>SoilGrids 2.0</b> 250 m cell at %.5f, %.5f%s<br>%s. Six layers to 2 m; "
+            "no Ksat (estimated from the water retention method) and no bedrock depth."
+            % (lat, lon, " (no SSURGO map unit here)" if after_ssurgo else "", note))
+        self.comp.blockSignals(True)
+        self.comp.clear()
+        self.comp.addItem("SoilGrids (250 m cell)", comp["cokey"])
+        self.comp.blockSignals(False)
+        self._name_dirty = True
+        self.rebuild()
 
     def _component_changed(self, *args):
         cokey = self.comp.currentData()
@@ -238,7 +289,8 @@ class SoiDialog(QDialog):
         if self.method.currentData() in ("rosetta3", "rosetta3w"):
             self._busy(True)
         try:
-            res = build(comp["compname"], hz, self._options())
+            res = build(comp["compname"], hz, self._options(),
+                        source="SoilGrids" if self.source_note is not None else "SSURGO")
         except Exception as e:  # noqa: BLE001
             self.result = None
             self._show_error(str(e), hz)
@@ -259,10 +311,10 @@ class SoiDialog(QDialog):
         self.details.setPlainText(self._details_text(comp, hz, res))
         self.save_btn.setEnabled(True)
         if res.warnings:
-            self.tabs.setTabText(1, "Layers && SSURGO data (%d warning%s)"
+            self.tabs.setTabText(1, "Layers && soil data (%d warning%s)"
                                  % (len(res.warnings), "s" if len(res.warnings) > 1 else ""))
         else:
-            self.tabs.setTabText(1, "Layers && SSURGO data")
+            self.tabs.setTabText(1, "Layers && soil data")
 
     def _name_edited(self, *args):
         if self.result:
@@ -278,11 +330,12 @@ class SoiDialog(QDialog):
         self.save_btn.setEnabled(False)
         self.preview.setPlainText(("Cannot build file: " + msg) if msg else "")
         if hz is not None:
-            self.details.setPlainText(self._hz_table(hz))
+            self.details.setPlainText(self._hz_table(hz, self.source_note is not None))
 
     @staticmethod
-    def _hz_table(hz):
-        out = ["SSURGO horizons (representative values):",
+    def _hz_table(hz, soilgrids=False):
+        out = [("SoilGrids layers (mean predictions; no Ksat):" if soilgrids
+                else "SSURGO horizons (representative values):"),
                "%-6s %5s %5s %6s %6s %6s %6s %8s  %s"
                % ("Hz", "Top", "Bot", "Sand", "Silt", "Clay", "Db", "Ksat", "Texture"),
                "%-6s %5s %5s %6s %6s %6s %6s %8s"
@@ -298,13 +351,16 @@ class SoiDialog(QDialog):
         return "\n".join(out)
 
     def _details_text(self, comp, hz, res):
-        parts = ["Component: %s (cokey %s, %g%%)  %s  hydrologic group %s"
-                 % (comp["compname"], comp["cokey"], comp["comppct_r"],
-                    comp.get("drainagecl") or "", comp.get("hydgrp") or "-"),
-                 "", res.summary(), ""]
+        if self.source_note is not None:
+            head = "Soil data: %s, %s" % (self.mapunit["muname"], self.source_note)
+        else:
+            head = ("Component: %s (cokey %s, %g%%)  %s  hydrologic group %s"
+                    % (comp["compname"], comp["cokey"], comp["comppct_r"],
+                       comp.get("drainagecl") or "", comp.get("hydgrp") or "-"))
+        parts = [head, "", res.summary(), ""]
         if res.warnings:
             parts += ["Warnings:"] + ["  - " + w for w in res.warnings] + [""]
-        parts.append(self._hz_table(hz))
+        parts.append(self._hz_table(hz, self.source_note is not None))
         return "\n".join(parts)
 
     # ------------------------------------------------------------- save

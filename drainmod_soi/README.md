@@ -1,9 +1,9 @@
 # DRAINMOD Soil File Builder (QGIS plugin)
 
 Click a point on the QGIS map → the plugin queries USDA-NRCS **Soil Data Access**
-(SSURGO), combines the horizons into at most five layers, computes the soil
-water characteristic with the **van Genuchten** equation, and writes a
-DRAINMOD `.soi` file.
+(SSURGO), or ISRIC **SoilGrids 2.0** outside SSURGO coverage, combines the
+horizons into at most five layers, computes the soil water characteristic with
+the **van Genuchten** equation, and writes a DRAINMOD `.soi` file.
 
 ## Install
 
@@ -19,11 +19,13 @@ DRAINMOD `.soi` file.
 ## Use
 
 1. Click the toolbar button (soil profile icon) – the dialog opens and the map tool is active.
-2. Click the map. The map unit and its components appear; the dominant soil
+2. Choose the **Soil data** (see [Outside the United States: SoilGrids](#outside-the-united-states-soilgrids)).
+   The default uses SSURGO, and SoilGrids wherever SSURGO has no map unit.
+3. Click the map. The map unit and its components appear; the dominant soil
    component is chosen (miscellaneous areas such as *Water* are skipped). Pick
    another component from the list if you want.
-3. Enter maximum and average root depth. The preview updates live.
-4. **Save .soi…**
+4. Enter maximum and average root depth. The preview updates live.
+5. **Save .soi…**
 
 ## What goes in the file
 
@@ -31,13 +33,47 @@ DRAINMOD `.soi` file.
 |---|---|---|
 | 1 | Soil name | component name + surface texture, e.g. `Gilford fine sandy loam` (editable) |
 | 2 | layers, `0` | after merging (≤ 5) |
-| 3 | points, Ksat (cm/hr), layer bottom (cm) | 16 points; SSURGO `ksat_r` (µm/s × 0.36) |
+| 3 | points, Ksat (cm/hr), layer bottom (cm) | 16 points; SSURGO `ksat_r` (µm/s × 0.36), or for SoilGrids the water retention method's estimate |
 | 4 | θ, suction (cm) | van Genuchten at 0, 20, 40, 60, 80, 100, 150, 200, 250, 330, 500, 1000, 2500, 5000, 10000, 15000 cm |
 | 5 | max root, avg root, layer of avg root | user + computed |
 
 Fields use the same fixed column widths as the sample file
 (`I2,I2` / `I2,F9.4,F9.1` / `F5.3,F8.1` / `3I4`), with explicit decimal
 points, and CRLF line endings.
+
+## Outside the United States: SoilGrids
+
+**Soil data** has three choices:
+
+* **SSURGO, or SoilGrids where there is no SSURGO** (default).
+* **SSURGO only (United States).**
+* **SoilGrids only (worldwide, 250 m)**, which you can also use inside the US to compare.
+
+[SoilGrids 2.0](https://soilgrids.org) from ISRIC gives machine-learning predictions on a 250 m grid
+at six depths to 2 m (0–5, 5–15, 15–30, 30–60, 60–100 and 100–200 cm). The plugin reads, for
+the cell under the clicked point:
+
+* sand, silt and clay;
+* bulk density (used by the Rosetta 3 options);
+* soil organic carbon, converted to organic matter (× 1.724);
+* volumetric water content at 33 and 1500 kPa (used by the Rosetta 3 option with water contents).
+
+These six layers then go through the same layering, water retention and file steps as SSURGO
+horizons. Differences from SSURGO:
+
+* **No Ksat.** Every layer's Ksat comes from the water retention method (its texture-class
+  value, or Rosetta 3's estimate), and the warnings say so. A Rosetta 3 option is the better
+  choice, since it uses the cell's own texture and bulk density.
+* **No bedrock or restrictive layer.** The profile ends at 2 m; use **Extend deepest layer to**
+  to reach the impermeable layer in your drainage inputs.
+* **Predictions, not mapped soils.** There are no map units or components. The soil is named
+  by its surface texture, e.g. `SoilGrids silt loam`, which you can edit.
+
+The plugin first tries the SoilGrids point query (`rest.isric.org`). ISRIC runs it as a beta
+service that is sometimes paused, and asks for no more than five requests a minute. If it
+doesn't answer, the plugin reads the same cell from the SoilGrids map service
+(`maps.isric.org`), one request per property and depth. That takes longer and doesn't include
+the water contents. The **Layers & soil data** tab says which service was used.
 
 ## Water retention methods
 
@@ -82,8 +118,12 @@ file uses 500 cm).
 
 ## Outside QGIS
 
-The `core` package is plain Python (standard library only):
+The `core` package is plain Python (standard library only; the SoilGrids map-service fallback
+also needs GDAL's Python bindings):
 
 ```
 python -m drainmod_soi.core.cli --lat 40.10 --lon -88.24 --max-root 45 --avg-root 30 -o drummer.soi
+python -m drainmod_soi.core.cli --lat 51.98 --lon 5.66 --max-root 45 --avg-root 30 --method rosetta3w --source soilgrids -o wageningen.soi
 ```
+
+`--source` is `auto` (default: SoilGrids where there is no SSURGO), `ssurgo` or `soilgrids`.

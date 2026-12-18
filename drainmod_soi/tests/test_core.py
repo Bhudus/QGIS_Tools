@@ -185,6 +185,84 @@ def test_root_layer():
     assert L.top < 120 <= L.bottom
 
 
+
+# SoilGrids REST point query, in its own JSON form (mapped integers + d_factor).
+def _sg_layer(name, d_factor, values):
+    labels = ["0-5cm", "5-15cm", "15-30cm", "30-60cm", "60-100cm", "100-200cm"]
+    return {"name": name, "unit_measure": {"d_factor": d_factor},
+            "depths": [{"label": lab, "values": {"mean": v}} for lab, v in zip(labels, values)]}
+
+
+SOILGRIDS_JSON = {"type": "Feature", "properties": {"layers": [
+    _sg_layer("sand", 10, [180, 180, 170, 160, 250, 300]),
+    _sg_layer("silt", 10, [600, 600, 590, 560, 500, 470]),
+    _sg_layer("clay", 10, [220, 220, 240, 280, 250, 230]),
+    _sg_layer("bdod", 100, [128, 132, 140, 148, 152, 155]),
+    _sg_layer("soc", 10, [180, 150, 90, 40, 20, 10]),
+    _sg_layer("wv0033", 10, [320, 315, 310, 300, 280, 270]),
+    _sg_layer("wv1500", 10, [150, 150, 155, 160, 150, 140]),
+]}}
+
+
+def _fake_get(url):
+    import json
+    if "rest.isric.org" in url:
+        return json.dumps(SOILGRIDS_JSON).encode()
+    raise AssertionError(url)
+
+
+def test_soilgrids_horizons():
+    from drainmod_soi.core import soilgrids
+    http.set_get_bytes(_fake_get)
+    hz, note = soilgrids.horizons_at(5.66, 51.98)
+    assert len(hz) == 6 and "point query" in note
+    top = hz[0]
+    assert (top["sand"], top["silt"], top["clay"]) == (18.0, 60.0, 22.0)
+    assert abs(top["db"] - 1.28) < 1e-9 and abs(top["om"] - 18.0 / 10 * 1.724) < 1e-9
+    assert top["w33"] == 32.0 and top["w1500"] == 15.0 and top["ksat_cmhr"] is None
+    assert hz[-1]["top"] == 100 and hz[-1]["bottom"] == 200
+
+
+def test_soilgrids_auto_outside_ssurgo():
+    http.set_get_bytes(_fake_get)
+
+    def no_ssurgo(url, payload):
+        if "SDA_Get_Mukey" in payload.get("query", ""):
+            return {"Table": [["mukey", "muname", "musym", "areasymbol"]]}  # no map unit
+        return fake_post(url, payload)
+    http.set_post_json(no_ssurgo)
+    try:
+        opt = pipeline.Options(45, 30, "rosetta3w")  # Rosetta 3 offline -> class averages
+        mu, comp, res = pipeline.build_from_point(5.66, 51.98, opt, source="auto")
+    finally:
+        http.set_post_json(fake_post)
+    assert comp["compname"] == "SoilGrids" and mu["areasymbol"].startswith("SoilGrids")
+    assert res.name.startswith("SoilGrids silt loam")
+    assert 1 <= len(res.layers) <= 5 and res.layers[-1].bottom == 200
+    assert all(L.ksat_cmhr and L.ksat_cmhr > 0 for L in res.layers)
+    assert any("no measured Ksat" in w for w in res.warnings)
+    assert not any("has no SSURGO Ksat" in w for w in res.warnings)
+    assert res.warnings[0].startswith("Soil data: SoilGrids 2.0 point query")
+    return res
+
+
+def test_soilgrids_no_soil():
+    from drainmod_soi.core import soilgrids
+    import json
+    empty = {"properties": {"layers": [_sg_layer(n, 10, [None] * 6) for n in ("sand", "silt", "clay")]}}
+    http.set_get_bytes(lambda url: json.dumps(empty).encode())
+    try:
+        soilgrids.horizons_at(0.0, 0.0)
+    except LookupError:
+        pass
+    else:
+        raise AssertionError("expected LookupError")
+
+
+def test_ssurgo_still_default():
+    mu, comp, res = pipeline.build_from_point(-88.24, 40.1, pipeline.Options(45, 30), source="auto")
+    assert comp["compname"] == "Drummer"
+
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"):

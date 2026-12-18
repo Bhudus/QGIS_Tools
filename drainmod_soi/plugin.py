@@ -26,6 +26,16 @@ def qgis_post_json(url, payload):
     return json.loads(body) if body.strip() else {}
 
 
+def qgis_get_bytes(url):
+    """GET through QGIS's network stack (honours QGIS proxy/SSL)."""
+    br = QgsBlockingNetworkRequest()
+    err = br.get(QNetworkRequest(QUrl(url)), True)
+    body = bytes(br.reply().content())
+    if err != qenum(QgsBlockingNetworkRequest, "ErrorCode", "NoError"):
+        raise RuntimeError("%s\n%s" % (br.errorMessage(), body[:500].decode("utf-8", "replace")))
+    return body
+
+
 class DrainmodSoiPlugin:
     def __init__(self, iface):
         self.iface = iface
@@ -38,7 +48,7 @@ class DrainmodSoiPlugin:
     # ---- QGIS plugin interface -------------------------------------------
     def initGui(self):
         icon = QIcon(os.path.join(os.path.dirname(__file__), "icon.svg"))
-        self.action = QAction(icon, "DRAINMOD soil file from SSURGO",
+        self.action = QAction(icon, "DRAINMOD soil file from SSURGO or SoilGrids",
                               self.iface.mainWindow())
         self.action.setCheckable(True)
         self.action.triggered.connect(self.activate)
@@ -49,6 +59,7 @@ class DrainmodSoiPlugin:
         self.tool.setAction(self.action)
         self.tool.canvasClicked.connect(self.on_click)
         http.set_post_json(qgis_post_json)
+        http.set_get_bytes(qgis_get_bytes)
 
     def unload(self):
         if self.canvas.mapTool() is self.tool:
@@ -66,7 +77,7 @@ class DrainmodSoiPlugin:
         self.canvas.setMapTool(self.tool)
         self._ensure_dialog()
         self.iface.messageBar().pushInfo(
-            "DRAINMOD", "Click a location on the map to fetch SSURGO soil data.")
+            "DRAINMOD", "Click a location on the map to fetch soil data (SSURGO, or SoilGrids outside SSURGO).")
 
     def _ensure_dialog(self):
         if self.dialog is None:
