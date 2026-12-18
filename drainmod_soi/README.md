@@ -7,7 +7,7 @@ the **van Genuchten** equation, and writes a DRAINMOD `.soi` file.
 
 ## Install
 
-1. Download [`drainmod_soi.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_soi-v0.2.0/drainmod_soi.zip).
+1. Download [`drainmod_soi.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/drainmod_soi-v0.2.1/drainmod_soi.zip).
 2. Copy the `drainmod_soi` folder from the zip into your QGIS profile's plugin folder:
    * Windows: `%APPDATA%\QGIS\QGIS3\profiles\default\python\plugins\`
    * macOS: `~/Library/Application Support/QGIS/QGIS3/profiles/default/python/plugins/`
