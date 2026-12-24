@@ -333,10 +333,10 @@ Sinks are filled with the Wang &amp; Liu (2006) method when no filled DEM is giv
     <experimental>False</experimental>
     <deprecated>False</deprecated>
   </pyqgis_plugin>
-  <pyqgis_plugin name="Illini Drainage System Design" version="3.0.4">
+  <pyqgis_plugin name="Illini Drainage System Design" version="3.1.0">
     <description>Designs a complete subsurface tile drainage system in one run from drawn mains and submains (Illini Drainage Tools routines E-K), writing an Illini drainage network.</description>
     <about>Runs, as a single Processing tool, the Illini Drainage Tools routines: e. Hydraulic Network Fixer, f. Network Flow-Path Generator, g. Tile Network Ordering, h. Network Elevation Exports, i. Network Flow Lengths, j. Tile Burying System and k. Network Pipe Sizing. No additional Processing providers (such as SAGA) are required.</about>
-    <version>3.0.4</version>
+    <version>3.1.0</version>
     <qgis_minimum_version>3.16</qgis_minimum_version>
     <author_name>Anamelechi FALASY &amp; Richard COOKE</author_name>
     <author_email>raccooke@gmail.com</author_email>
@@ -345,7 +345,8 @@ Sinks are filled with the Wang &amp; Liu (2006) method when no filled DEM is giv
     <repository>https://github.com/Bhudus/QGIS_Tools</repository>
     <category>Analysis</category>
     <tags>python, drainage, tile drainage, pipe sizing, network, burying, Strahler</tags>
-    <changelog>3.0.4 - Sizing: a pipe with no fall (sizing slope zero or negative, e.g. after an edit in Tile Profile) is sized as if laid at 0.1% and flagged 'no fall ... fix the grade', instead of being given 42 in, which the rule that a pipe never gets smaller downstream then carried to every pipe below it.
+    <changelog>3.1.0 - Brought in step with Illini Drainage Tools 3.5. E. Hydraulic Network Fixer: line ends are joined exactly where they touch or stop short of another line (within the gap distance), so no stubs are left past junctions and the outlet and the tops of lines stay where they were drawn (the old fixer extended every line end by 5 ft, which left short stub pipes at junctions and lengthened free ends); crossings become junctions; line attributes are kept; geographic CRSs are refused. F. Network Flow-Path Generator: segments point downstream, line ends within a small tolerance are joined, unconnected segments and loops are listed. G. Tile Network Ordering: standard Strahler rule for any number of inflows, no recursion limit, clear errors. H. Network Elevation Exports: LENGTH is the planimetric length in the layer's units (it depended on the project's ellipsoid and units), full-precision slopes, Slope_pct and Elev_min, stops when a segment end is off the DEM; the H line-splitting option is removed (it duplicated segment IDs). I. Network Flow Lengths: one pass instead of hours on large networks, clear errors. Sizing: the nominal size is the smallest size at least as large as the computed diameter (an exact fit no longer goes up a size). The intermediate J layer keeps this plugin's own Routine J.
+3.0.4 - Sizing: a pipe with no fall (sizing slope zero or negative, e.g. after an edit in Tile Profile) is sized as if laid at 0.1% and flagged 'no fall ... fix the grade', instead of being given 42 in, which the rule that a pipe never gets smaller downstream then carried to every pipe below it.
 3.0.3 - Shared layout engine kept in step with Illini Subsurface Drain Layout 0.23.2; designs of drawn networks are unchanged.
 3.0.2 - Sizing: no pipe is now sized smaller than a pipe draining into it (a short steep link near the outlet had sized smaller than the flatter pipe above); such links are flagged 'sized up to N in to match the pipe above', also with drainage coefficients by tile order.
 3.0.1 - Laterals: a drawn line that no other line drains into is now a lateral in the Drainage Network (it came out as a submain), drawn blue, with the log counting submains and laterals.
@@ -357,9 +358,9 @@ Sinks are filled with the Wang &amp; Liu (2006) method when no filled DEM is giv
 1.0.0 - First standalone release. Includes the fix for per-segment drainage coefficient and spacing in pipe sizing.</changelog>
     <icon>https://bhudus.github.io/QGIS_Tools/illini_drainage_system_design/icon.svg</icon>
     <file_name>illini_drainage_system_design.zip</file_name>
-    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/illini_drainage_system_design-v3.0.4/illini_drainage_system_design.zip</download_url>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/illini_drainage_system_design-v3.1.0/illini_drainage_system_design.zip</download_url>
     <create_date>2026-12-01T15:36:35Z</create_date>
-    <update_date>2026-12-01T15:36:35Z</update_date>
+    <update_date>2026-12-24T03:18:41Z</update_date>
     <experimental>False</experimental>
     <deprecated>False</deprecated>
   </pyqgis_plugin>
@@ -418,10 +419,10 @@ Sinks are filled with the Wang &amp; Liu (2006) method when no filled DEM is giv
     <experimental>True</experimental>
     <deprecated>False</deprecated>
   </pyqgis_plugin>
-  <pyqgis_plugin name="Illini Subsurface Drain Layout" version="0.23.3">
+  <pyqgis_plugin name="Illini Subsurface Drain Layout" version="0.23.4">
     <description>Automated subsurface (tile) drainage layout, tile burying and pipe sizing from a DEM, field boundary, outlet and lateral spacing.</description>
     <about>Lays out mains, submains and evenly spaced laterals running near parallel or near perpendicular to the field contours, in parallel/gridiron or herringbone patterns, around an automatically routed main or one you supply, with straight or contour-following laterals, as one connected network. Buries the tile with the scheme of Routine J (Tile Burying System) of the Illini Drainage Tools: from the outlet upstream, toward a target depth band, within minimum and maximum slopes and absolute depth limits, with optional constant slope, outlet offset and outlet lowering for low ground, or as shallow as the minimum cover allows, with the fewest grade breaks or at least cost, optionally from a fixed outlet invert. Sizes the pipes with Routine K (Network Pipe Sizing), using the Strahler tile order of Routine G. Writes the Routine J fields (ElevDepth1/2, BuryDepth1/2, InSlope, OutSlope, BURY_CHECK), the Routine K fields (TILE_ORDER, D_COEFF, D_AREA, CUM_SEG_FLOW, ACTUAL_SIZE, NOMINAL) and a line-ID layer (Surface Layout) for the Illini Drainage Tools, and optionally a raster of tile elevation and depth that highlights where the tile is outside the depth limits. Also imports LANDRAIN network (.NET) files as Illini networks. Uses only QGIS, GDAL and numpy. The burying and sizing schemes are ported from the Illini Drainage Tools by Anamelechi Falasy and Richard Cooke, University of Illinois Urbana-Champaign (GPL v3).</about>
-    <version>0.23.3</version>
+    <version>0.23.4</version>
     <qgis_minimum_version>3.34</qgis_minimum_version>
     <author_name>Richard Cooke and Anamelechi Falasy</author_name>
     <author_email>raccooke@gmail.com</author_email>
@@ -430,7 +431,8 @@ Sinks are filled with the Wang &amp; Liu (2006) method when no filled DEM is giv
     <repository>https://github.com/Bhudus/QGIS_Tools</repository>
     <category>Analysis</category>
     <tags>drainage,tile,subsurface,agriculture,layout,dem,contour,herringbone,illini,burying</tags>
-    <changelog>0.23.3 - Sizing: a pipe with no fall (sizing slope zero or negative, e.g. after an edit in Tile Profile) is sized as if laid at 0.1% and flagged 'no fall ... fix the grade', instead of being given 42 in, which the rule that a pipe never gets smaller downstream then carried to every pipe below it.
+    <changelog>0.23.4 - Sizing: the nominal size is the smallest size at least as large as the computed diameter, as in Routine K of Illini Drainage Tools 3.5 (an exact fit went up a size), and only a pipe needing more than 42 in is flagged; shared sizing engine kept in step with Illini Drainage System Design 3.1.0.
+0.23.3 - Sizing: a pipe with no fall (sizing slope zero or negative, e.g. after an edit in Tile Profile) is sized as if laid at 0.1% and flagged 'no fall ... fix the grade', instead of being given 42 in, which the rule that a pipe never gets smaller downstream then carried to every pipe below it.
 0.23.2 - Layout: laterals laid against the ground (following the contours to a collector uphill of them, so the tile could not fall) are turned round and their low end carried downhill to a collector or a draining lateral, flagged 'turned to drain downhill'; with the parallel pattern and laterals across the slope, where the main up the fall line from the outlet would climb out of a valley floor and leave the far side lower than it, the main follows the low ground instead, with a warning.
 0.23.1 - Sizing: no pipe is now sized smaller than a pipe draining into it (a short steep link near the outlet had sized smaller than the flatter pipe above); such links are flagged 'sized up to N in to match the pipe above'. Layout: a lateral whose trace stopped short on flat or rough ground, with no collector near, is carried on downhill to a collector or to a lateral that reaches one (flagged 'carried downhill'), and no lateral tees into one that does not drain; the warning now counts the laterals draining into an unconnected one.
 0.23.0 - New optional No-tile zones input: polygons (ponds, waterways, building sites, wetlands) cut out of the field like holes in the boundary; laterals keep the boundary setback from them and mains and submains go around them. New option Mains and submains may cross the no-tile zones (for grassed waterways): laterals stay out of the zones, the main may run in them.
@@ -457,9 +459,9 @@ Sinks are filled with the Wang &amp; Liu (2006) method when no filled DEM is giv
 0.6.0 - First public release. Automated layout (parallel/gridiron or herringbone; straight or contour-following laterals, near parallel) as one connected network, tile burying with the Routine J scheme of the Illini Drainage Tools, Routine J output fields and a line-ID layer.</changelog>
     <icon>https://bhudus.github.io/QGIS_Tools/illini_subsurface_drain_layout/icon.png</icon>
     <file_name>illini_subsurface_drain_layout.zip</file_name>
-    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/illini_subsurface_drain_layout-v0.23.3/illini_subsurface_drain_layout.zip</download_url>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/illini_subsurface_drain_layout-v0.23.4/illini_subsurface_drain_layout.zip</download_url>
     <create_date>2026-12-01T15:36:40Z</create_date>
-    <update_date>2026-12-01T15:36:40Z</update_date>
+    <update_date>2026-12-24T03:18:43Z</update_date>
     <experimental>True</experimental>
     <deprecated>False</deprecated>
   </pyqgis_plugin>
