@@ -30,154 +30,45 @@ __copyright__ = '(C) 2022 by FALASY  Anamelechi'
 
 __revision__ = '$Format:%H$'
 
-import processing
-import os, math
+import os
+import math
 import inspect
-import time
-import qgis.utils
-import numpy as np
 
-from qgis.gui import *
-from PyQt5 import QtWidgets
-from collections import Counter
 from qgis.PyQt.QtGui import QIcon
 from qgis.PyQt.QtCore import QCoreApplication, QVariant
 
-from qgis.core import QgsProcessing
-from qgis.core import QgsProcessingAlgorithm
-from qgis.core import QgsProcessingMultiStepFeedback
-from qgis.core import QgsProcessingParameterRasterLayer
-from qgis.core import QgsProcessingParameterFolderDestination
-from qgis.core import QgsProcessingParameterFileDestination
-from qgis.core import QgsProcessingParameterVectorDestination
-from qgis.core import QgsProcessingParameterExtent
-from qgis.core import QgsProcessingParameterEnum
-from qgis.core import QgsProcessingParameterRasterLayer
-from qgis.core import QgsProcessingParameterFeatureSource
-from qgis.core import QgsProcessingParameterFeatureSink
-from qgis.core import QgsProcessingParameterBoolean
-from qgis.core import QgsProcessingParameterVectorLayer
-from qgis.core import QgsProcessingParameterNumber
-from qgis.core import QgsProcessingParameterPoint
-from qgis.core import QgsProcessingParameterField
-from qgis.core import QgsProcessingParameterCrs
-from qgis.core import QgsCoordinateReferenceSystem
-from qgis.core import QgsFeatureSink
-from qgis.core import QgsFeatureRequest
-from qgis.core import QgsVectorLayer
-from qgis.core import QgsLineSymbol
-from qgis.core import QgsProperty
-from qgis.core import QgsProcessingLayerPostProcessorInterface
+from qgis.core import (QgsProcessing,
+                       QgsProcessingAlgorithm,
+                       QgsProcessingException,
+                       QgsProcessingParameterRasterLayer,
+                       QgsProcessingParameterVectorLayer,
+                       QgsProcessingParameterField,
+                       QgsProcessingParameterBoolean,
+                       QgsProcessingParameterEnum,
+                       QgsProcessingParameterNumber,
+                       QgsProcessingParameterCrs,
+                       QgsProcessingParameterFeatureSink,
+                       QgsProcessingParameterDefinition,
+                       QgsProcessingLayerPostProcessorInterface,
+                       QgsCoordinateTransform,
+                       QgsRectangle,
+                       QgsFeature,
+                       QgsFeatureSink,
+                       QgsField,
+                       QgsFields,
+                       QgsGeometry,
+                       QgsPoint,
+                       QgsPointXY,
+                       QgsWkbTypes)
 
+from .network_elevation_core import GridSampler, segment_profile
 
-from qgis.core import (edit,QgsField, QgsFeature, QgsPointXY, QgsWkbTypes, QgsGeometry, QgsFields)
-from qgis.core import (QgsCoordinateTransform, QgsProcessingException, QgsProcessingUtils)
+MAX_BLOCK_CELLS = 60000000   # read the DEM into memory up to this size, else sample cell by cell
 
-
-class DemSampler(object):
-    """Reads elevations from a DEM at points given in another layer's CRS.
-
-    Replaces the SAGA routines previously used in this step
-    ("Add Raster Values to Points" and "Profiles from Lines") with plain QGIS calls,
-    so no external Processing provider is needed.
-    """
-
-    def __init__(self, raster_layer, points_crs, context, band=1):
-        self.provider = raster_layer.dataProvider()
-        self.band = band
-        extent = raster_layer.extent()
-        self.x0 = extent.xMinimum()
-        self.y0 = extent.yMaximum()
-        self.rx = raster_layer.rasterUnitsPerPixelX()
-        self.ry = raster_layer.rasterUnitsPerPixelY()
-        self.ncols = raster_layer.width()
-        self.nrows = raster_layer.height()
-        self.nodata = self.provider.sourceNoDataValue(band) if self.provider.sourceHasNoDataValue(band) else None
-        self.to_dem = None
-        self.from_dem = None
-        dem_crs = raster_layer.crs()
-        if points_crs.isValid() and dem_crs.isValid() and points_crs != dem_crs:
-            self.to_dem = QgsCoordinateTransform(points_crs, dem_crs, context.transformContext())
-            self.from_dem = QgsCoordinateTransform(dem_crs, points_crs, context.transformContext())
-        self._cache = {}
-
-    def step_length(self):
-        """One DEM cell, expressed in the units of the points' CRS."""
-        cell = min(self.rx, self.ry)
-        if self.from_dem is None:
-            return cell
-        cx = self.x0 + self.ncols * self.rx / 2.0
-        cy = self.y0 - self.nrows * self.ry / 2.0
-        a = self.from_dem.transform(QgsPointXY(cx, cy))
-        b = self.from_dem.transform(QgsPointXY(cx + cell, cy))
-        return a.distance(b) or cell
-
-    def _to_dem(self, point):
-        return self.to_dem.transform(point) if self.to_dem is not None else point
-
-    def _cell(self, col, row):
-        if col < 0 or row < 0 or col >= self.ncols or row >= self.nrows:
-            return None
-        key = (col, row)
-        if key in self._cache:
-            return self._cache[key]
-        centre = QgsPointXY(self.x0 + (col + 0.5) * self.rx, self.y0 - (row + 0.5) * self.ry)
-        value, ok = self.provider.sample(centre, self.band)
-        if not ok or value is None or math.isnan(value) or (self.nodata is not None and value == self.nodata):
-            value = None
-        self._cache[key] = value
-        return value
-
-    def nearest(self, point):
-        """Value of the DEM cell containing the point (None outside the DEM or on NoData)."""
-        p = self._to_dem(point)
-        return self._cell(int(math.floor((p.x() - self.x0) / self.rx)),
-                          int(math.floor((self.y0 - p.y()) / self.ry)))
-
-    def bilinear(self, point):
-        """Bilinear interpolation between the four nearest cell centres.
-        Falls back to the containing cell next to NoData or at the DEM edge."""
-        p = self._to_dem(point)
-        fc = (p.x() - self.x0) / self.rx - 0.5
-        fr = (self.y0 - p.y()) / self.ry - 0.5
-        c0 = int(math.floor(fc))
-        r0 = int(math.floor(fr))
-        dx = fc - c0
-        dy = fr - r0
-        v00 = self._cell(c0, r0)
-        v10 = self._cell(c0 + 1, r0)
-        v01 = self._cell(c0, r0 + 1)
-        v11 = self._cell(c0 + 1, r0 + 1)
-        if None in (v00, v10, v01, v11):
-            return self.nearest(point)
-        top = v00 * (1.0 - dx) + v10 * dx
-        bottom = v01 * (1.0 - dx) + v11 * dx
-        return top * (1.0 - dy) + bottom * dy
-
-
-def profile_points(geometry, step):
-    """Points along a (multi)line every `step` map units, plus every vertex and the final end point.
-    Yields (QgsPointXY, distance along the line)."""
-    if geometry is None or geometry.isEmpty():
-        return
-    parts = geometry.asMultiPolyline() if geometry.isMultipart() else [geometry.asPolyline()]
-    travelled = 0.0
-    for part in parts:
-        if len(part) < 2:
-            continue
-        for a, b in zip(part[:-1], part[1:]):
-            seg = a.distance(b)
-            if seg <= 0:
-                continue
-            k = 0
-            while k * step < seg - 1e-9:
-                t = k * step / seg
-                yield QgsPointXY(a.x() + (b.x() - a.x()) * t, a.y() + (b.y() - a.y()) * t), travelled + k * step
-                k += 1
-            travelled += seg
-        yield QgsPointXY(part[-1]), travelled
 
 class NetworkElevationAlgorithm(QgsProcessingAlgorithm):
+
+    NEW_FIELDS = ('Elev_first', 'Elev_last', 'Elev_min', 'LENGTH', 'Seg_Slope', 'Slope_pct')
 
     def tr(self, string):
         return QCoreApplication.translate('Processing', string)
@@ -203,30 +94,29 @@ class NetworkElevationAlgorithm(QgsProcessingAlgorithm):
         return icon
 
     def shortHelpString(self):
-        return self.tr("""This Tool is used to generates elevation points and calculate the logitudinal slope for each line segment of the Tile Network.
+        return self.tr("""This tool reads ground elevations from the DEM along each line segment of the tile network and calculates each segment's length and longitudinal slope.
 
         Workflow:
-        1. Select two layers: a DEM Layer and the Tile Line Layer from "Tile Network Flow Ordering". This is a follow-up from "Routine G"
-        2. Select a reference field for generating the elevation points from
-        3. Specify a value for the line segment. This can be left at Default Value
-        4. Select a desired coordinate reference system for displaying the generated elevation points
-        5. Save the output files (optional)
-        6. Click on \"Run\"
+        1. Select the DEM and the tile line layer from "Tile Network Flow Ordering" (Routine G).
+        2. Select the ID field of the segments (TILE_ID).
+        3. Select a coordinate reference system for the x and y fields of the output points.
+        4. Save the output files (optional).
+        5. Click on "Run".
 
-        Notes for Input parameters:
-        1 - Line Segment: It is advisable that the length of the segments in the selected vector line layer be equal or greater than 5 times the pixel size of the DEM. The value entered here determines the length of the line segments created.
-        2 - Digital Elevation Model (DEM): any elevation raster, with elevation values in same units as road network vector layer lengths.
-        3 - The Tile Lines: Select any vector line layer that is completely within the DEM data area.
+        Outputs:
+        1. Reference Fields with Elevation Statistics: the segments with all their fields, plus
+           "Elev_first" and "Elev_last" (ground elevation at the first and last vertex),
+           "Elev_min" (lowest ground found along the segment),
+           "LENGTH" (planimetric length, in the units of the line layer's CRS),
+           "Seg_Slope" (ground slope between the ends, as a fraction: 0.002 = 0.2%) and "Slope_pct" (the same in percent).
+        2. End Point Elevations: a point at every vertex with its segment ID, x, y and ground elevation (SURF_ELEV).
+        3. Network Elevation Points: profile points along each segment (every DEM pixel by default) with distance along the segment (DIST), surface distance (DIST_SURF), x, y and ground elevation (SURF_ELEV).
 
-        The script will gives out three outputs.
-
-        Some significant fields are:
-        \"Length", with the current length of the segmentation (note that there might be residual segments, of less than the chosen length);
-        \"Slope_%", with the longitudinal slope of each segment, in percentage.
-        \"SURF_ELEV" in "End Point Elevations", with the DEM value of the cell containing each vertex;
-        \"Network Elevation Points": a point every DEM cell along each line, with ID, the reference field, D (distance along the line), X, Y and SURF_ELEV (bilinear DEM value).
-
-        No SAGA or other add-on Processing provider is required.
+        Notes:
+        - The DEM elevations must be in the same units as the line layer's CRS (feet for EPSG:3435).
+        - The routine stops if a segment end falls outside the DEM or on a no-data cell, and lists those segments.
+        - Segments shorter than 5 times the DEM pixel size are counted in the log; their slopes come from very few pixels.
+        - SAGA is not needed.
 
         The help link in the Graphical User Interface (GUI) provides more information about the plugin.
         """)
@@ -234,195 +124,258 @@ class NetworkElevationAlgorithm(QgsProcessingAlgorithm):
     def helpUrl(self):
         return "https://publish.illinois.edu/illinoisdrainageguide/files/2022/06/PublicAccess.pdf"
 
-
     def initAlgorithm(self, config=None):
-        self.addParameter(QgsProcessingParameterRasterLayer('MDFT', 'Original Field DEM',  defaultValue=None))
-        self.addParameter(QgsProcessingParameterBoolean('VERBOSE_LOG', 'Verbose logging', optional=True, defaultValue=True))
+        self.addParameter(QgsProcessingParameterRasterLayer('MDFT', 'Original Field DEM', defaultValue=None))
+        self.addParameter(QgsProcessingParameterBoolean('VERBOSE_LOG', 'Verbose logging (list every short segment)', optional=True, defaultValue=True))
         self.addParameter(QgsProcessingParameterVectorLayer('LineSegmentLayer', 'Tile Lines: from Tile Network Ordering', types=[QgsProcessing.TypeVectorLine], defaultValue=None))
+        self.addParameter(QgsProcessingParameterField('FGHTY', 'Field to Calculate [TILE_ID]', parentLayerParameterName='LineSegmentLayer', type=QgsProcessingParameterField.Any, defaultValue='TILE_ID', optional=True))
+        self.addParameter(QgsProcessingParameterCrs('CRS', 'Coordinate Reference System for x and y fields', defaultValue='EPSG:3435'))
 
-        self.addParameter(QgsProcessingParameterField('FGHTY', 'Field to Calculate [TILE_ID]', parentLayerParameterName = 'LineSegmentLayer', type = QgsProcessingParameterField.Any,))
-        self.addParameter(QgsProcessingParameterNumber('SegmentLength', 'Line Segment (=> 5 times pixel size)', type=QgsProcessingParameterNumber.Double, maxValue=1.79769e+308, defaultValue=5000))
-        self.addParameter(QgsProcessingParameterCrs('CRS', 'Coordinate Reference System', defaultValue='EPSG:3435'))
+        interp = QgsProcessingParameterEnum('Interpolation', 'Elevation sampling',
+                                            options=['Nearest pixel (as earlier versions)', 'Bilinear (smoother on short segments)'],
+                                            defaultValue=0)
+        interp.setFlags(interp.flags() | QgsProcessingParameterDefinition.FlagAdvanced)
+        self.addParameter(interp)
+        spacing = QgsProcessingParameterNumber('ProfileSpacing', 'Profile point spacing (layer units, 0 = DEM pixel size)',
+                                               type=QgsProcessingParameterNumber.Double, minValue=0.0, defaultValue=0.0)
+        spacing.setFlags(spacing.flags() | QgsProcessingParameterDefinition.FlagAdvanced)
+        self.addParameter(spacing)
 
-        self.addParameter(QgsProcessingParameterVectorDestination('FinalFields', 'Reference Fields with Elevation Statistics', type=QgsProcessing.TypeVectorAnyGeometry, createByDefault=True, defaultValue=None))
-        self.addParameter(QgsProcessingParameterFeatureSink('EndpointElevations', 'End Point Elevations', type=QgsProcessing.TypeVectorPoint, createByDefault=True, defaultValue=None))
-        self.addParameter(QgsProcessingParameterFeatureSink('TerrainProfiles', 'Network Elevation Points', type=QgsProcessing.TypeVectorPoint, createByDefault=True, defaultValue=None))
+        self.addParameter(QgsProcessingParameterFeatureSink('FinalFields', 'Reference Fields with Elevation Statistics', type=QgsProcessing.TypeVectorLine))
+        self.addParameter(QgsProcessingParameterFeatureSink('EndpointElevations', 'End Point Elevations', type=QgsProcessing.TypeVectorPoint))
+        self.addParameter(QgsProcessingParameterFeatureSink('TerrainProfiles', 'Network Elevation Points', type=QgsProcessing.TypeVectorPoint))
 
+    # ------------------------------------------------------------------ DEM
+    def _dem_sampler(self, raster, lines_extent_in_raster_crs, bilinear, feedback):
+        provider = raster.dataProvider()
+        ext = raster.extent()
+        width, height = raster.width(), raster.height()
+        px = ext.width() / width
+        py = ext.height() / height
+        r = lines_extent_in_raster_crs
+        # pixel window covering the lines (+2 pixels), clipped to the raster
+        c0 = max(0, int(math.floor((r.xMinimum() - ext.xMinimum()) / px)) - 2)
+        c1 = min(width, int(math.ceil((r.xMaximum() - ext.xMinimum()) / px)) + 2)
+        r0 = max(0, int(math.floor((ext.yMaximum() - r.yMaximum()) / py)) - 2)
+        r1 = min(height, int(math.ceil((ext.yMaximum() - r.yMinimum()) / py)) + 2)
+        if c1 <= c0 or r1 <= r0:
+            raise QgsProcessingException(self.tr('The tile lines are completely outside the DEM.'))
+        ncols, nrows = c1 - c0, r1 - r0
+        x0 = ext.xMinimum() + c0 * px
+        y_top = ext.yMaximum() - r0 * py
+        if ncols * nrows <= MAX_BLOCK_CELLS:
+            block = provider.block(1, QgsRectangle(x0, y_top - nrows * py, x0 + ncols * px, y_top), ncols, nrows)
+            def get(row, col):
+                if block.isNoData(row, col):
+                    return None
+                v = block.value(row, col)
+                return None if math.isnan(v) else v
+            feedback.pushInfo(self.tr('DEM: read {} x {} pixels around the tile lines').format(ncols, nrows))
+        else:
+            def get(row, col):
+                v, ok = provider.sample(QgsPointXY(x0 + (col + 0.5) * px, y_top - (row + 0.5) * py), 1)
+                return v if ok and not math.isnan(v) else None
+            feedback.pushInfo(self.tr('DEM: large window, sampling pixel by pixel'))
+        return GridSampler(get, x0, y_top, px, py, ncols, nrows, bilinear=bilinear), px, py
+
+    # ------------------------------------------------------------- outputs
+    @staticmethod
+    def _with_z(geom, zs):
+        g = QgsGeometry(geom)
+        if not QgsWkbTypes.hasZ(g.wkbType()):
+            g.get().addZValue(0)
+        for i, z in enumerate(zs):
+            v = g.vertexAt(i)
+            g.moveVertex(QgsPoint(v.x(), v.y(), z if z is not None else 0.0), i)
+        return g
 
     def processAlgorithm(self, parameters, context, feedback):
+        raster = self.parameterAsRasterLayer(parameters, 'MDFT', context)
+        if raster is None:
+            raise QgsProcessingException(self.invalidRasterError(parameters, 'MDFT'))
+        layer = self.parameterAsVectorLayer(parameters, 'LineSegmentLayer', context)
+        if layer is None:
+            raise QgsProcessingException(self.invalidSourceError(parameters, 'LineSegmentLayer'))
+        if layer.featureCount() == 0:
+            raise QgsProcessingException(self.tr('The tile line layer has no features.'))
+        if layer.crs().isGeographic():
+            raise QgsProcessingException(self.tr(
+                'The tile line layer uses a geographic CRS ({}), so lengths would be in degrees. '
+                'Reproject it to a projected CRS such as EPSG:3435 first.').format(layer.crs().authid()))
 
-        # Split lines by maximum length
-        split_params = processing.run('native:splitlinesbylength',
-        {'INPUT': parameters['LineSegmentLayer'], 'LENGTH': parameters['SegmentLength'], 'OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #1
+        verbose = self.parameterAsBool(parameters, 'VERBOSE_LOG', context)
+        bilinear = self.parameterAsEnum(parameters, 'Interpolation', context) == 1
+        spacing = self.parameterAsDouble(parameters, 'ProfileSpacing', context)
+        xy_crs = self.parameterAsCrs(parameters, 'CRS', context)
+        id_field = self.parameterAsString(parameters, 'FGHTY', context)
+        idx_id = layer.fields().indexFromName(id_field) if id_field else -1
+        id_name = id_field if idx_id >= 0 else 'TILE_ID'
 
-        results_a = split_params['OUTPUT']
+        tc = context.transformContext()
+        to_raster = QgsCoordinateTransform(layer.crs(), raster.crs(), tc) if layer.crs() != raster.crs() else None
+        to_xy = QgsCoordinateTransform(layer.crs(), xy_crs, tc) if (xy_crs.isValid() and layer.crs() != xy_crs) else None
 
-        # Drape (set Z value from raster)
-        drape_params = processing.run('native:setzfromraster',
-        {'BAND': 1, 'INPUT': results_a, 'NODATA': -9999, 'RASTER': parameters['MDFT'], 'SCALE': 1, 'OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #2
+        # Lines
+        feats = []
+        for f in layer.getFeatures():
+            g = f.geometry()
+            if g is None or g.isEmpty():
+                continue
+            if QgsWkbTypes.isCurvedType(g.wkbType()):
+                g = QgsGeometry(g.constGet().segmentize())
+            parts = g.asMultiPolyline() if g.isMultipart() else [g.asPolyline()]
+            parts = [[(p.x(), p.y()) for p in part] for part in parts if len(part) >= 2]
+            if parts:
+                sid = str(f.attribute(idx_id)) if idx_id >= 0 else str(f.id())
+                feats.append((f, g, parts, sid))
+        if not feats:
+            raise QgsProcessingException(self.tr('The tile line layer has no usable line geometries.'))
 
-        results_b = drape_params['OUTPUT']
+        ext = QgsRectangle(feats[0][1].boundingBox())
+        for _, g, _, _ in feats[1:]:
+            ext.combineExtentWith(g.boundingBox())
+        ext_r = to_raster.transformBoundingBox(ext) if to_raster else ext
+        grid, px, py = self._dem_sampler(raster, ext_r, bilinear, feedback)
 
-        # Extract Z values
-        elev_params = processing.run('native:extractzvalues',
-        {'COLUMN_PREFIX': 'Elev_', 'INPUT': results_b, 'SUMMARIES': [0,1], 'OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #3
+        if to_raster:
+            def sample(x, y):
+                p = to_raster.transform(QgsPointXY(x, y))
+                return grid(p.x(), p.y())
+            # pixel size in line-layer units
+            back = QgsCoordinateTransform(raster.crs(), layer.crs(), tc)
+            cx, cy = grid.x0 + grid.ncols * px / 2, grid.y_top - grid.nrows * py / 2
+            a, b = back.transform(QgsPointXY(cx, cy)), back.transform(QgsPointXY(cx + px, cy))
+            pixel = math.hypot(b.x() - a.x(), b.y() - a.y())
+        else:
+            sample = grid
+            pixel = max(px, py)
+        if spacing <= 0:
+            spacing = pixel
+        feedback.pushInfo(self.tr('DEM pixel size: {:.3f} (line layer units). Profile spacing: {:.3f}').format(pixel, spacing))
 
-        results_c = elev_params['OUTPUT']
+        # Sinks
+        in_fields = layer.fields()
+        keep_idx = [i for i in range(in_fields.count())
+                    if in_fields.at(i).name().lower() not in [n.lower() for n in self.NEW_FIELDS]]
+        line_fields = QgsFields()
+        for i in keep_idx:
+            line_fields.append(in_fields.at(i))
+        for n in self.NEW_FIELDS:
+            line_fields.append(QgsField(n, QVariant.Double, 'double', 20, 8))
+        line_wkb = QgsWkbTypes.addZ(QgsWkbTypes.linearType(layer.wkbType()))
+        (line_sink, line_id) = self.parameterAsSink(parameters, 'FinalFields', context, line_fields, line_wkb, layer.crs())
 
-        # Field calculator1: Calculates True Length
-        calcul_params = processing.run('native:fieldcalculator',
-        {'FIELD_LENGTH': 18, 'FIELD_NAME': 'LENGTH', 'FIELD_PRECISION': 3, 'FIELD_TYPE': 0, 'FORMULA': '$length',
-        'INPUT': results_c, 'OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #4
+        vtx_fields = QgsFields()
+        vtx_fields.append(QgsField('Point_ID', QVariant.Int))
+        vtx_fields.append(QgsField(id_name, QVariant.String))
+        vtx_fields.append(QgsField('VERTEX', QVariant.Int))
+        for n in ('x', 'y', 'SURF_ELEV'):
+            vtx_fields.append(QgsField(n, QVariant.Double, 'double', 20, 6))
+        (vtx_sink, vtx_id) = self.parameterAsSink(parameters, 'EndpointElevations', context, vtx_fields, QgsWkbTypes.Point, layer.crs())
 
-        results_d = calcul_params['OUTPUT']
+        prof_fields = QgsFields()
+        prof_fields.append(QgsField(id_name, QVariant.String))
+        for n in ('DIST', 'DIST_SURF', 'X', 'Y', 'SURF_ELEV'):
+            prof_fields.append(QgsField(n, QVariant.Double, 'double', 20, 6))
+        (prof_sink, prof_id) = self.parameterAsSink(parameters, 'TerrainProfiles', context, prof_fields, QgsWkbTypes.Point, layer.crs())
 
-        # Field calculator2
-        calcu_params = processing.run('native:fieldcalculator',
-        {'FIELD_LENGTH': 18, 'FIELD_NAME': 'Seg_Slope', 'FIELD_PRECISION': 3, 'FIELD_TYPE': 0, 'FORMULA': '(abs(\"Elev_first\" - \"Elev_last\") / \"LENGTH\")',
-        'INPUT': results_d, 'OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #5
+        def xy(x, y):
+            if to_xy is None:
+                return x, y
+            p = to_xy.transform(QgsPointXY(x, y))
+            return p.x(), p.y()
 
-        results_e = calcu_params['OUTPUT']
-
-        # Final Retained Fields of Interest
-        retained_params = processing.run('native:retainfields',
-        {"INPUT": results_e, "FIELDS": ['Tile_ID', 'Tile_FROM', 'Tile_TO', 'Elev_First', 'Elev_Last', 'LENGTH', 'Seg_Slope', 'FLOW_LINE',
-        'TILE_FLOW', 'FLOW_ORDER', 'Tile_ORDER', 'BURY_ORDER', 'SIZING_ID'], "OUTPUT": parameters['FinalFields']},
-        context=context, feedback=feedback, is_child_algorithm=True) #6
-
-        results_f = retained_params['OUTPUT']
-
-        # Extract Vertex
-        vertex_params = processing.run('native:extractvertices',
-        {'INPUT': results_f, 'OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #7
-
-        results_g = vertex_params['OUTPUT']
-
-        # Add X & Y Fields
-        xyadds_params = processing.run('native:addxyfields',
-        {'INPUT': results_g, 'CRS': parameters['CRS'], 'OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #8
-
-        results_h = xyadds_params['OUTPUT']
-
-        # Add Field ID
-        idz_params = processing.run('native:fieldcalculator',
-        {'FIELD_LENGTH': 11, 'FIELD_NAME': 'Point_ID', 'FIELD_PRECISION': 3, 'FIELD_TYPE': 1, 'FORMULA': '$id',
-        'INPUT': results_h, 'OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #9
-
-        results_i = idz_params['OUTPUT']
-
-        # Endpoint Fields of Interest
-        endpoint_params = processing.run('native:retainfields',
-        {"INPUT": results_i, "FIELDS": ['Point_ID', 'x', 'y'], "OUTPUT": QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #10
-
-        results_j = endpoint_params['OUTPUT']
-
-        dem = self.parameterAsRasterLayer(parameters, 'MDFT', context)
-        if dem is None:
-            raise QgsProcessingException('Could not load the DEM layer.')
-
-        # Add Raster Values to Points (nearest cell, as SAGA did with RESAMPLING 0)
-        points_layer = QgsProcessingUtils.mapLayerFromString(results_j, context)
-        sampler = DemSampler(dem, points_layer.crs(), context)
-        point_fields = QgsFields(points_layer.fields())
-        point_fields.append(QgsField('SURF_ELEV', QVariant.Double, '', 18, 3))
-        (point_sink, results_k) = self.parameterAsSink(parameters, 'EndpointElevations', context,
-                                                       point_fields, QgsWkbTypes.Point, points_layer.crs())
-        missing = 0
-        for feature in points_layer.getFeatures():
+        # Pass 1: profiles
+        results = []
+        bad_ends, short, low_between = [], [], []
+        total = len(feats)
+        for n, (f, g, parts, sid) in enumerate(feats):
             if feedback.isCanceled():
                 return {}
-            out = QgsFeature(point_fields)
-            geom = feature.geometry()
-            value = None
-            if geom is not None and not geom.isEmpty():
-                xy = geom.asPoint()
-                out.setGeometry(QgsGeometry.fromPointXY(xy))
-                value = sampler.nearest(xy)
-            if value is None:
-                missing += 1
-            out.setAttributes(feature.attributes() + [value])
-            point_sink.addFeature(out, QgsFeatureSink.FastInsert)
-        del point_sink
-        if missing:
-            feedback.pushInfo('Warning: {0} end point(s) fall outside the DEM or on NoData; their SURF_ELEV is empty.'.format(missing))
+            profs = [segment_profile(part, sample, spacing) for part in parts]
+            length = sum(p['length'] for p in profs)
+            first, last = profs[0]['elev_first'], profs[-1]['elev_last']
+            mins = [p['elev_min'] for p in profs if p['elev_min'] is not None]
+            emin = min(mins) if mins else None
+            if first is None or last is None:
+                bad_ends.append(sid)
+            if length < 5 * pixel:
+                short.append(sid)
+            if emin is not None and first is not None and last is not None and emin < min(first, last) - 1e-9:
+                low_between.append(sid)
+            results.append((f, g, parts, sid, profs, length, first, last, emin))
+            feedback.setProgress(60 * (n + 1) / total)
 
-        # Line Terrain Profiles: a point every DEM cell along each line, with its distance and elevation
-        lines_layer = QgsProcessingUtils.mapLayerFromString(results_f, context)
-        sampler = DemSampler(dem, lines_layer.crs(), context)
-        step = sampler.step_length()
-        name_field = self.parameterAsString(parameters, 'FGHTY', context)
-        name_idx = lines_layer.fields().lookupField(name_field) if name_field else -1
-        if name_field and name_idx < 0:
-            feedback.pushInfo('Warning: Field "{0}" is not in the elevation statistics layer; profile points will not carry it.'.format(name_field))
-        profile_fields = QgsFields()
-        profile_fields.append(QgsField('ID', QVariant.Int))
-        if name_idx >= 0:
-            profile_fields.append(QgsField(lines_layer.fields().at(name_idx)))
-        for fname in ('D', 'X', 'Y'):
-            profile_fields.append(QgsField(fname, QVariant.Double, '', 18, 3))
-        profile_fields.append(QgsField('SURF_ELEV', QVariant.Double, '', 18, 3))
-        (profile_sink, results_m) = self.parameterAsSink(parameters, 'TerrainProfiles', context,
-                                                         profile_fields, QgsWkbTypes.Point, lines_layer.crs())
-        total = lines_layer.featureCount() or 1
-        for line_no, feature in enumerate(lines_layer.getFeatures()):
+        if bad_ends:
+            raise QgsProcessingException(self.tr(
+                '{} segments have an end outside the DEM or on a no-data cell ({} {}{}). '
+                'Use a DEM that covers the whole network, or fill its no-data cells, then run again.').format(
+                    len(bad_ends), id_name, ', '.join(bad_ends[:30]), ', ...' if len(bad_ends) > 30 else ''))
+
+        # Pass 2: write
+        pid = 0
+        for n, (f, g, parts, sid, profs, length, first, last, emin) in enumerate(results):
             if feedback.isCanceled():
                 return {}
-            label = [feature.attributes()[name_idx]] if name_idx >= 0 else []
-            for xy, dist in profile_points(feature.geometry(), step):
-                out = QgsFeature(profile_fields)
-                out.setGeometry(QgsGeometry.fromPointXY(xy))
-                out.setAttributes([line_no] + label + [dist, xy.x(), xy.y(), sampler.bilinear(xy)])
-                profile_sink.addFeature(out, QgsFeatureSink.FastInsert)
-            feedback.setProgress(100.0 * (line_no + 1) / total)
-        del profile_sink
+            slope = abs(first - last) / length if length > 0 else None
+            attrs = f.attributes()
+            out = QgsFeature(line_fields)
+            out.setGeometry(self._with_z(g, [z for p in profs for z in p['vertex_z']]))
+            out.setAttributes([attrs[i] for i in keep_idx] +
+                              [first, last, emin, length, slope, slope * 100 if slope is not None else None])
+            line_sink.addFeature(out, QgsFeatureSink.FastInsert)
 
-        if context.willLoadLayerOnCompletion(results_f):
-            global renamer_a
-            renamer_a = Renamer_1('Final Referenced Fields')
-            context.layerToLoadOnCompletionDetails(results_f).setPostProcessor(renamer_a)
+            vnum = 0
+            for part, p in zip(parts, profs):
+                for (x, y), z in zip(part, p['vertex_z']):
+                    pid += 1
+                    vnum += 1
+                    pt = QgsFeature(vtx_fields)
+                    pt.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(x, y)))
+                    X, Y = xy(x, y)
+                    pt.setAttributes([pid, sid, vnum, X, Y, z])
+                    vtx_sink.addFeature(pt, QgsFeatureSink.FastInsert)
+                for d, ds, x, y, z in p['profile']:
+                    pt = QgsFeature(prof_fields)
+                    pt.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(x, y)))
+                    X, Y = xy(x, y)
+                    pt.setAttributes([sid, d, ds, X, Y, z])
+                    prof_sink.addFeature(pt, QgsFeatureSink.FastInsert)
+            feedback.setProgress(60 + 40 * (n + 1) / total)
 
-        if context.willLoadLayerOnCompletion(results_k):
-            global renamer_b
-            renamer_b = Renamer_2('Endpoint Elevations')
-            context.layerToLoadOnCompletionDetails(results_k).setPostProcessor(renamer_b)
+        # Report
+        feedback.pushInfo(self.tr('Segments processed: {}').format(total))
+        feedback.pushInfo(self.tr('LENGTH is in the units of the line layer CRS ({}).').format(layer.crs().authid()))
+        if short:
+            msg = self.tr('{} segments are shorter than 5 x the DEM pixel size ({:.2f}); their slopes come from few pixels.').format(
+                len(short), 5 * pixel)
+            if verbose:
+                msg += ' ' + id_name + ': ' + ', '.join(short[:200]) + (', ...' if len(short) > 200 else '')
+            feedback.reportError(self.tr('Warning: ') + msg, fatalError=False)
+        if low_between:
+            msg = self.tr('{} segments have ground lower between their ends than at either end (see Elev_min); '
+                          'check cover over the tile there.').format(len(low_between))
+            if verbose:
+                msg += ' ' + id_name + ': ' + ', '.join(low_between[:200]) + (', ...' if len(low_between) > 200 else '')
+            feedback.pushInfo(msg)
 
-        if context.willLoadLayerOnCompletion(results_m):
-            global renamer_c
-            renamer_c = Renamer_3('Network Elevation Points')
-            context.layerToLoadOnCompletionDetails(results_m).setPostProcessor(renamer_c)
+        for dest, name in ((line_id, 'Final Referenced Fields'), (vtx_id, 'Endpoint Elevations'),
+                           (prof_id, 'Network Elevation Points')):
+            if dest and context.willLoadLayerOnCompletion(dest):
+                renamer = Renamer(name)
+                _renamers.append(renamer)
+                context.layerToLoadOnCompletionDetails(dest).setPostProcessor(renamer)
 
-        return {'FinalFields': results_f, 'EndpointElevations': results_k, 'TerrainProfiles': results_m}
+        return {'FinalFields': line_id, 'EndpointElevations': vtx_id, 'TerrainProfiles': prof_id}
 
-class Renamer_1(QgsProcessingLayerPostProcessorInterface):
+
+_renamers = []   # keep post-processors alive until QGIS uses them
+
+
+class Renamer(QgsProcessingLayerPostProcessorInterface):
     def __init__(self, layer_name):
         self.name = layer_name
         super().__init__()
 
     def postProcessLayer(self, layer, context, feedback):
         layer.setName(self.name)
-
-class Renamer_2(QgsProcessingLayerPostProcessorInterface):
-    def __init__(self, layer_name):
-        self.name = layer_name
-        super().__init__()
-
-    def postProcessLayer(self, layer, context, feedback):
-        layer.setName(self.name)
-
-class Renamer_3(QgsProcessingLayerPostProcessorInterface):
-    def __init__(self, layer_name):
-        self.name = layer_name
-        super().__init__()
-
-    def postProcessLayer(self, layer, context, feedback):
-        layer.setName(self.name)
-

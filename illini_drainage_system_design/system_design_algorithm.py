@@ -107,7 +107,6 @@ class SystemDesignAlgorithm(QgsProcessingAlgorithm):
     END_EXT = 'EndPoints'
 
     # h. Network Elevation Exports
-    SEGMENT_LENGTH = 'SegmentLength'
 
     # j. Tile Burying System
     UPPER = 'UPPER_DEPTH'
@@ -176,8 +175,8 @@ class SystemDesignAlgorithm(QgsProcessingAlgorithm):
     def shortHelpString(self):
         return self.tr("""This tool designs a complete tile drainage system in one run, from the mains and submains you draw:
 
-        e. Hydraulic Network Fixer -- cleans the proposed lines into topologically-sound, exploded segments
-        f. Network Flow-Path Generator -- connects the segments into a network flowing to the outlet
+        e. Hydraulic Network Fixer -- joins line ends that touch another line, or stop short of one by up to the gap distance, exactly at the other line (no stubs past junctions; the outlet and the tops of lines stay where they were drawn), and splits the lines into segments
+        f. Network Flow-Path Generator -- connects the segments into a network flowing to the outlet, each segment pointing downstream
         g-k. With the Illini Subsurface Drain Layout engine: orders the network (Strahler, Routine G), samples the DEM along every pipe, buries the tile (Routine J or one of the other burying methods) and sizes the pipes (Routine K)
 
         Burying Method:
@@ -197,7 +196,7 @@ class SystemDesignAlgorithm(QgsProcessingAlgorithm):
         2. Click on the map near the outlet end of the main to set the Outlet Location (the segment closest to this point becomes the outlet)
         3. Select the field DEM (its elevation units are set under Advanced Parameters; US survey feet by default)
         4. Set the burying and pipe sizing parameters
-        5. Optionally, under Advanced Parameters, adjust line extension and the burying settings, and choose which intermediate layers (E to J) to save
+        5. Optionally, under Advanced Parameters, adjust the gap distances and the burying settings, and choose which intermediate layers (E to J) to save
         6. Click on \"Run\"
 
         The help link in the Graphical User Interface (GUI) provides more information about the plugin.
@@ -257,9 +256,8 @@ class SystemDesignAlgorithm(QgsProcessingAlgorithm):
         self.addParameter(QgsProcessingParameterBoolean(self.USE_ASS, self.tr('Use Assigned Value'), defaultValue=False))
 
         # --- Advanced ---
-        self._advanced(QgsProcessingParameterNumber(self.START_EXT, self.tr('E: Extend Starting Lines'), type=QgsProcessingParameterNumber.Double, maxValue=100.0, defaultValue=5.00))
-        self._advanced(QgsProcessingParameterNumber(self.END_EXT, self.tr('E: Extend Ending Lines'), type=QgsProcessingParameterNumber.Double, maxValue=100.0, defaultValue=5.00))
-        self._advanced(QgsProcessingParameterNumber(self.SEGMENT_LENGTH, self.tr('H: Line Segment (=> 5 times pixel size)'), type=QgsProcessingParameterNumber.Double, maxValue=1.79769e+308, defaultValue=5000))
+        self._advanced(QgsProcessingParameterNumber(self.START_EXT, self.tr('E: Largest gap to close at line starts [CRS units; ft for EPSG:3435]'), type=QgsProcessingParameterNumber.Double, minValue=0.0, maxValue=100.0, defaultValue=5.00))
+        self._advanced(QgsProcessingParameterNumber(self.END_EXT, self.tr('E: Largest gap to close at line ends [CRS units; ft for EPSG:3435]'), type=QgsProcessingParameterNumber.Double, minValue=0.0, maxValue=100.0, defaultValue=5.00))
         self._advanced(QgsProcessingParameterNumber(self.GRADE_BREAK, self.tr('J: Routine J grade break spacing [ft]'), type=QgsProcessingParameterNumber.Double, minValue=1.0, defaultValue=50.0))
         self._advanced(QgsProcessingParameterNumber(self.MIN_BREAK_RUN, self.tr('J: Fewest breaks / least cost: shortest run between grade breaks [ft]'), type=QgsProcessingParameterNumber.Double, minValue=0.0, defaultValue=20.0))
         self._advanced(QgsProcessingParameterNumber(self.MAX_GRADE_CHANGE, self.tr('J: Fewest breaks / least cost: largest change of grade at a break [%, 0 = any]'), type=QgsProcessingParameterNumber.Double, minValue=0.0, maxValue=10.0, defaultValue=0.0))
@@ -575,7 +573,6 @@ class SystemDesignAlgorithm(QgsProcessingAlgorithm):
             'VERBOSE_LOG': True,
             'LineSegmentLayer': layer_g,
             'FGHTY': self._field(layer_g, 'TILE_ID'),
-            'SegmentLength': parameters[self.SEGMENT_LENGTH],
             'CRS': parameters[self.CRS],
             'FinalFields': self._dest(parameters, self.OUT_ELEV_FIELDS),
             'EndpointElevations': self._dest(parameters, self.OUT_ENDPOINTS),
