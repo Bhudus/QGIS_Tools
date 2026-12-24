@@ -6,7 +6,7 @@ rule of NetworkFlowOrderingAlgorithm (network_flow_ordering_algorithm.py) in
 the Illini Drainage Tools QGIS plugin (A. Falasy and R. Cooke, University of
 Illinois Urbana-Champaign, GPL v3). The arithmetic is kept exactly as in the
 original, including its behaviour in the cases noted below, so results match
-the Illini tools, except for three deliberate changes (below).
+the Illini tools, except for the deliberate changes below.
 
 Routine K works in US units: lengths and spacing in feet, drainage intensity
 and coefficient in inches per day, flow in cubic feet per second, area in
@@ -26,8 +26,11 @@ Changes from the original Routines G and K:
   differed for three inflows of different orders, and for three equal
   inflows plus a higher fourth.)
 
-Kept from the original: pi is taken as 3.142, and the nominal size is the
-smallest listed size strictly larger than the computed diameter.
+- The nominal size is the smallest listed size at least as large as the
+  computed diameter (the original took the smallest size strictly larger, so
+  an exact fit went up a size), as in Routine K of Illini Drainage Tools 3.5.
+
+Kept from the original: pi is taken as 3.142.
 """
 import math
 DEFAULT_COEFF = 0.375                                     # inch/day
@@ -117,7 +120,7 @@ def get_pipe_size(flow, slope, ptype):
 
 def get_nominal_size(psize):
     for n_size in AVAILABLE_NOMINAL_SIZES:
-        if n_size > psize:
+        if n_size >= psize:
             return n_size
     return AVAILABLE_NOMINAL_SIZES[-1]
 

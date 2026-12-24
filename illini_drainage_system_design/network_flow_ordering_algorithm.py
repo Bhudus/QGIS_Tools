@@ -57,12 +57,13 @@ from qgis.core import *
 from collections import Counter
 import time
 import numpy as np
+from .network_order_core import order_network, norm_id, NetworkOrderError
 
 class NetworkFlowOrderingAlgorithm(QgsProcessingAlgorithm):
     INPUT_LAYER = 'INPUT_LAYER'
     FROM_FIELD_KEY = 'FROM_FIELD_KEY'
     TO_FIELD_KEY = 'TO_FIELD_KEY'
-    LINE_FIELD_KEY = 'LINE_FIELD_KEY'
+    LINE_FIELD_KEY = 'LINE_FIELD_KEY'    
     OUTPUT = 'OUTPUT'
 
     def tr(self, string):
@@ -70,215 +71,126 @@ class NetworkFlowOrderingAlgorithm(QgsProcessingAlgorithm):
 
     def createInstance(self):
         return NetworkFlowOrderingAlgorithm()
-
-    def name(self):
+        
+    def name(self):        
         return 'g. Tile Network Ordering'
 
-    def displayName(self):
+    def displayName(self):        
         return self.tr(self.name())
 
     def group(self):
         return self.tr(self.groupId())
 
-    def groupId(self):
+    def groupId(self):        
         return ''
 
     def icon(self):
         cmd_folder = os.path.split(inspect.getfile(inspect.currentframe()))[0]
         icon = QIcon(os.path.join(os.path.join(cmd_folder, 'logo.png')))
         return icon
-
+        
     def shortHelpString(self):
-        return self.tr( """This tool uses the relationships between the line segments to determine the Strahler Order for topologically-sound connected tile networks.
-
-        Workflow:
+        return self.tr( """This tool uses the relationships between the line segments to determine the Strahler Order for topologically-sound connected tile networks. 
+        
+        Workflow:         
         1. Select a vector Line layer. This is a follow-up from "Routine F"
-        2. Select the respective Field IDs that represents the attribute tables from the displayed line layer
-        3. Save the output file (optional)
-        4. Click on \"Run\"
-
-        The script will give out an output.
-
+        2. Select the ID fields: "Tile_From" is TILE_FROM and "Tile_To" is TILE_TO from Routine F (chosen by default)
+        3. Save the output file (optional)         
+        4. Click on \"Run\"               
+                
+        Output fields:
+        "TILE_ORDER" -- Strahler order: 1 for a segment with nothing draining into it, otherwise the highest order draining into it, plus 1 if that order comes from two or more segments. Used by Routine K.
+        "BURY_ORDER" -- position from the outlet (outlet = 1), used by Routine J
+        "SIZING_ID" and "TILE_FLOW" -- the reverse of BURY_ORDER (outlet = number of segments), used by Routine L
+        "FLOW_LINE" and "FLOW_ORDER" -- the segment's own ID and Strahler order (kept for earlier projects)
+                
         The help link in the Graphical User Interface (GUI) provides more information about the plugin.
-        """)
-
+        """)   
+        
     def helpUrl(self):
         return "https://publish.illinois.edu/illinoisdrainageguide/files/2022/06/PublicAccess.pdf"
-
-
-    def initAlgorithm(self, config):
+        
+        
+    def initAlgorithm(self, config=None):
         self.addParameter(QgsProcessingParameterVectorLayer(self.INPUT_LAYER, self.tr('Sound Tile Network: from Tile Flow-Path Generator'), [QgsProcessing.TypeVectorLine], defaultValue=None))
 
-        self.addParameter(QgsProcessingParameterField(self.FROM_FIELD_KEY, self.tr("Tile_From"), parentLayerParameterName = self.INPUT_LAYER, type = QgsProcessingParameterField.Any, defaultValue=None))
+        self.addParameter(QgsProcessingParameterField(self.FROM_FIELD_KEY, self.tr("Tile_From"), parentLayerParameterName = self.INPUT_LAYER, type = QgsProcessingParameterField.Any, defaultValue='TILE_FROM'))
 
-        self.addParameter(QgsProcessingParameterField(self.TO_FIELD_KEY, self.tr("Tile_To"), parentLayerParameterName = self.INPUT_LAYER, type = QgsProcessingParameterField.Any, defaultValue=None))
+        self.addParameter(QgsProcessingParameterField(self.TO_FIELD_KEY, self.tr("Tile_To"), parentLayerParameterName = self.INPUT_LAYER, type = QgsProcessingParameterField.Any, defaultValue='TILE_TO'))
 
         self.addParameter(QgsProcessingParameterVectorDestination(self.OUTPUT, self.tr('Tile Network Flow Ordering')))
+
+    NEW_FIELDS = ('FLOW_LINE', 'TILE_FLOW', 'BURY_ORDER', 'SIZING_ID', 'FLOW_ORDER', 'TILE_ORDER')
 
     def processAlgorithm(self, parameters, context, feedback):
 
         raw_layer = self.parameterAsVectorLayer(parameters, self.INPUT_LAYER, context)
-
         if raw_layer is None:
-            raise QgsProcessingException(self.invalidSourceError(parameters, self.INPUT))
-        raw_fields = raw_layer.fields()
-
-        '''Counter for the progress bar'''
+            raise QgsProcessingException(self.invalidSourceError(parameters, self.INPUT_LAYER))
         total = raw_layer.featureCount()
-        parts = 100/total
+        if total == 0:
+            raise QgsProcessingException(self.tr('The input layer has no features.'))
 
-        '''names of fields from Tile Network'''
         from_field = self.parameterAsString(parameters, self.FROM_FIELD_KEY, context)
         to_field = self.parameterAsString(parameters, self.TO_FIELD_KEY, context)
-        #line_field = self.parameterAsString(parameters, self.LINE_FIELD_KEY, context)
-
-        '''field index for id,next segment, previous segment'''
         idx_from = raw_layer.fields().indexFromName(from_field)
         idx_to = raw_layer.fields().indexFromName(to_field)
-        #idx_line = raw_layer.fields().indexFromName(line_field)
+        if idx_from < 0 or idx_to < 0:
+            raise QgsProcessingException(self.tr(
+                'Choose the "Tile_From" and "Tile_To" fields (TILE_FROM and TILE_TO from Routine F).'))
+        if idx_from == idx_to:
+            raise QgsProcessingException(self.tr('"Tile_From" and "Tile_To" must be different fields.'))
 
-        '''add new fields'''
-        #define new fields
+        # Output fields: input fields (minus any from an earlier run of this routine), then the new ones
+        raw_fields = raw_layer.fields()
+        keep_idx = [i for i in range(raw_fields.count())
+                    if raw_fields.at(i).name().upper() not in self.NEW_FIELDS]
         out_fields = QgsFields()
-        #append fields
-        for field in raw_fields:
-            out_fields.append(QgsField(field.name(), field.type()))
-        out_fields.append(QgsField('FLOW_LINE', QVariant.String))
-        out_fields.append(QgsField('TILE_FLOW', QVariant.String))
-        out_fields.append(QgsField('BURY_ORDER', QVariant.String))
-        out_fields.append(QgsField('SIZING_ID', QVariant.String))
-        out_fields.append(QgsField('FLOW_ORDER', QVariant.String))
-        out_fields.append(QgsField('TILE_ORDER', QVariant.String))
+        for i in keep_idx:
+            out_fields.append(raw_fields.at(i))
+        for name in self.NEW_FIELDS:
+            out_fields.append(QgsField(name, QVariant.String))
 
-        '''load data from layer "raw_layer" '''
-        feedback.setProgressText(self.tr("Loading network layer\n "))
+        feedback.setProgressText(self.tr("Loading network layer"))
+        features = list(raw_layer.getFeatures())
+        pairs = [(f.attribute(idx_from), f.attribute(idx_to)) for f in features]
 
-        ab_map = {}
-        for feature in raw_layer.getFeatures():
-            ab_to = feature[idx_to]
-            ab_from = feature[idx_from]
+        feedback.setProgressText(self.tr("Calculating flow orders"))
+        try:
+            walk_index, order = order_network(pairs, is_canceled=feedback.isCanceled)
+        except NetworkOrderError as e:
+            raise QgsProcessingException(str(e))
+        if walk_index is None:
+            return {}
+        feedback.setProgress(40)
 
-            if ab_to not in ab_map:
-                ab_map[ab_to] = [ab_from]
-            else:
-                ab_map[ab_to].append(ab_from)
-
-        feedback.setProgressText(self.tr("Data loaded \n Calculating network flow ordering \n"))
-
-        result1 = []
-        intermediate_cache = ['Out']
-
-        while len(result1) < total:
-            intermediate_cache2 = []
-            for begin in intermediate_cache:
-                try:
-                    for item in ab_map[begin]:
-                        result1.append(item)
-                        intermediate_cache2.append(item)
-                except:
-                    pass
-            intermediate_cache = intermediate_cache2
-
-        order_results = {}
-
-        def calculate_order(n):
-            if n in order_results:
-                return order_results[n]
-            result = None
-            if n not in ab_map:
-                result = 1
-            elif len(ab_map[n]) == 1:
-                result = calculate_order(ab_map[n][0])  # inherit order of the single source
-            elif len(ab_map[n]) == 2:
-                a, b = ab_map[n]  # get two elements respectively
-                a = calculate_order(a)
-                b = calculate_order(b)
-                if a == b:
-                    result = a + 1
-                else:
-                    result = max(a, b)
-
-            elif len(ab_map[n]) == 3:
-                a, b, c = ab_map[n]  # get three elements respectively
-                a = calculate_order(a)
-                b = calculate_order(b)
-                c = calculate_order(c)
-
-                temp = [a,b,c]
-
-                if a == b==c:
-                    result = a + 1
-                if a!=b!=c:
-                    result = max(temp)
-                if (a!=b) | (a!=c) | (b!=c):
-                    c = Counter(temp)
-                    common = 0
-                    for i,j in c.items():
-                        if j == 2:
-                            common = i
-                    once = [x for x in temp if x!=common][0]
-                    twice = common+1
-                    result = max(once,twice)
-
-            elif len(ab_map[n]) == 4:  # Handling four dependencies
-                a, b, c, d = ab_map[n]  # get four elements respectively
-                a = calculate_order(a)
-                b = calculate_order(b)
-                c = calculate_order(c)
-                d = calculate_order(d)
-
-                if a == b == c == d:
-                    result = max(a, b, c, d) + 1
-                elif a == b == c and d != a:
-                    result = max(a, b, c, d) + 1
-                elif (a == b and c == d) or (a == c and b == d) or (a == d and b == c):
-                    result = max(a, b, c, d) + 1
-                else:
-                    result = max(a, b, c, d)
-
-            else:
-                raise ValueError("Unreachable code")
-            order_results[n] = result
-            return result
-
-        '''segments with numbers'''
-        feedback.setProgressText(self.tr("Data loaded \n Calculating flow orders \n"))
-        calculate_order("Out")
-
-        '''sink definition'''
         (sink, dest_id) = self.parameterAsSink(parameters, self.OUTPUT, context, out_fields, raw_layer.wkbType(), raw_layer.sourceCrs())
+        if sink is None:
+            raise QgsProcessingException(self.invalidSinkError(parameters, self.OUTPUT))
 
-        '''add new features to sink'''
-        feedback.setProgressText(self.tr("creating output \n"))
-        features = raw_layer.getFeatures()
-
-        for (n, feature) in enumerate(features):
-            # Stop the algorithm if cancel button has been clicked
+        feedback.setProgressText(self.tr("Creating output"))
+        for n, feature in enumerate(features):
             if feedback.isCanceled():
-                break
-
-            # Add a feature in the sink
+                return {}
+            sid = norm_id(feature.attribute(idx_from))
+            pos = walk_index[sid]
             outFt = QgsFeature(out_fields)
-
-            # Copy previous data
             outFt.setGeometry(feature.geometry())
-            outFt.setAttributes(feature.attributes() + [None] + [None] + [None] + [None] +[None] + [None])  # expand size of array
-
-            # Write into the new fields
-            outFt["FLOW_LINE"] = result1[n]
-            outFt["TILE_FLOW"] = total - result1.index(feature[from_field])
-            outFt["BURY_ORDER"] = total - outFt["TILE_FLOW"] + 1
-            outFt["SIZING_ID"] = total - outFt["BURY_ORDER"] + 1
-
-            # Write FLOW_ORDER
-            outFt["FLOW_ORDER"] = order_results[str(result1[n])]
-
-            # Write TILE_ORDER
-            net = feature[idx_from]
-            outFt["TILE_ORDER"] = order_results[str(net)]
+            attrs = feature.attributes()
+            outFt.setAttributes([attrs[i] for i in keep_idx] + [
+                str(feature.attribute(idx_from)),   # FLOW_LINE
+                str(total - pos),                   # TILE_FLOW
+                str(pos + 1),                       # BURY_ORDER
+                str(total - pos),                   # SIZING_ID
+                str(order[sid]),                    # FLOW_ORDER
+                str(order[sid])])                   # TILE_ORDER
             sink.addFeature(outFt, QgsFeatureSink.FastInsert)
+            feedback.setProgress(40 + 60 * (n + 1) / total)
 
-            # Update the progress bar
-            feedback.setProgress(int(n * total))
-
+        counts = {}
+        for o in order.values():
+            counts[o] = counts.get(o, 0) + 1
+        feedback.pushInfo(self.tr('Segments ordered: {}').format(total))
+        feedback.pushInfo(self.tr('Segments by Strahler order: {}').format(
+            ', '.join('order {}: {}'.format(k, counts[k]) for k in sorted(counts))))
         return {self.OUTPUT: dest_id}

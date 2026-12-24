@@ -30,32 +30,32 @@ __copyright__ = '(C) 2022 by FALASY  Anamelechi'
 
 __revision__ = '$Format:%H$'
 
-import os, math
+import os
 import inspect
+
 from qgis.PyQt.QtGui import QIcon
-
-from qgis.core import QgsProcessing
-from qgis.core import QgsProcessingAlgorithm
-from qgis.core import QgsProcessingMultiStepFeedback
-from qgis.core import QgsProcessingParameterRasterLayer
-from qgis.core import QgsProcessingParameterFeatureSource
-from qgis.core import QgsProcessingParameterFeatureSink
-from qgis.core import QgsProcessingParameterBoolean
-from qgis.core import QgsProcessingParameterVectorLayer
-from qgis.core import QgsProcessingParameterNumber
-from qgis.core import QgsProcessingParameterField
-from qgis.core import QgsProcessingParameterVectorDestination
-from qgis.core import QgsProcessingLayerPostProcessorInterface
-
-import processing
-
-from PyQt5 import QtWidgets
 from qgis.PyQt.QtCore import QCoreApplication, QVariant
 
-from qgis.core import *
-from collections import Counter
-import time
-import numpy as np
+from qgis.core import (QgsProcessing,
+                       QgsProcessingAlgorithm,
+                       QgsProcessingException,
+                       QgsProcessingParameterVectorLayer,
+                       QgsProcessingParameterNumber,
+                       QgsProcessingParameterBoolean,
+                       QgsProcessingParameterCrs,
+                       QgsProcessingParameterFeatureSink,
+                       QgsProcessingParameterDefinition,
+                       QgsProcessingLayerPostProcessorInterface,
+                       QgsCoordinateTransform,
+                       QgsFeature,
+                       QgsField,
+                       QgsFields,
+                       QgsGeometry,
+                       QgsPointXY,
+                       QgsWkbTypes)
+
+from .network_fixer_core import fix_network
+
 
 class GeometricallyFixedAlgorithm(QgsProcessingAlgorithm):
 
@@ -83,16 +83,23 @@ class GeometricallyFixedAlgorithm(QgsProcessingAlgorithm):
         return icon
 
     def shortHelpString(self):
-        return self.tr( """This tool is used to clean up a a proposed line layer from its global properties in space to have an exploded line segments of topologically-sound and connected geometry for building tile networks.
+        return self.tr("""This tool cleans up a proposed tile layout of mains and submains into single line segments with connected, topologically-sound geometry for building tile networks.
+
+        What it does:
+        - Where two lines cross, it puts a junction (can be turned off).
+        - A line end that touches another line, or lies within the snap tolerance of it, is joined to that line exactly.
+        - A line end that stops short of another line straight ahead is extended exactly to that line, if the gap is no larger than the gap distance. It never overshoots, so no stubs are left past the junction.
+        - All other ends (the outlet, the tops of laterals and mains) are free ends and are left exactly where they were drawn.
+        - Every line is then split into single segments at its vertices. The attributes of the original line are kept on each segment, with a new ID field and the source feature ID (SRC_FID).
 
         Workflow:
-        1. Select a Vector Line layer of either a Simple or Complex Layout of Mains and Submains
-        2. Carefully examine the tile layout and Make a Decision as to whether to Adjust the "Start or End Distances" for each line segment or not. Default value is encouraged except otherwise.
-        3. Select a desired Coordinate Reference System for displaying the generated points
-        4. Save the output file (optional)
-        5. Click on \"Run\"
+        1. Select a vector line layer of either a simple or complex layout of mains and submains.
+        2. Set the largest gap to close at line starts and line ends (default 5). Gaps larger than this are left open and reported.
+        3. Select a projected coordinate reference system (default EPSG:3435, feet). The layout is reprojected to it, and all distances are in its units. Geographic (latitude/longitude) systems are not accepted.
+        4. Save the output file (optional).
+        5. Click on "Run".
 
-        The script will give out an output.
+        The log lists every gap that was closed and the number of free ends. Check the gaps closed against your layout.
         Use this output with "Routine F" to create a topologically sound tile network.
 
         The help link in the Graphical User Interface (GUI) provides more information about the plugin.
@@ -101,141 +108,143 @@ class GeometricallyFixedAlgorithm(QgsProcessingAlgorithm):
     def helpUrl(self):
         return "https://publish.illinois.edu/illinoisdrainageguide/files/2022/06/PublicAccess.pdf"
 
-
     def initAlgorithm(self, config=None):
+        self.addParameter(QgsProcessingParameterVectorLayer(
+            'VectorLineLayer', 'Proposed Tile Lines',
+            types=[QgsProcessing.TypeVectorLine], defaultValue=None))
+        # Parameter names kept from earlier versions so existing models still work
+        self.addParameter(QgsProcessingParameterNumber(
+            'StartPoints', 'Largest gap to close at line starts (CRS units)',
+            type=QgsProcessingParameterNumber.Double, minValue=0.0, maxValue=100.0, defaultValue=5.0))
+        self.addParameter(QgsProcessingParameterNumber(
+            'EndPoints', 'Largest gap to close at line ends (CRS units)',
+            type=QgsProcessingParameterNumber.Double, minValue=0.0, maxValue=100.0, defaultValue=5.0))
+        self.addParameter(QgsProcessingParameterCrs(
+            'CRS', 'Projected Coordinate Reference System', defaultValue='EPSG:3435'))
 
-        self.addParameter(QgsProcessingParameterVectorLayer('VectorLineLayer', 'Proposed Tile Lines', types=[QgsProcessing.TypeVectorLine], defaultValue=None))
-        self.addParameter(QgsProcessingParameterNumber('StartPoints', 'Extend Starting Lines', type=QgsProcessingParameterNumber.Double, maxValue=100.0, defaultValue=5.00))
-        self.addParameter(QgsProcessingParameterNumber('EndPoints', 'Extend Ending Lines', type=QgsProcessingParameterNumber.Double, maxValue=100.0, defaultValue=5.00))
-        self.addParameter(QgsProcessingParameterCrs('CRS', 'Coordinate Reference System', defaultValue='EPSG:3435'))
+        crossings = QgsProcessingParameterBoolean(
+            'NodeCrossings', 'Put a junction where lines cross', defaultValue=True)
+        crossings.setFlags(crossings.flags() | QgsProcessingParameterDefinition.FlagAdvanced)
+        self.addParameter(crossings)
 
-        self.addParameter(QgsProcessingParameterVectorDestination('LineFixes', 'Topologically-Sound Network', type=QgsProcessing.TypeVectorAnyGeometry, createByDefault=True, defaultValue=None))
+        snap = QgsProcessingParameterNumber(
+            'SnapTolerance', 'Snap tolerance for ends touching a line (CRS units)',
+            type=QgsProcessingParameterNumber.Double, minValue=0.0, maxValue=50.0, defaultValue=1.0)
+        snap.setFlags(snap.flags() | QgsProcessingParameterDefinition.FlagAdvanced)
+        self.addParameter(snap)
+
+        self.addParameter(QgsProcessingParameterFeatureSink(
+            'LineFixes', 'Topologically-Sound Network', type=QgsProcessing.TypeVectorLine,
+            createByDefault=True, defaultValue=None))
 
     def processAlgorithm(self, parameters, context, feedback):
+        layer = self.parameterAsVectorLayer(parameters, 'VectorLineLayer', context)
+        if layer is None:
+            raise QgsProcessingException(self.invalidSourceError(parameters, 'VectorLineLayer'))
 
-        # Adjusts Lines
-        adjustlines_params = processing.run('native:extendlines',
-        {'INPUT': parameters['VectorLineLayer'], 'START_DISTANCE':parameters['StartPoints'], 'END_DISTANCE':parameters['EndPoints'], 'OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #1
+        crs = self.parameterAsCrs(parameters, 'CRS', context)
+        if not crs.isValid():
+            raise QgsProcessingException('Select a valid coordinate reference system.')
+        if crs.isGeographic():
+            raise QgsProcessingException(
+                'The coordinate reference system {} uses degrees. Select a projected system '
+                '(for example EPSG:3435, NAD83 / Illinois East (ftUS)) so that the gap and snap '
+                'distances are in feet or metres.'.format(crs.authid()))
 
-        results_a = adjustlines_params['OUTPUT']
+        start_gap = self.parameterAsDouble(parameters, 'StartPoints', context)
+        end_gap = self.parameterAsDouble(parameters, 'EndPoints', context)
+        snap_tol = self.parameterAsDouble(parameters, 'SnapTolerance', context)
+        node_crossings = self.parameterAsBool(parameters, 'NodeCrossings', context)
 
-        # MultiPart To SingleParts
-        singleparts_params = processing.run('native:multiparttosingleparts',
-        {'INPUT': results_a, 'OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #2
+        # Read the lines, reprojected to the chosen CRS. Each part of a multipart line is its own line.
+        transform = None
+        if layer.crs() != crs:
+            transform = QgsCoordinateTransform(layer.crs(), crs, context.transformContext())
 
-        results_b = singleparts_params['OUTPUT']
+        lines, attrs = {}, {}
+        skipped = 0
+        for f in layer.getFeatures():
+            if feedback.isCanceled():
+                return {}
+            g = QgsGeometry(f.geometry())
+            if g is None or g.isEmpty():
+                skipped += 1
+                continue
+            if QgsWkbTypes.isCurvedType(g.wkbType()):
+                g = QgsGeometry(g.constGet().segmentize())
+            if transform is not None:
+                g.transform(transform)
+            parts = g.asMultiPolyline() if g.isMultipart() else [g.asPolyline()]
+            for i, part in enumerate(parts):
+                lines[(f.id(), i)] = [(p.x(), p.y()) for p in part]
+            attrs[f.id()] = f.attributes()
 
-        # Dissolve Line Split lines by maximum length
-        dissolve_params = processing.run('native:dissolve',
-        {'INPUT': results_b, 'OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #3
+        if not lines:
+            raise QgsProcessingException('The input layer has no line features.')
 
-        results_c = dissolve_params['OUTPUT']
+        segments, report = fix_network(
+            lines, start_gap=start_gap, end_gap=end_gap, snap_tol=snap_tol,
+            node_crossings=node_crossings, is_canceled=feedback.isCanceled,
+            progress=lambda pct: feedback.setProgress(0.9 * pct))
+        if feedback.isCanceled():
+            return {}
 
-        # Extract Vertices
-        vertices_params = processing.run('native:extractvertices',
-        {'INPUT': results_c, 'OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #4
+        # Output fields: the input fields (minus any existing ID / SRC_FID), then ID and SRC_FID
+        in_fields = layer.fields()
+        keep_idx = [i for i in range(in_fields.count())
+                    if in_fields.at(i).name().upper() not in ('ID', 'SRC_FID')]
+        out_fields = QgsFields()
+        for i in keep_idx:
+            out_fields.append(in_fields.at(i))
+        out_fields.append(QgsField('ID', QVariant.Int))
+        out_fields.append(QgsField('SRC_FID', QVariant.Int))
 
-        results_d = vertices_params['OUTPUT']
+        (sink, dest_id) = self.parameterAsSink(
+            parameters, 'LineFixes', context, out_fields, QgsWkbTypes.LineString, crs)
+        if sink is None:
+            raise QgsProcessingException(self.invalidSinkError(parameters, 'LineFixes'))
 
-        # Add X/Y Fields
-        addxy_params = processing.run('native:addxyfields',
-        {'INPUT': results_d, 'CRS': parameters['CRS'], 'OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #5
+        total = max(1, len(segments))
+        for n, (key, _num, a, b) in enumerate(segments):
+            if feedback.isCanceled():
+                return {}
+            fid = key[0]
+            src = attrs[fid]
+            feat = QgsFeature(out_fields)
+            feat.setGeometry(QgsGeometry.fromPolylineXY([QgsPointXY(a[0], a[1]), QgsPointXY(b[0], b[1])]))
+            feat.setAttributes([src[i] for i in keep_idx] + [n + 1, int(fid)])
+            sink.addFeature(feat)
+            feedback.setProgress(90 + 10 * (n + 1) / total)
 
-        results_e = addxy_params['OUTPUT']
+        # Report
+        feedback.pushInfo('Hydraulic Network Fixer summary')
+        feedback.pushInfo('  Lines read: {}'.format(report['input_lines']))
+        if skipped or report['skipped_lines']:
+            feedback.pushInfo('  Lines skipped (empty or fewer than 2 distinct points): {}'.format(
+                skipped + report['skipped_lines']))
+        feedback.pushInfo('  Junctions added where lines cross or meet: {}'.format(report['crossings_noded']))
+        feedback.pushInfo('  Ends snapped onto a touching line: {}'.format(report['ends_snapped']))
+        feedback.pushInfo('  Gaps closed by extending a line end: {}'.format(report['ends_extended']))
+        for (fid, part), which, gap in report['gaps_closed']:
+            feedback.pushInfo('    feature {}{}: {} extended {:.2f}'.format(
+                fid, '' if part == 0 else ' part {}'.format(part + 1), which, gap))
+        feedback.pushInfo('  Free ends left as drawn (outlet, tops of lines, unclosed gaps): {}'.format(
+            report['free_ends']))
+        if report['collinear_overlaps']:
+            feedback.reportError('  {} places where two lines overlap along their length. '
+                                 'Check for duplicated lines.'.format(report['collinear_overlaps']),
+                                 fatalError=False)
+        if report['zero_length_dropped']:
+            feedback.pushInfo('  Zero-length segments removed: {}'.format(report['zero_length_dropped']))
+        feedback.pushInfo('  Segments written: {}'.format(report['segments']))
 
-        # Snap Geometries to Layers
-        snap_params = processing.run('native:snapgeometries',
-        {'INPUT': results_e, 'REFERENCE_LAYER': results_e, 'TOLERANCE': 10, 'BEHAVIOR': 0, 'OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #6
-
-        results_f = snap_params['OUTPUT']
-
-        # Convert Points To Path
-        topath_params = processing.run('native:pointstopath',
-        {'INPUT': results_f, 'ORDER_EXPRESSION': 'vertex_part_index', 'GROUP_EXPRESSION': 'vertex_part', 'OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #7
-
-        results_g = topath_params['OUTPUT']
-
-        # Fix Line Geometries
-        linefix_params = processing.run('native:fixgeometries',
-        {'INPUT': results_g, 'OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #8
-
-        results_h = linefix_params['OUTPUT']
-
-        # Add Geometry Attributes
-        geoattributes_params = processing.run('qgis:exportaddgeometrycolumns',
-        {'INPUT': results_h, 'CALC_METHOD': 0, 'OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #9
-
-        results_i = geoattributes_params['OUTPUT']
-
-        # Explode Line Segments
-        explode_params = processing.run('native:explodelines',
-        {'INPUT': results_i, 'OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #10
-
-        results_j = explode_params['OUTPUT']
-
-        # Remove Null Geometries
-        removenull_params = processing.run('native:removenullgeometries',
-        {'INPUT': results_j, 'REMOVE_EMPTY': True, 'OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #11
-
-        results_k = removenull_params['OUTPUT']
-
-        # Validate Attribute Checks
-        valid_params = processing.run('qgis:checkvalidity',
-        {'INPUT_LAYER': results_k,
-        'METHOD': 2,
-        'IGNORE_RING_SELF_INTERSECTION': False,
-        'INVALID_OUTPUT': QgsProcessing.TEMPORARY_OUTPUT,
-        'ERROR_OUTPUT': QgsProcessing.TEMPORARY_OUTPUT,
-        'VALID_OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #12
-
-        results_l = valid_params['VALID_OUTPUT']
-
-        # Field calculator
-        calc_params = processing.run('native:fieldcalculator',
-        {'FIELD_LENGTH': 10,
-        'FIELD_NAME': 'ID',
-        'FIELD_PRECISION': 0,
-        'FIELD_TYPE': 1,
-        'FORMULA': '$id',
-        'INPUT': results_l,
-        'OUTPUT': QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #13
-
-        results_m = calc_params['OUTPUT']
-
-        # Final Retained Fields of Interest
-        fields_params = processing.run('native:retainfields',
-        {"INPUT": results_m, "FIELDS": ['vertex_part', 'begin', 'end', 'ID'], "OUTPUT": QgsProcessing.TEMPORARY_OUTPUT},
-        context=context, feedback=feedback, is_child_algorithm=True) #14
-
-        results_n = fields_params['OUTPUT']
-
-        # Fix Line Geometries
-        final_params = processing.run('native:fixgeometries',
-        {'INPUT': results_n, 'OUTPUT': parameters['LineFixes']},
-        context=context, feedback=feedback, is_child_algorithm=True) #15
-
-        results_o = final_params['OUTPUT']
-
-        # Only rename when this layer is going to be loaded (it is not when run inside Drainage System Design)
-        if context.willLoadLayerOnCompletion(results_o):
+        if context.willLoadLayerOnCompletion(dest_id):
             global renamer
             renamer = Renamer('Topologically-Sound Network')
-            context.layerToLoadOnCompletionDetails(results_o).setPostProcessor(renamer)
+            context.layerToLoadOnCompletionDetails(dest_id).setPostProcessor(renamer)
 
-        return {'LineFixes': results_o}
+        return {'LineFixes': dest_id}
+
 
 class Renamer(QgsProcessingLayerPostProcessorInterface):
     def __init__(self, layer_name):

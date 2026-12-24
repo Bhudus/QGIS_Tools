@@ -2,7 +2,7 @@
 name=Illini Drainage System Design
 qgisMinimumVersion=3.16
 description=Designs a complete subsurface tile drainage system in one run from drawn mains and submains (Illini Drainage Tools routines E-K), writing an Illini drainage network.
-version=3.0.4
+version=3.1.0
 author=Anamelechi FALASY & Richard COOKE
 email=raccooke@gmail.com
 
@@ -12,7 +12,8 @@ tracker=https://github.com/Bhudus/QGIS_Tools/issues
 repository=https://github.com/Bhudus/QGIS_Tools
 homepage=https://bhudus.github.io/QGIS_Tools/
 
-changelog=3.0.4 - Sizing: a pipe with no fall (sizing slope zero or negative, e.g. after an edit in Tile Profile) is sized as if laid at 0.1% and flagged 'no fall ... fix the grade', instead of being given 42 in, which the rule that a pipe never gets smaller downstream then carried to every pipe below it.
+changelog=3.1.0 - Brought in step with Illini Drainage Tools 3.5. E. Hydraulic Network Fixer: line ends are joined exactly where they touch or stop short of another line (within the gap distance), so no stubs are left past junctions and the outlet and the tops of lines stay where they were drawn (the old fixer extended every line end by 5 ft, which left short stub pipes at junctions and lengthened free ends); crossings become junctions; line attributes are kept; geographic CRSs are refused. F. Network Flow-Path Generator: segments point downstream, line ends within a small tolerance are joined, unconnected segments and loops are listed. G. Tile Network Ordering: standard Strahler rule for any number of inflows, no recursion limit, clear errors. H. Network Elevation Exports: LENGTH is the planimetric length in the layer's units (it depended on the project's ellipsoid and units), full-precision slopes, Slope_pct and Elev_min, stops when a segment end is off the DEM; the H line-splitting option is removed (it duplicated segment IDs). I. Network Flow Lengths: one pass instead of hours on large networks, clear errors. Sizing: the nominal size is the smallest size at least as large as the computed diameter (an exact fit no longer goes up a size). The intermediate J layer keeps this plugin's own Routine J.
+    3.0.4 - Sizing: a pipe with no fall (sizing slope zero or negative, e.g. after an edit in Tile Profile) is sized as if laid at 0.1% and flagged 'no fall ... fix the grade', instead of being given 42 in, which the rule that a pipe never gets smaller downstream then carried to every pipe below it.
     3.0.3 - Shared layout engine kept in step with Illini Subsurface Drain Layout 0.23.2; designs of drawn networks are unchanged.
     3.0.2 - Sizing: no pipe is now sized smaller than a pipe draining into it (a short steep link near the outlet had sized smaller than the flatter pipe above); such links are flagged 'sized up to N in to match the pipe above', also with drainage coefficients by tile order.
     3.0.1 - Laterals: a drawn line that no other line drains into is now a lateral in the Drainage Network (it came out as a submain), drawn blue, with the log counting submains and laterals.

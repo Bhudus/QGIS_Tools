@@ -35,13 +35,14 @@ import inspect
 from qgis.PyQt.QtGui import QIcon
 
 from qgis.PyQt.QtCore import QCoreApplication, QVariant
-from qgis.core import *
+from qgis.core import * 
 import processing
 import numpy as np
 from collections import Counter
 from qgis.core import QgsProcessingParameterVectorDestination
 
 import time
+from .network_order_core import upstream_totals, norm_id, NetworkOrderError
 
 class FlowLengthsAlgorithm(QgsProcessingAlgorithm):
     INPUT_LAYER = 'INPUT_LAYER'
@@ -54,10 +55,10 @@ class FlowLengthsAlgorithm(QgsProcessingAlgorithm):
 
     def tr(self, string):
         return QCoreApplication.translate('Processing', string)
-
+        
     def createInstance(self):
         return FlowLengthsAlgorithm()
-
+        
     def name(self):
         return 'i. Network Flow Lengths'
 
@@ -69,167 +70,128 @@ class FlowLengthsAlgorithm(QgsProcessingAlgorithm):
 
     def groupId(self):
         return ''
-
+            
     def icon(self):
         cmd_folder = os.path.split(inspect.getfile(inspect.currentframe()))[0]
         icon = QIcon(os.path.join(os.path.join(cmd_folder, 'logo.png')))
         return icon
-
+        
     def shortHelpString(self):
         return self.tr("""This tool calculates the cummulative lengths for all connecting line segments, upstream to downstream of the network layout.
-
-        Workflow:
+                
+        Workflow: 
         1. Select a Vector Line layer that is Topologically Sound. This is a follow-up from "Routine H"
         2. Select the Reference Field for the Cummulative Calculation of Segment lengths along the Tile Flow Line
         3. Select the respective Field IDs that represents the attribute tables from the displayed line layer
-        4. Save the output file (optional)
+        4. Save the output file (optional)        
         5. Click on \"Run\"
-
+        
         The script will give out an output with default names as:
+               
+        \"FLOW_LENGTH\" -- the total length of tile draining through each segment: the segment itself and everything upstream of it. Routine K uses it with the drain spacing for the drained area.
 
-        \"Cummulative Network Flow Lengths\" -- The is the cummulative Lenghts from Connecting the entire line segments in the Network
-
-        The help link in the Graphical User Interface (GUI) provides more information about the plugin.
-        """)
-
+        The fields default to LENGTH, TILE_ID, TILE_TO and TILE_FROM. The routine stops with a list of segments if IDs are repeated, a segment drains into an ID that isn't in the layer, or segments form a loop or a separate network. Segments with an empty length count as 0 and are listed in the log.
+        
+        The help link in the Graphical User Interface (GUI) provides more information about the plugin.        
+        """) 
+        
     def helpUrl(self):
-        return "https://publish.illinois.edu/illinoisdrainageguide/files/2022/06/PublicAccess.pdf"
-
-
+        return "https://publish.illinois.edu/illinoisdrainageguide/files/2022/06/PublicAccess.pdf" 
+        
+    
     def initAlgorithm(self, config=None):
         self.addParameter(QgsProcessingParameterVectorLayer(self.INPUT_LAYER, self.tr('Tile Network: with Reference Elevation Field Statistics'), [QgsProcessing.TypeVectorLine], defaultValue=None))
 
-        self.addParameter(QgsProcessingParameterField(self.INPUT_FIELD_CALC, self.tr("True_Length: LENGTH"), parentLayerParameterName = self.INPUT_LAYER, type = QgsProcessingParameterField.Numeric, defaultValue=None))
+        self.addParameter(QgsProcessingParameterField(self.INPUT_FIELD_CALC, self.tr("True_Length: LENGTH"), parentLayerParameterName = self.INPUT_LAYER, type = QgsProcessingParameterField.Numeric, defaultValue='LENGTH'))
 
-        self.addParameter(QgsProcessingParameterField(self.INPUT_FIELD_ID, self.tr("Tile_ID"), parentLayerParameterName = self.INPUT_LAYER, type = QgsProcessingParameterField.Any, defaultValue=None))
+        self.addParameter(QgsProcessingParameterField(self.INPUT_FIELD_ID, self.tr("Tile_ID"), parentLayerParameterName = self.INPUT_LAYER, type = QgsProcessingParameterField.Any, defaultValue='TILE_ID'))
 
-        self.addParameter(QgsProcessingParameterField(self.INPUT_FIELD_NEXT, self.tr("Tile_TO"), parentLayerParameterName = self.INPUT_LAYER, type = QgsProcessingParameterField.Any, defaultValue=None))
+        self.addParameter(QgsProcessingParameterField(self.INPUT_FIELD_NEXT, self.tr("Tile_TO"), parentLayerParameterName = self.INPUT_LAYER, type = QgsProcessingParameterField.Any, defaultValue='TILE_TO'))
 
-        self.addParameter(QgsProcessingParameterField(self.INPUT_FIELD_PREV, self.tr("Tile_FROM"), parentLayerParameterName = self.INPUT_LAYER, type = QgsProcessingParameterField.Any, defaultValue=None))
+        self.addParameter(QgsProcessingParameterField(self.INPUT_FIELD_PREV, self.tr("Tile_FROM (optional check: must equal Tile_ID)"), parentLayerParameterName = self.INPUT_LAYER, type = QgsProcessingParameterField.Any, defaultValue='TILE_FROM', optional=True))
 
         self.addParameter(QgsProcessingParameterVectorDestination(self.OUTPUT, self.tr('Cumulative Flow Lengths')))
 
     def processAlgorithm(self, parameters, context, feedback):
-        source = self.parameterAsSource(parameters, self.INPUT_LAYER, context)
-
-        if source is None:
-            raise QgsProcessingException(self.invalidSourceError(parameters, self.INPUT))
-
-
-        '''loading the network'''
         waternet = self.parameterAsVectorLayer(parameters, self.INPUT_LAYER, context)
-        wnet_fields = waternet.fields()
-        '''Counter for the progress bar'''
+        if waternet is None:
+            raise QgsProcessingException(self.invalidSourceError(parameters, self.INPUT_LAYER))
         total = waternet.featureCount()
-        parts = 100/total
+        if total == 0:
+            raise QgsProcessingException(self.tr('The input layer has no features.'))
 
-        '''names of fields for id,next segment, previous segment'''
+        fields = waternet.fields()
         id_field = self.parameterAsString(parameters, self.INPUT_FIELD_ID, context)
         next_field = self.parameterAsString(parameters, self.INPUT_FIELD_NEXT, context)
         prev_field = self.parameterAsString(parameters, self.INPUT_FIELD_PREV, context)
         calc_field = self.parameterAsString(parameters, self.INPUT_FIELD_CALC, context)
+        idxId, idxNext, idxCalc = (fields.indexFromName(id_field), fields.indexFromName(next_field),
+                                   fields.indexFromName(calc_field))
+        idxPrev = fields.indexFromName(prev_field) if prev_field else -1
+        if min(idxId, idxNext, idxCalc) < 0:
+            raise QgsProcessingException(self.tr(
+                'Choose the length, Tile_ID and Tile_TO fields (LENGTH, TILE_ID and TILE_TO).'))
+        if idxId == idxNext:
+            raise QgsProcessingException(self.tr('"Tile_ID" and "Tile_TO" must be different fields.'))
 
-        '''field index for id,next segment, previous segment'''
-        idxId = waternet.fields().indexFromName(id_field)
-        idxPrev = waternet.fields().indexFromName(prev_field)
-        idxNext = waternet.fields().indexFromName(next_field)
-        idxCalc = waternet.fields().indexFromName(calc_field)
+        feedback.setProgressText(self.tr("Loading network layer"))
+        features = list(waternet.getFeatures())
+        pairs, values, no_length, prev_mismatch = [], [], [], []
+        for f in features:
+            sid, to = f.attribute(idxId), f.attribute(idxNext)
+            pairs.append((sid, to))
+            v = f.attribute(idxCalc)
+            try:
+                v = None if v is None or v == NULL else float(v)
+            except (TypeError, ValueError):
+                v = None
+            if v is None:
+                no_length.append(str(sid))
+            values.append(v)
+            if idxPrev >= 0 and norm_id(f.attribute(idxPrev)) != norm_id(sid):
+                prev_mismatch.append(str(sid))
+        if prev_mismatch:
+            raise QgsProcessingException(self.tr(
+                '"Tile_FROM" differs from "Tile_ID" for {} segments ({}{}). Routine F writes TILE_FROM as each '
+                'segment\'s own ID; check the field choices.').format(
+                    len(prev_mismatch), ', '.join(prev_mismatch[:30]), ', ...' if len(prev_mismatch) > 30 else ''))
 
+        feedback.setProgressText(self.tr("Calculating flow lengths"))
+        try:
+            totals = upstream_totals(pairs, values, is_canceled=feedback.isCanceled)
+        except NetworkOrderError as e:
+            raise QgsProcessingException(str(e).replace('Tile_From', 'Tile_ID'))
+        if totals is None:
+            return {}
+        feedback.setProgress(50)
 
-        '''load data from layer "waternet" '''
-        feedback.setProgressText(self.tr("Loading network layer\n "))
-        Data = [[str(f.attribute(idxId)),str(f.attribute(idxPrev)),str(f.attribute(idxNext)),f.attribute(idxCalc)] for f in waternet.getFeatures()]
-        DataArr = np.array(Data, dtype='object')
-        DataArr[np.where(DataArr[:,3] == NULL),3]=0
-        feedback.setProgressText(self.tr("Data loaded \n Calculating flow paths \n"))
-
-        '''segments with numbers'''
-        calc_column = np.copy(DataArr[:,3]) #deep copy of column to do calculations on
-        calc_segm = np.where(calc_column > 0)[0].tolist()
-        DataArr[:,3] = 0 # set all to 0
-
-        '''function to find next features in the net'''
-        def nextFtsCalc (MARKER2):
-            vtx_to = DataArr[np.where(DataArr[:,0] == MARKER2)[0].tolist(),2][0] # "to"-vertex of actual segment
-            rows_to = np.where(DataArr[:,1] == vtx_to)[0].tolist() # find rows in DataArr with matching "from"-vertices to vtx_to
-            return(rows_to)
-
-        '''function to find flow path'''
-        def FlowPath (Start_Row, fp_amount):
-            MARKER=DataArr[Start_Row,0] #set MARKER to ID of the first segment
-            Weg = [Start_Row]
-            i=0
-            while i!=len(DataArr):
-                next_rows = nextFtsCalc(MARKER)
-                if len(next_rows) > 1: # deviding flow path
-                    calc_column[StartRow] = 0
-                    calc_column[next_rows] = calc_column[next_rows]+fp_amount/len(next_rows) # this can be changed to weightet separation later
-                    out = [Weg, next_rows]
-                    break
-                if len(next_rows) == 1: # continuing flow path
-                    Weg = Weg + next_rows
-                    MARKER=DataArr[next_rows[0],0] # change MARKER to Id of next segment
-                if len(next_rows) == 0: # end point
-                    out = [Weg]
-                    break
-                i=i+1
-            return (out)
-
-        total2 = len(calc_segm)
-        while len(calc_segm) > 0:
-            if feedback.isCanceled():
-                break
-            StartRow = calc_segm[0]
-            amount = calc_column[StartRow] # amount to add to flow path
-            calc_column[StartRow] = 0 #"delete" calculated amount from list (set 0)
-            Fl_pth = FlowPath(StartRow, amount) # get flow path of StartRow
-            if len(Fl_pth)== 2:
-                calc_segm = calc_segm + Fl_pth[1] # if flow path devides add new segments to calc_segm
-            DataArr[Fl_pth[0],3] = DataArr[Fl_pth[0],3]+amount # Add the amount to the calculated flow path
-            calc_segm = calc_segm[1:] # delete used segment
-            calc_segm = list(set(calc_segm)) #delete duplicate values
-            feedback.setProgress((1-(len(calc_segm)/total2))*100)
-
-        '''add new field'''
-        new_field_name = 'FLOW_'+calc_field
-        #define new fields
+        new_field_name = 'FLOW_' + calc_field
+        keep_idx = [i for i in range(fields.count()) if fields.at(i).name().upper() != new_field_name.upper()]
         out_fields = QgsFields()
-        #append fields
-        for field in wnet_fields:
-            out_fields.append(QgsField(field.name(), field.type()))
+        for i in keep_idx:
+            out_fields.append(fields.at(i))
         out_fields.append(QgsField(new_field_name, QVariant.Double))
 
+        (sink, dest_id) = self.parameterAsSink(parameters, self.OUTPUT, context, out_fields,
+                                               waternet.wkbType(), waternet.sourceCrs())
+        if sink is None:
+            raise QgsProcessingException(self.invalidSinkError(parameters, self.OUTPUT))
 
-        '''sink definition'''
-        (sink, dest_id) = self.parameterAsSink(
-            parameters,
-            self.OUTPUT,
-            context,
-            out_fields,
-            source.wkbType(),
-            source.sourceCrs())
-
-        '''create output / add features to sink'''
-        feedback.setProgressText(self.tr("creating output \n"))
-        features = waternet.getFeatures()
-#        i=0
-        for (i,feature) in enumerate(features):
-            # Stop the algorithm if cancel button has been clicked
+        feedback.setProgressText(self.tr("Creating output"))
+        for i, feature in enumerate(features):
             if feedback.isCanceled():
-                break
-            # Add a feature in the sink
-            outFt = QgsFeature()
+                return {}
+            outFt = QgsFeature(out_fields)
             outFt.setGeometry(feature.geometry())
-            outFt.setAttributes(feature.attributes())
-            outFt.setAttributes(feature.attributes()+[DataArr[i,3]])
+            attrs = feature.attributes()
+            outFt.setAttributes([attrs[k] for k in keep_idx] + [totals[norm_id(feature.attribute(idxId))]])
             sink.addFeature(outFt, QgsFeatureSink.FastInsert)
-            feedback.setProgress((i+1)*parts)
+            feedback.setProgress(50 + 50 * (i + 1) / total)
 
+        outlet_total = max(totals.values()) if totals else 0
+        feedback.pushInfo(self.tr('Segments: {}. Total tile length at the outlet: {:.1f}').format(total, outlet_total))
+        if no_length:
+            feedback.reportError(self.tr('Warning: {} segments have no {} value and were counted as 0 ({}{}).').format(
+                len(no_length), calc_field, ', '.join(no_length[:30]), ', ...' if len(no_length) > 30 else ''),
+                fatalError=False)
         return {self.OUTPUT: dest_id}
-
-        del nextFtsCalc
-        del FlowPath
-        del DataArr
-
-
-        return {}

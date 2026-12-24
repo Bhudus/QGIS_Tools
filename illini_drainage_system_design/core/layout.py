@@ -2332,7 +2332,7 @@ class DrainageLayout:
             if r.get("no_fall"):
                 f = a["flag"]
                 a["flag"] = (f + "; " if f else "") + K.no_fall_flag(slope)
-            elif r["ACTUAL_SIZE"] >= K.AVAILABLE_NOMINAL_SIZES[-1]:
+            elif r["ACTUAL_SIZE"] > K.AVAILABLE_NOMINAL_SIZES[-1]:
                 f = a["flag"]
                 a["flag"] = (f + "; " if f else "") + "needs more than {} in pipe".format(
                     K.AVAILABLE_NOMINAL_SIZES[-1])
