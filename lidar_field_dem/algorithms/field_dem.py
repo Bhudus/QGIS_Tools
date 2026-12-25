@@ -605,8 +605,9 @@ class LidarFieldDEM(QgsProcessingAlgorithm):
             "time, which keeps memory low for watersheds and large farms. Cells with no "
             "ground points (buildings, water) are then filled from their neighbours.\n"
             "Fill sinks (Wang & Liu, on by default): also writes a DEM in which every depression is filled so "
-            "that each cell drains to the DEM's edge. Minimum slope (degrees) keeps a slight "
-            "gradient across filled areas; 0 gives flat fills.\n"
+            "water can reach the DEM's edge from every cell. Minimum slope (degrees): 0 (default) gives "
+            "level fills, for depths and storage; above 0 puts a ramp across filled and very "
+            "flat ground, for flow tools that need one, and is not water depth.\n"
             "DEM color scheme: the DEM is colored when it is added to the map. Hypsometric "
             "(default) runs green on low ground through yellow and tan to brown on high "
             "ground. The colors are stretched over the field's elevations (2nd to 98th "
@@ -659,7 +660,7 @@ class LidarFieldDEM(QgsProcessingAlgorithm):
             defaultValue=True))
         self.addParameter(QgsProcessingParameterNumber(
             self.MINSLOPE, self.tr("Minimum slope across filled sinks (degrees, 0 = flat)"),
-            QgsProcessingParameterNumber.Double, defaultValue=0.06, minValue=0.0, maxValue=5.0))
+            QgsProcessingParameterNumber.Double, defaultValue=0.0, minValue=0.0, maxValue=5.0))
         self.addParameter(QgsProcessingParameterEnum(
             self.COLOR_DEM, self.tr("DEM color scheme"), options=SCHEMES, defaultValue=0))
         self.addParameter(QgsProcessingParameterBoolean(
@@ -1151,6 +1152,9 @@ class LidarFieldDEM(QgsProcessingAlgorithm):
                               "%.0f cu yd (%.0f m3)"
                               % (int(raised.sum()), float(depth.max()), zu,
                                  vol_m3 / 0.764554857984, vol_m3))
+            if min_slope > 0:
+                feedback.pushInfo("  These include the ramp of the minimum slope, so they are "
+                                  "more than the water the depressions hold.")
         else:
             feedback.pushInfo("  no sinks found")
         filled[mask] = -9999.0

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Pure NumPy terrain routines for depressions and laylines (no SAGA, no SciPy).
 
-* depression depth   = filled DEM - unfilled DEM
+* depression depth   = level water surface - unfilled DEM (see pond_surface)
 * depression regions = 8-connected groups of cells deeper than a threshold
 * laylines           = D8 flow channels: cells whose contributing area exceeds a
                        threshold, linked cell-to-cell downstream and split into
@@ -17,9 +17,34 @@ from collections import deque
 
 import numpy as np
 
+from .sinkfill import fill_sinks_wang_liu
+
 # D8 neighbour offsets (row, col) and the distance factor of each
 _D8 = ((-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1))
 _DIST = tuple(math.sqrt(2.0) if dr and dc else 1.0 for dr, dc in _D8)
+
+
+def pond_surface(z, nodata_mask, cell_size, filled=None, progress=None, is_canceled=None):
+    """The DEM with every depression full of level water, up to its spill point.
+
+    A filled DEM made with a minimum slope carries a ramp across its filled areas
+    (0.06 degrees is about 1 ft in 1000 ft), which is not water: depth and storage
+    are measured from this surface instead. ``filled`` is a filled DEM given by the
+    user, with or without a ramp. It is used only at the edge of the DEM, where it
+    may know of a depression that goes on past the edge; if it has no ramp, the
+    result is the same as ``filled``.
+    """
+    top = z.astype(np.float64)
+    if filled is not None:
+        rows, cols = z.shape
+        v = np.zeros((rows + 2, cols + 2), dtype=bool)
+        v[1:-1, 1:-1] = ~nodata_mask
+        inner = np.ones((rows, cols), dtype=bool)
+        for dr, dc in _D8:
+            inner &= v[1 + dr:rows + 1 + dr, 1 + dc:cols + 1 + dc]
+        top = np.where(inner, top, np.maximum(top, filled))
+    return fill_sinks_wang_liu(top, nodata_mask, cell_size, progress=progress,
+                               is_canceled=is_canceled)
 
 
 def depression_depth(dem, filled, nodata_mask):

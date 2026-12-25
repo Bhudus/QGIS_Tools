@@ -28,7 +28,7 @@ class DepressionsLaylinesPlugin:
         self.initProcessing()
         self.action = QAction(QIcon(ICON), "Depressions and laylines for a field…",
                               self.iface.mainWindow())
-        self.action.setToolTip("Depressions deeper than a threshold (filled - unfilled DEM) "
+        self.action.setToolTip("Depressions deeper than a threshold (level water - DEM) "
                                "and the laylines (flow channels) within the field")
         self.action.triggered.connect(self.run)
         self.iface.addToolBarIcon(self.action)

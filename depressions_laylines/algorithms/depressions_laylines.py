@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """Depressions and Laylines plugin - processing algorithm for subsurface drainage design.
 
-Depressions: depth = filled DEM - unfilled DEM; cells deeper than a threshold
-(default 0.75 ft) inside the field are grouped (8-connected) into polygons with
+Depressions: depth = level water at the spill point - unfilled DEM; cells deeper
+than a threshold (default 0.75 ft) inside the field are grouped (8-connected) into polygons with
 area, depth, storage volume and pond level.
 
 Laylines: the flow channels within the field. Flow is routed D8 (steepest
@@ -189,11 +189,12 @@ class DepressionsLaylines(QgsProcessingAlgorithm):
     def shortHelpString(self):
         return self.tr(
             "For subsurface (tile) drainage design: finds the depressions in a field, where surface inlets or extra laterals may be needed, and plots its laylines (flow channels), the natural routes for mains and submains.\n\n"
-            "Depressions: depth = filled DEM - unfilled DEM. Cells deeper than the depth "
+            "Depressions: depth = the level water surface at each depression's spill point - "
+            "the unfilled DEM. Cells deeper than the depth "
             "threshold (default 0.75 ft) inside the field boundary are grouped into polygons "
             "(cells touching at edges or corners are one depression). Each polygon gets its "
             "area (acres), maximum and mean depth (ft), storage volume above the ground "
-            "within the polygon (cu yd) and pond level (the filled-DEM elevation).\n\n"
+            "within the polygon (cu yd) and pond level (its spill elevation).\n\n"
             "Laylines: water is routed downhill (D8, steepest descent) over the filled DEM, "
             "so it crosses filled depressions toward their spill point. Cells draining at "
             "least the contributing-area threshold become channels, joined into lines between "
@@ -203,9 +204,10 @@ class DepressionsLaylines(QgsProcessingAlgorithm):
             "field is counted; build the DEM with 'Extend DEM beyond field' for this.\n\n"
             "Inputs: a bare-earth DEM, e.g. from the LiDAR Field DEM plugin. Filled DEM: LiDAR Field DEM's "
             "'Filled DEM (Wang & Liu)' on the same grid; leave blank to fill the DEM here "
-            "with the Wang & Liu method and the minimum slope given. A minimum slope above "
-            "0 adds a small ramp across filled areas, which adds slightly to the depth.\n"
-            "Contours (optional output, on by default): contour lines of the filled DEM at "
+            "with the Wang & Liu method. A minimum slope above 0 adds a ramp across filled "
+            "areas of the filled DEM, used only to route the laylines: depths, volumes and "
+            "contours are always from level water.\n"
+            "Contours (optional output, on by default): contour lines of the DEM with its depressions full of level water, at "
             "the contour interval (default 1 ft), clipped to the field; every 5th is an "
             "index contour, drawn heavier and labeled. Untick the output to skip them.\n"
             "DEM color scheme: when the tool finishes, the DEM layer in the map is colored. "
@@ -246,7 +248,7 @@ class DepressionsLaylines(QgsProcessingAlgorithm):
         self.addParameter(QgsProcessingParameterNumber(
             self.MINSLOPE, self.tr("Minimum slope across filled sinks, if filled here "
                                    "(degrees, 0 = flat)"),
-            QgsProcessingParameterNumber.Double, defaultValue=0.06, minValue=0.0,
+            QgsProcessingParameterNumber.Double, defaultValue=0.0, minValue=0.0,
             maxValue=5.0))
         self.addParameter(QgsProcessingParameterBoolean(
             self.SMOOTH, self.tr("Smooth laylines (removes the cell-to-cell stair steps)"),
@@ -264,7 +266,7 @@ class DepressionsLaylines(QgsProcessingAlgorithm):
             self.INDEX_EVERY, self.tr("Index contour every (contours, 0 = none)"),
             QgsProcessingParameterNumber.Integer, defaultValue=5, minValue=0))
         self.addParameter(QgsProcessingParameterRasterDestination(
-            self.DEPTH, self.tr("Depression depth (filled - unfilled)"),
+            self.DEPTH, self.tr("Depression depth (level water - unfilled DEM)"),
             optional=True, createByDefault=True))
         self.addParameter(QgsProcessingParameterRasterDestination(
             self.FILLED_OUT, self.tr("Filled DEM (Wang & Liu), when filled here"),
@@ -351,6 +353,22 @@ class DepressionsLaylines(QgsProcessingAlgorithm):
         if feedback.isCanceled():
             return {}
 
+        # ---- level water in the depressions: depth, storage and contours ----
+        if filled_layer is None and min_slope <= 0:
+            zp = zf
+        else:
+            feedback.setProgressText("Leveling the ponds")
+            zp = terrain.pond_surface(z, nodata, cell,
+                                      zf if filled_layer is not None else None,
+                                      is_canceled=feedback.isCanceled)
+            if feedback.isCanceled():
+                return {}
+            ramp = float(np.where(nodata, 0.0, zf - zp).max()) * z_unit_ft
+            if ramp > 0.01:
+                feedback.pushInfo("The filled DEM has a minimum slope: it stands up to %.2f ft "
+                                  "above level water. Depths, volumes and contours leave that "
+                                  "out." % ramp)
+
         # ---- field mask (cell centres inside the field) ----
         field_geom = None
         in_field = ~nodata
@@ -380,7 +398,7 @@ class DepressionsLaylines(QgsProcessingAlgorithm):
                 "z_factor": self.HILLSHADE_EXAGGERATION * z_unit_ft / xy_ft}
 
         # ---- depression depth ----
-        depth = terrain.depression_depth(z, zf, nodata)        # elevation units
+        depth = terrain.depression_depth(z, zp, nodata)        # elevation units
         depth_ft = depth * z_unit_ft
         results = {}
         if filled_layer is None:
@@ -405,7 +423,7 @@ class DepressionsLaylines(QgsProcessingAlgorithm):
         feedback.setProgress(30)
         deep = (depth_ft > depth_thr_ft) & in_field
         labels, n = terrain.label_regions(deep)
-        stats = terrain.region_stats(labels, n, depth_ft, zf, cell_area_sqft)
+        stats = terrain.region_stats(labels, n, depth_ft, zp, cell_area_sqft)
         keep = [s for s in stats if s["cells"] * cell_ac >= min_area_ac]
         dropped = len(stats) - len(keep)
         polys = self._polygonize(labels, gt, proj, {s["id"] for s in keep}, gdal, ogr)
@@ -523,7 +541,7 @@ class DepressionsLaylines(QgsProcessingAlgorithm):
         if not feedback.isCanceled():
             feedback.setProgressText("Contours")
             feedback.setProgress(95)
-            self._contours(parameters, context, feedback, results, zf, nodata, gt, proj,
+            self._contours(parameters, context, feedback, results, zp, nodata, gt, proj,
                            crs, z_unit_ft, clip, gdal, ogr)
         feedback.setProgress(100)
         return results
@@ -531,7 +549,7 @@ class DepressionsLaylines(QgsProcessingAlgorithm):
     # ------------------------------------------------------------------
     def _contours(self, parameters, context, feedback, results, z, nodata, gt, proj, crs,
                   z_unit_ft, clip, gdal, ogr):
-        """Contour lines of the filled DEM (``z`` here is the filled DEM), clipped to the field."""
+        """Contour lines, clipped to the field; ``z`` here is the DEM with its ponds level."""
         import numpy as np
         interval_ft = self.parameterAsDouble(parameters, self.CONTOUR_FT, context)
         every = self.parameterAsInt(parameters, self.INDEX_EVERY, context)

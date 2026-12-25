@@ -64,8 +64,8 @@ The outline is added to the map as a temporary layer, **Traced field boundary**,
 | Output CRS | blank | Illinois: EPSG:3435 (NAD83 / Illinois East, ftUS) or EPSG:3436 (West). The zone comes from the ISGS data; for 3DEP it's estimated from longitude (~89.1° W). Outside Illinois: NAD83 UTM zone. |
 | Elevation units | Feet (US) | Or meters. |
 | Save clipped ground points | off | Writes `<dem>_ground.laz` next to the DEM. |
-| Also produce a DEM with sinks filled (Wang & Liu) | on | Writes a second DEM in which every depression is filled so each cell drains to the DEM's edge. |
-| Minimum slope across filled sinks | 0.06° | Keeps a slight gradient over filled areas so flow directions are defined; 0 gives flat fills. |
+| Also produce a DEM with sinks filled (Wang & Liu) | on | Writes a second DEM in which every depression is filled up to its spill point. |
+| Minimum slope across filled sinks | 0° | 0 gives level fills, right for depression depths and storage. Above 0 (e.g. 0.06°) puts a ramp over filled areas, and over natural ground flatter than it, for flow-routing tools that need one. That ramp is not water depth. The drainage plugins here do not need it. |
 | Filled DEM | blank | Where the filled DEM is saved. Blank = `<dem>_filled.tif` next to the DEM. |
 | DEM color scheme | Hypsometric | Colors the DEM when it is added to the map: Hypsometric (green – yellow – brown), Greens, Tan / brown, or don't color. Stretched over the field's elevations (2nd–98th percentile). |
 | Add a hillshade over the DEM colors | off | A shaded-relief layer just above the DEM, multiplied at 45% with 3× vertical exaggeration. |

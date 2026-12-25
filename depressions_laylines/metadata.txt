@@ -3,14 +3,15 @@ name=Depressions and Laylines
 qgisMinimumVersion=3.22
 description=Depressions and laylines (flow channels) in a field from a LiDAR DEM, for subsurface drainage design.
 about=For subsurface (tile) drainage design. From a field's bare-earth DEM (for example from the LiDAR Field DEM plugin):
-    Depressions: depth = filled DEM - unfilled DEM; cells deeper than a set depth (default 0.75 ft) inside the field are mapped as polygons with area, maximum and mean depth, storage volume and pond level - candidate spots for surface inlets or extra laterals.
+    Depressions: depth = level water at the spill point - unfilled DEM; cells deeper than a set depth (default 0.75 ft) inside the field are mapped as polygons with area, maximum and mean depth, storage volume and pond level - candidate spots for surface inlets or extra laterals.
     Laylines: the flow channels within the field, routed downhill over the filled DEM, with Strahler order and contributing area - the natural routes for mains and submains.
-    Contours: optional contour lines of the filled DEM (default 1 ft), with labeled index contours.
+    Contours: optional contour lines of the DEM with its depressions full (default 1 ft), with labeled index contours.
     Sinks are filled with the Wang & Liu (2006) method when no filled DEM is given. Pure Python + NumPy; needs no SAGA or GRASS.
-version=0.4.0
+version=0.5.0
 author=Richard Cooke
 email=raccooke@gmail.com
-changelog=0.4.0 - Also listed under Raster → Tile Drainage with the other drainage tools (existing menu entry kept). Fixed "provider has been deleted" error when unloading or reinstalling.
+changelog=0.5.0 - Depression depth, area, storage, pond level and contours now come from level water. The filled DEM's minimum slope (0.06 degrees by default) was counted as depth, which overstated depressions, by a lot on flat fields: rerun fields mapped with earlier versions. Works with filled DEMs already made. Default minimum slope is now 0, which can also move laylines on flat fields.
+    0.4.0 - Also listed under Raster → Tile Drainage with the other drainage tools (existing menu entry kept). Fixed "provider has been deleted" error when unloading or reinstalling.
     0.3.1 - When no filled DEM is supplied, the DEM filled here (Wang & Liu) is saved and added to the map.
     0.3.0 - DEM color scheme choice: Hypsometric green-yellow-brown (default), Greens or Tan/brown, stretched over the field (2nd-98th percentile), with an optional multiplied hillshade (on by default). Darker contours.
     0.2.2 - Colors the DEM with the Greens color ramp (option, on by default).
