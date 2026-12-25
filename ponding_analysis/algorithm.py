@@ -9,6 +9,7 @@ import os
 import numpy as np
 from qgis.core import (
     QgsCategorizedSymbolRenderer,
+    QgsColorRampShader,
     QgsCoordinateTransform,
     QgsFeature,
     QgsFeatureSink,
@@ -31,7 +32,10 @@ from qgis.core import (
     QgsProcessingParameterNumber,
     QgsProcessingParameterRasterDestination,
     QgsProcessingParameterRasterLayer,
+    QgsRasterLayer,
+    QgsRasterShader,
     QgsRendererCategory,
+    QgsSingleBandPseudoColorRenderer,
     QgsSingleSymbolRenderer,
     QgsUnitTypes,
     QgsVectorLayer,
@@ -39,7 +43,7 @@ from qgis.core import (
     QgsWkbTypes,
 )
 from qgis.PyQt.QtCore import QCoreApplication, QVariant
-from qgis.PyQt.QtGui import QIcon
+from qgis.PyQt.QtGui import QColor, QIcon
 
 from .core import ponding as P
 from .core.report import report_html
@@ -92,11 +96,37 @@ def _read_dem(layer, feedback):
 
 
 class _Styler(QgsProcessingLayerPostProcessorInterface):
-    def __init__(self, kind):
+    def __init__(self, kind, tolerance=24.0):
         super().__init__()
         self.kind = kind
+        self.tolerance = tolerance
+
+    def _hours(self, layer):
+        """Classes by the crop's tolerance. Set here, since QGIS's own range comes from a
+        sample of the cells, which can miss small ponds (it then shows infinity)."""
+        t = self.tolerance if self.tolerance > 0 else 24.0
+        items = [QgsColorRampShader.ColorRampItem(0.0, QColor(255, 255, 255, 0), "Stays dry")]
+        low = 0.0
+        for high, colour in ((t, "#9ecae1"), (2 * t, "#fed976"), (4 * t, "#fd8d3c"),
+                             (math.inf, "#bd0026")):
+            label = ("Up to {:g} h (tolerated)".format(high) if low == 0 else
+                     "Over {:g} h".format(low) if math.isinf(high) else
+                     "{:g} to {:g} h".format(low, high))
+            items.append(QgsColorRampShader.ColorRampItem(high, QColor(colour), label))
+            low = high
+        ramp = QgsColorRampShader()
+        ramp.setColorRampType(QgsColorRampShader.Discrete)
+        ramp.setColorRampItemList(items)
+        shader = QgsRasterShader()
+        shader.setRasterShaderFunction(ramp)
+        layer.setRenderer(QgsSingleBandPseudoColorRenderer(layer.dataProvider(), 1, shader))
+        layer.setOpacity(0.8)
+        layer.triggerRepaint()
 
     def postProcessLayer(self, layer, context, feedback):
+        if self.kind == "hours" and isinstance(layer, QgsRasterLayer):
+            self._hours(layer)
+            return
         if not isinstance(layer, QgsVectorLayer):
             return
         try:
@@ -401,6 +431,11 @@ class PondingAnalysisAlgorithm(QgsProcessingAlgorithm):
         runoff = float(P.cn_runoff(V[self.RAIN], V[self.CN]))
         feedback.pushInfo(self.tr("Storm: {:.2f} in of rain, {:.2f} in of runoff.").format(
             V[self.RAIN], runoff))
+        if runoff <= 0:
+            feedback.reportError(self.tr(
+                "This storm makes no runoff, so no pond holds water and every time under water is "
+                "0. With curve number {:g}, runoff starts above {:.2f} in of rain.").format(
+                    V[self.CN], 0.2 * (1000.0 / V[self.CN] - 10.0)))
         storm, _ = T.storm(runoff / 12.0)
         fill = P.rain_to_fill(T, [p["top"] for p in ponds], V[self.CN])
         feedback.setProgress(65)
@@ -422,6 +457,7 @@ class PondingAnalysisAlgorithm(QgsProcessingAlgorithm):
             t = p["top"]
             r = storm[id(t)]
             cells, h, p["pond_h"], p["over_ac"], p["acre_h"] = ponding(r, ())
+            hours_map[t.cells] = 0.0                     # in the pond, but above the storm's water
             hours_map[cells] = h
             p.update(cells=cells, area_ac=t.cells.size * T.ca / ac, max_dep_ft=t.depth,
                      vol_cu_yd=t.cap / cu, low_ft=t.low, spill_ft=t.spill,
@@ -578,7 +614,10 @@ class PondingAnalysisAlgorithm(QgsProcessingAlgorithm):
             b.SetNoDataValue(-9999.0)
             b.WriteArray(np.where(np.isfinite(hours_map), hours_map, -9999.0).reshape(T.shape)
                          .astype(np.float32))
-            ds = b = None
+            b.ComputeStatistics(False)                   # exact, kept in the file
+            b.FlushCache()
+            b = None
+            ds = None
             res[self.HOURS] = path
 
         path = self.parameterAsFileOutput(parameters, self.REPORT, context)
@@ -607,9 +646,9 @@ class PondingAnalysisAlgorithm(QgsProcessingAlgorithm):
             with open(path, "w", encoding="utf-8") as fh:
                 fh.write(report_html(meta, ponds))
             res[self.REPORT] = path
-        for key, kind in ((self.PONDS, "ponds"), (self.PATHS, "paths")):
+        for key, kind in ((self.PONDS, "ponds"), (self.PATHS, "paths"), (self.HOURS, "hours")):
             dest = res.get(key)
             if dest and context.willLoadLayerOnCompletion(dest):
-                _POST[dest] = _Styler(kind)
+                _POST[dest] = _Styler(kind, V[self.TOLERANCE])
                 context.layerToLoadOnCompletionDetails(dest).setPostProcessor(_POST[dest])
         return res

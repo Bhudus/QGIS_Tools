@@ -57,7 +57,8 @@ An inlet drains only the sub-pond it is in once the water falls below the pass.
 * **Overflow paths** (lines): from each pond's outlet to the next reported pond or the DEM's edge.
 * **Stage-storage** (table): elevation, stage, area and volume for each pond (`part` 3) and its
   sub-ponds (3.1, 3.2, 3.2.1 …). A pond's own curve treats it as one level pool.
-* **Hours under water** (raster).
+* **Hours under water** (raster), in classes by the crop's tolerance. 0: inside a pond but above the
+  storm's water. No data: outside the ponds.
 * **Ponding report** (HTML): the ponds in order, with their curves.
 
 ## Notes
