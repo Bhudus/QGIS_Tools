@@ -66,8 +66,8 @@ An inlet drains only the sub-pond it is in once the water falls below the pass.
   against roads and lanes.
 * The storm fills the ponds before anything drains, so depths and times are on the high side for
   long, gentle rain. A second rain, a crusted surface or a full tile makes them longer.
-* Volumes can be well below those of Depressions and Laylines when its filled DEM was made with a
-  minimum slope (0.06° by default): the ramp adds depth, a lot of it on flat fields.
+* Volumes can be well below those of Depressions and Laylines before version 0.5.0, which counted
+  the minimum slope of the filled DEM as depth.
 * DEMs over 2 million cells are resampled to larger cells.
 * Check wetland status (Wetland Screen) before draining a pond.
 
