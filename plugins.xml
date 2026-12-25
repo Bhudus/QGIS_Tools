@@ -66,14 +66,14 @@
     <experimental>True</experimental>
     <deprecated>False</deprecated>
   </pyqgis_plugin>
-  <pyqgis_plugin name="Depressions and Laylines" version="0.4.0">
+  <pyqgis_plugin name="Depressions and Laylines" version="0.5.0">
     <description>Depressions and laylines (flow channels) in a field from a LiDAR DEM, for subsurface drainage design.</description>
     <about>For subsurface (tile) drainage design. From a field's bare-earth DEM (for example from the LiDAR Field DEM plugin):
-Depressions: depth = filled DEM - unfilled DEM; cells deeper than a set depth (default 0.75 ft) inside the field are mapped as polygons with area, maximum and mean depth, storage volume and pond level - candidate spots for surface inlets or extra laterals.
+Depressions: depth = level water at the spill point - unfilled DEM; cells deeper than a set depth (default 0.75 ft) inside the field are mapped as polygons with area, maximum and mean depth, storage volume and pond level - candidate spots for surface inlets or extra laterals.
 Laylines: the flow channels within the field, routed downhill over the filled DEM, with Strahler order and contributing area - the natural routes for mains and submains.
-Contours: optional contour lines of the filled DEM (default 1 ft), with labeled index contours.
+Contours: optional contour lines of the DEM with its depressions full (default 1 ft), with labeled index contours.
 Sinks are filled with the Wang &amp; Liu (2006) method when no filled DEM is given. Pure Python + NumPy; needs no SAGA or GRASS.</about>
-    <version>0.4.0</version>
+    <version>0.5.0</version>
     <qgis_minimum_version>3.22</qgis_minimum_version>
     <author_name>Richard Cooke</author_name>
     <author_email>raccooke@gmail.com</author_email>
@@ -82,7 +82,8 @@ Sinks are filled with the Wang &amp; Liu (2006) method when no filled DEM is giv
     <repository>https://github.com/Bhudus/QGIS_Tools</repository>
     <category>Analysis</category>
     <tags>drainage,tile drainage,subsurface drainage,depressions,laylines,flow,dem,LiDAR,agriculture,field,hydrology</tags>
-    <changelog>0.4.0 - Also listed under Raster → Tile Drainage with the other drainage tools (existing menu entry kept). Fixed "provider has been deleted" error when unloading or reinstalling.
+    <changelog>0.5.0 - Depression depth, area, storage, pond level and contours now come from level water. The filled DEM's minimum slope (0.06 degrees by default) was counted as depth, which overstated depressions, by a lot on flat fields: rerun fields mapped with earlier versions. Works with filled DEMs already made. Default minimum slope is now 0, which can also move laylines on flat fields.
+0.4.0 - Also listed under Raster → Tile Drainage with the other drainage tools (existing menu entry kept). Fixed "provider has been deleted" error when unloading or reinstalling.
 0.3.1 - When no filled DEM is supplied, the DEM filled here (Wang &amp; Liu) is saved and added to the map.
 0.3.0 - DEM color scheme choice: Hypsometric green-yellow-brown (default), Greens or Tan/brown, stretched over the field (2nd-98th percentile), with an optional multiplied hillshade (on by default). Darker contours.
 0.2.2 - Colors the DEM with the Greens color ramp (option, on by default).
@@ -91,9 +92,9 @@ Sinks are filled with the Wang &amp; Liu (2006) method when no filled DEM is giv
 0.1.0 - First release as a separate plugin (the tool started in LiDAR Field DEM 0.4.0): depressions deeper than 0.75 ft from filled - unfilled DEM; laylines = flow channels within the field.</changelog>
     <icon>https://bhudus.github.io/QGIS_Tools/depressions_laylines/icon.svg</icon>
     <file_name>depressions_laylines.zip</file_name>
-    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/depressions_laylines-v0.4.0/depressions_laylines.zip</download_url>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/depressions_laylines-v0.5.0/depressions_laylines.zip</download_url>
     <create_date>2026-12-01T15:36:19Z</create_date>
-    <update_date>2026-12-01T15:36:19Z</update_date>
+    <update_date>2026-12-25T06:34:21Z</update_date>
     <experimental>True</experimental>
     <deprecated>False</deprecated>
   </pyqgis_plugin>
@@ -523,14 +524,14 @@ Sinks are filled with the Wang &amp; Liu (2006) method when no filled DEM is giv
     <experimental>False</experimental>
     <deprecated>False</deprecated>
   </pyqgis_plugin>
-  <pyqgis_plugin name="LiDAR Field DEM" version="0.4.5">
+  <pyqgis_plugin name="LiDAR Field DEM" version="0.5.0">
     <description>Bare-earth DEM for a field boundary from Illinois (ISGS ILHMP) or USGS 3DEP LiDAR.</description>
     <about>Given a field boundary, finds the LiDAR covering it and builds a bare-earth DEM clipped to the field.
 ISGS (Illinois Height Modernization Program): queries the ISGS collection service, reads the collection tile index, and pulls only the needed LAS tiles out of the county-wide zip using HTTP range requests.
 USGS 3DEP (any U.S. state): streams the field's points from the public AWS Entwine Point Tile archive.
 Ground points are triangulated and rasterized with PDAL, then clipped to the field plus a 100 ft margin with GDAL. Optionally also writes a DEM with sinks filled by the Wang &amp; Liu (2006) method.
 Requires the PDAL command-line program (for example from the OSGeo4W installer).</about>
-    <version>0.4.5</version>
+    <version>0.5.0</version>
     <qgis_minimum_version>3.22</qgis_minimum_version>
     <author_name>Richard Cooke</author_name>
     <author_email>raccooke@gmail.com</author_email>
@@ -539,7 +540,8 @@ Requires the PDAL command-line program (for example from the OSGeo4W installer).
     <repository>https://github.com/Bhudus/QGIS_Tools</repository>
     <category>Analysis</category>
     <tags>LiDAR,dem,elevation,pdal,illinois,isgs,3dep,agriculture,field,terrain</tags>
-    <changelog>0.4.5 - Filled DEM (Wang &amp; Liu) is built by default; hillshade layer is off by default.
+    <changelog>0.5.0 - Default minimum slope across filled sinks is now 0 (level fills). The 0.06 degree default put a ramp over filled and very flat ground that read as extra depression depth. Set it above 0 only for flow tools that need it.
+0.4.5 - Filled DEM (Wang &amp; Liu) is built by default; hillshade layer is off by default.
 0.4.4 - Runs QGIS Fix geometries on the boundary layer before anything else.
 0.4.3 - Repairs self-intersecting boundaries (e.g. StreamStats watersheds) instead of silently producing no DEM; a failed clip now stops the run. USGS 3DEP collection years read correctly (IL_MidNorth_3_D22 = 2022; ..._2012_LAS_2017 = 2012), so the newest data is used.
 0.4.2 - Large areas (watersheds) are gridded tile by tile, so PDAL no longer runs out of memory; clearer message if PDAL crashes.
@@ -563,9 +565,9 @@ Requires the PDAL command-line program (for example from the OSGeo4W installer).
 0.1.0 - First release: ISGS and USGS 3DEP sources, TIN-based bare-earth DEM, tile cache.</changelog>
     <icon>https://bhudus.github.io/QGIS_Tools/lidar_field_dem/icon.svg</icon>
     <file_name>lidar_field_dem.zip</file_name>
-    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/lidar_field_dem-v0.4.5/lidar_field_dem.zip</download_url>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/lidar_field_dem-v0.5.0/lidar_field_dem.zip</download_url>
     <create_date>2026-12-01T15:36:47Z</create_date>
-    <update_date>2026-12-01T15:36:47Z</update_date>
+    <update_date>2026-12-25T06:34:23Z</update_date>
     <experimental>True</experimental>
     <deprecated>False</deprecated>
   </pyqgis_plugin>
