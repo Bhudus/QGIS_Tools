@@ -771,10 +771,10 @@ Requires the PDAL command-line program (for example from the OSGeo4W installer).
     <experimental>True</experimental>
     <deprecated>True</deprecated>
   </pyqgis_plugin>
-  <pyqgis_plugin name="Surface and Blind Inlets" version="0.1.0">
+  <pyqgis_plugin name="Surface and Blind Inlets" version="0.2.0">
     <description>Places a surface or blind inlet at the low point of each depression, connects it to the nearest tile with a lead pipe, sizes the inlet and lead, and checks the tile below for the added flow.</description>
     <about>For each depression (for example from the Depressions and Laylines plugin) the tool finds, from the DEM, the low point, the pond level, depth and volume, and the direct drainage area. It chooses a surface inlet (riser with an orifice plate) or a blind inlet (gravel trench under a sand filter), sets the design flow from the pond's drawdown time or a surface-water coefficient over the drainage area, and runs a straight lead pipe to the nearest main or submain of a Drainage Network from the Illini layout and design tools, with its grade set from the tile elevation and the minimum cover and its size from Manning's equation. It then follows the network down from each junction and checks every pipe's design flow plus the inlet flows against its capacity, giving the size it would need. Outputs: Inlets (points), Lead pipes (lines with tile Z and ground M) and Tile check (lines). Pure Python + NumPy.</about>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
     <qgis_minimum_version>3.22</qgis_minimum_version>
     <author_name>Richard Cooke and Anamelechi Falasy</author_name>
     <author_email>raccooke@gmail.com</author_email>
@@ -783,12 +783,13 @@ Requires the PDAL command-line program (for example from the OSGeo4W installer).
     <repository>https://github.com/Bhudus/QGIS_Tools</repository>
     <category>Vector</category>
     <tags>drainage,tile,subsurface drainage,surface inlet,blind inlet,depressions,ponding,pipe sizing</tags>
-    <changelog>0.1.0 - First version: surface and blind inlets at depression low points, lead pipes to the nearest main or submain, inlet and lead sizing, and a capacity check of the tile below.</changelog>
+    <changelog>0.2.0 - Surface inlets now empty the pond in the drawdown time: the design flow allows for the orifice's flow falling with the pond, from the pond's stage-storage relation (it was volume over time, which took 1.2 to 2 times as long). A pond holding several depressions is divided between their inlets instead of counted in full for each. Fixed inlets missing from the output in some QGIS versions. New fields pond_id, inlet_cu_yd and drain_h.
+0.1.0 - First version: surface and blind inlets at depression low points, lead pipes to the nearest main or submain, inlet and lead sizing, and a capacity check of the tile below.</changelog>
     <icon>https://bhudus.github.io/QGIS_Tools/inlet_placement/icon.png</icon>
     <file_name>inlet_placement.zip</file_name>
-    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/inlet_placement-v0.1.0/inlet_placement.zip</download_url>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/inlet_placement-v0.2.0/inlet_placement.zip</download_url>
     <create_date>2026-12-01T15:36:42Z</create_date>
-    <update_date>2026-12-01T15:36:42Z</update_date>
+    <update_date>2026-12-25T06:11:13Z</update_date>
     <experimental>False</experimental>
     <deprecated>False</deprecated>
   </pyqgis_plugin>
