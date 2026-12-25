@@ -178,12 +178,15 @@ class InletPlacementAlgorithm(QgsProcessingAlgorithm):
             "for the added flow.</p>"
             "<p><b>Depressions</b>: polygons, such as the Depressions output of Depressions "
             "and Laylines. For each one the tool finds, from the DEM, the lowest point (the "
-            "inlet), the pond level and depth, the volume of the whole pond, and its direct "
+            "inlet), the pond level and depth, the volume of the whole pond (divided between "
+            "the inlets where one pond holds several depressions), and its direct "
             "drainage area (the ground whose runoff reaches it; runoff from depressions that "
             "fill and spill into it is not added).</p>"
             "<p><b>Design flow</b>: the pond drained within the drawdown time, or the drainage "
             "area at the surface-water coefficient (default 1/2 in/day; 0 = not used), "
-            "whichever is larger.</p>"
+            "whichever is larger. The flow through a surface inlet falls as the pond does, so "
+            "its design flow is the flow at full depth that empties the pond in the drawdown "
+            "time, from the pond's own shape: 1.2 to 2 times volume over time.</p>"
             "<p><b>Inlet</b>: a <b>surface inlet</b> (riser) gets an orifice plate sized to "
             "pass the design flow at full pond depth, no smaller than the smallest orifice "
             "(1 in, against clogging; none is needed when it would be as large as the "
@@ -359,6 +362,13 @@ class InletPlacementAlgorithm(QgsProcessingAlgorithm):
         feedback.pushInfo(self.tr("{} depression(s).").format(n))
         feedback.setProgressText(self.tr("Ponds"))
         stats = C.pond_stats(dem, valid, labels, n, cell)
+        held = [s["pond_id"] for s in stats if s is not None and s["pond_id"]]
+        shared = {p for p in held if held.count(p) > 1}
+        if shared:
+            feedback.pushInfo(self.tr(
+                "{} pond(s) hold more than one depression ({} depressions in all): each inlet "
+                "is sized for its share of the pond (inlet_cu_yd).").format(
+                    len(shared), sum(1 for p in held if p in shared)))
         feedback.setProgress(25)
         feedback.setProgressText(self.tr("Drainage areas"))
         areas, _ = C.drainage_areas(dem, valid, labels, n, cell,
@@ -405,26 +415,33 @@ class InletPlacementAlgorithm(QgsProcessingAlgorithm):
         for k, (d, s) in enumerate(zip(deps, stats)):
             if s is None:
                 continue
-            vol = s["volume"]
-            if vol / C.CU_FT_PER_CU_YD < P[self.MIN_VOLUME]:
+            vol = s["volume"] - s["below"]          # what can drain to this inlet
+            if s["pond_volume"] / C.CU_FT_PER_CU_YD < P[self.MIN_VOLUME]:
                 continue
-            drain_ac = areas[k] / C.SQ_FT_PER_ACRE
+            drain_ac = float(areas[k]) / C.SQ_FT_PER_ACRE
             kind = SURFACE
             if itype == 1 or (itype == 2 and drain_ac <= P[self.BLIND_MAX_AC]):
                 kind = BLIND
             hours = P[self.BLIND_DRAWDOWN] if kind == BLIND else P[self.DRAWDOWN]
-            q = vol / (hours * 3600.0)
-            q_area = areas[k] * P[self.COEF] / 12.0 / 86400.0
+            if kind == SURFACE:                     # the orifice's flow falls with the pond
+                q = C.drawdown_flow(s["top"], s["bottom"], cell, s["depth"], hours)
+            else:                                   # the sand filter's flow is steady
+                q = vol / (hours * 3600.0)
+            q_area = float(areas[k]) * P[self.COEF] / 12.0 / 86400.0
             governs = "pond"
             if q_area > q:
                 q, governs = q_area, "drainage area"
             x, y = grid.centre(s["i"], s["j"])
             dist, li, si, t, jp, jz = C.nearest_on_lines(x, y, lines, eligible)
             rec = {"dep": d["dep_id"], "type": kind, "x": x, "y": y, "ground": s["low"],
-                   "level": s["level"], "depth": s["depth"], "vol": vol,
+                   "level": s["level"], "depth": s["depth"], "vol": s["volume"],
+                   "pond_id": s["pond_id"] or None, "pond_vol": s["pond_volume"],
                    "pond_ac": s["pond_area"] / C.SQ_FT_PER_ACRE, "drain_ac": drain_ac,
                    "q": q, "hours": hours, "governs": governs, "flags": [], "lead": None,
                    "link": None, "link_kind": None}
+            if s["below"] > 0.01 * s["volume"]:
+                rec["flags"].append("{:.1f} cu yd of the pond lies below the inlet".format(
+                    s["below"] / C.CU_FT_PER_CU_YD))
             if li is None or dist > P[self.MAX_LEAD]:
                 rec["flags"].append("no tile within {:g} ft".format(P[self.MAX_LEAD]))
             else:
@@ -447,10 +464,16 @@ class InletPlacementAlgorithm(QgsProcessingAlgorithm):
                 rec["riser"] = riser
                 rec["orifice"] = od if (od is not None and od < riser) else None
                 rec["filter"] = None
+                lead = rec["lead"]
+                cap = (C.full_capacity(lead["size"], lead["slope"], material)
+                       if lead and lead["size"] else None)
+                rec["drain_h"] = C.drain_hours(s["top"], s["bottom"], cell,
+                                               rec["orifice"] or riser, P[self.CD], cap)
             else:
                 rec["riser"] = None
                 rec["orifice"] = None
                 rec["filter"] = q / (P[self.FILTER_K] / 86400.0)
+                rec["drain_h"] = vol / q / 3600.0 if q > 0 and vol > 0 else None
             inlets.append(rec)
         feedback.setProgress(80)
 
@@ -509,9 +532,10 @@ class InletPlacementAlgorithm(QgsProcessingAlgorithm):
         D, I, S = QVariant.Double, QVariant.Int, QVariant.String
         self._ids = {}
         f_in = self._fields([
-            ("inlet_id", I), ("dep_id", I), ("type", S), ("ground_ft", D), ("pond_elev_ft", D),
-            ("pond_dep_ft", D), ("pond_cu_yd", D), ("pond_ac", D), ("drain_ac", D),
-            ("q_cfs", D), ("governs", S), ("drawdown_h", D), ("riser_in", I),
+            ("inlet_id", I), ("dep_id", I), ("pond_id", I), ("type", S), ("ground_ft", D), ("pond_elev_ft", D),
+            ("pond_dep_ft", D), ("pond_cu_yd", D), ("inlet_cu_yd", D), ("pond_ac", D),
+            ("drain_ac", D), ("q_cfs", D), ("governs", S), ("drawdown_h", D),
+            ("drain_h", D), ("riser_in", I),
             ("orifice_in", D), ("filter_sqft", D), ("lead_ft", D), ("lead_pct", D),
             ("lead_in", I), ("inv_in_ft", D), ("inv_tile_ft", D), ("cover_ft", D),
             ("joins_id", I), ("joins_kind", S), ("tile_check", S), ("flag", S)])
@@ -529,18 +553,19 @@ class InletPlacementAlgorithm(QgsProcessingAlgorithm):
             parameters, self.CHECK, context, f_chk, QgsWkbTypes.LineString, crs)
         el = 1.0 / zf                                     # ft -> elevation units
 
-        def r3(v):
-            return None if v is None or not math.isfinite(v) else round(v, 3)
+        def r3(v):                    # a plain float: QGIS drops features with NumPy values
+            return None if v is None or not math.isfinite(v) else round(float(v), 3)
 
         for n, r in enumerate(inlets, 1):
             lead = r["lead"]
             f = QgsFeature(f_in)
             f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(r["x"] / xf, r["y"] / xf)))
             f.setAttributes([
-                n, int(r["dep"]) if r["dep"] is not None else None, r["type"],
-                r3(r["ground"]), r3(r["level"]), r3(r["depth"]),
-                r3(r["vol"] / C.CU_FT_PER_CU_YD), r3(r["pond_ac"]), r3(r["drain_ac"]),
-                round(r["q"], 4), r["governs"], r["hours"], r["riser"],
+                n, int(r["dep"]) if r["dep"] is not None else None, r["pond_id"],
+                r["type"], r3(r["ground"]), r3(r["level"]), r3(r["depth"]),
+                r3(r["pond_vol"] / C.CU_FT_PER_CU_YD), r3(r["vol"] / C.CU_FT_PER_CU_YD),
+                r3(r["pond_ac"]), r3(r["drain_ac"]), round(r["q"], 4), r["governs"],
+                r["hours"], r3(r["drain_h"]), r["riser"],
                 r3(r["orifice"]), r3(r["filter"]),
                 r3(lead["length"]) if lead else None,
                 r3(lead["slope"] * 100) if lead else None,

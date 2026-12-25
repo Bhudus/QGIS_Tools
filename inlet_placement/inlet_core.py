@@ -3,12 +3,14 @@
 For every depression (a polygon over the DEM):
 
 * the pond: its lowest cell (where the inlet goes), the pond level (the
-  sink-filled DEM there), its depth and stored volume;
+  sink-filled DEM there), its depth and stored volume, divided between the
+  depressions where one pond holds several;
 * its direct drainage area: the cells whose runoff reaches the depression,
   found by routing over the DEM with every depression an outlet (runoff from
   depressions that fill and spill into it is not added);
-* the design flow: the pond drained within a drawdown time, or the drainage
-  area at a surface-water coefficient, whichever is larger;
+* the design flow: the pond drained within a drawdown time (through an orifice,
+  the flow at full depth, as it falls with the pond), or the drainage area at a
+  surface-water coefficient, whichever is larger;
 * the inlet: a surface inlet (riser) with an orifice plate sized to pass the
   design flow at full pond depth, or a blind inlet (a gravel and sand filter)
   with the filter area to pass it;
@@ -20,6 +22,7 @@ For every depression (a polygon over the DEM):
 
 Units: feet, inches, cubic feet per second, acres (Routine K's units).
 """
+import heapq
 import math
 
 import numpy as np
@@ -116,16 +119,67 @@ def label_regions(mask):
     return lab, n
 
 
+def pond_shares(dem, labels, wet, ponds):
+    """Which depression's inlet each pond cell drains to (0: none).
+
+    A pond that holds one depression is all that depression's. Where several
+    depressions lie in one pond (the depth threshold cut it into separate deep
+    spots), the pond is divided between them by flooding outward from each, the
+    lowest ground first, so the divides follow the high ground between the deep
+    spots and the shares add up to the pond.
+    """
+    owner = np.where(wet, labels, 0)
+    m = owner > 0
+    if not m.any():
+        return owner
+    pairs = np.unique(np.column_stack([ponds[m], owner[m]]), axis=0)
+    ids, first, count = np.unique(pairs[:, 0], return_index=True, return_counts=True)
+    single = np.zeros(int(ponds.max()) + 1, dtype=np.int64)
+    single[ids[count == 1]] = pairs[first[count == 1], 1]
+    alone = single[ponds]
+    owner = np.where(wet & (alone > 0), alone, owner)
+    shared = wet & np.isin(ponds, ids[count > 1])
+    if not shared.any():
+        return owner
+    rows, cols = dem.shape
+    z, own, sh = dem.ravel(), owner.ravel(), shared.ravel()
+    heap = [(float(z[c]), int(c)) for c in np.flatnonzero(sh & (own > 0))]
+    heapq.heapify(heap)
+    while heap:
+        level, c = heapq.heappop(heap)
+        i, j = divmod(c, cols)
+        for di, dj in _D8:
+            ii, jj = i + di, j + dj
+            if 0 <= ii < rows and 0 <= jj < cols:
+                k = ii * cols + jj
+                if sh[k] and not own[k]:
+                    own[k] = own[c]
+                    heapq.heappush(heap, (max(level, float(z[k])), k))
+    return own.reshape(rows, cols)
+
+
 def pond_stats(dem, valid, labels, n, cell, filled=None):
-    """Per depression 1..n: lowest cell, pond level, depth, and the volume (cu
-    ft) and area (sq ft) of the whole pond it lies in (the connected cells the
-    sink fill raises, which can reach past the depression's polygon)."""
+    """Per depression 1..n: its lowest cell (the inlet), pond level and depth,
+    the volume (cu ft) and area (sq ft) of the whole pond it lies in (the
+    connected cells the sink fill raises, which can reach past the depression's
+    polygon), and its share of that pond.
+
+    pond_id      the pond, numbered from 1 (0: the depression holds no water);
+                 depressions with the same pond_id lie in one pond
+    volume       the depression's share of the pond's volume; the shares of a
+                 pond's depressions add up to pond_volume
+    below        the part of the share lower than the inlet, which cannot drain
+    top, bottom  heights above the inlet (ft) of the water surface and the
+                 ground in each cell of the share, for the drain time
+    """
     if filled is None:
         filled = sinkfill.fill_sinks_wang_liu(np.where(valid, dem, 0.0), ~valid, cell)
     d = np.where(valid, np.clip(filled - dem, 0.0, None), 0.0)
     wet = d > 1e-6
     ponds, _ = label_regions(wet)
-    out = []
+    owner = pond_shares(dem, labels, wet, ponds)
+    cell_area = cell * cell
+    out, numbers = [], {}
     for k in range(1, n + 1):
         m = (labels == k) & valid
         if not m.any():
@@ -134,16 +188,27 @@ def pond_stats(dem, valid, labels, n, cell, filled=None):
         z = np.where(m, dem, np.inf)
         flat = int(np.argmin(z))
         i, j = divmod(flat, dem.shape[1])
+        low = float(dem[i, j])
         ids = np.unique(ponds[m])
         ids = ids[ids > 0]
-        pond = np.isin(ponds, ids) if ids.size else m & wet
+        pond = np.isin(ponds, ids) if ids.size else np.zeros_like(wet)
         # the water level: the fill over the pond (the lowest cell when dry)
-        level = float(filled[pond].max()) if pond.any() else float(dem[i, j])
-        out.append({"i": i, "j": j, "low": float(dem[i, j]), "level": level,
-                    "depth": level - float(dem[i, j]),
-                    "volume": float(d[pond].sum()) * cell * cell,
-                    "pond_area": float(pond.sum()) * cell * cell,
-                    "poly_area": float(m.sum()) * cell * cell})
+        level = float(filled[pond].max()) if pond.any() else low
+        pid = 0
+        if ids.size:
+            key = int(ponds[i, j]) or int(ids[0])
+            pid = numbers.setdefault(key, len(numbers) + 1)
+        mine = owner == k
+        top = np.clip(filled[mine] - low, 0.0, None)
+        bottom = np.clip(dem[mine] - low, 0.0, None)
+        volume = float(d[mine].sum()) * cell_area
+        out.append({"i": i, "j": j, "low": low, "level": level, "depth": level - low,
+                    "pond_id": pid, "volume": volume,
+                    "below": max(volume - float((top - bottom).sum()) * cell_area, 0.0),
+                    "top": top, "bottom": bottom,
+                    "pond_volume": float(d[pond].sum()) * cell_area,
+                    "pond_area": float(pond.sum()) * cell_area,
+                    "poly_area": float(m.sum()) * cell_area})
     return out
 
 
@@ -237,6 +302,37 @@ def orifice_diameter(q, head, cd=0.6):
         return None
     a = q / (cd * math.sqrt(2.0 * G * head))
     return math.sqrt(4.0 * a / math.pi) * 12.0
+
+
+# An orifice passes Q = k sqrt(h), so its flow falls as the pond does. A column of
+# water over one cell, from the pond level (height `top` above the inlet) down to
+# the ground (`bottom`), takes cell area x integral of dh / Q(h) to pass; the drain
+# time is the sum over the cells, exact for the DEM's stage-storage relation.
+
+def drawdown_flow(top, bottom, cell, depth, hours):
+    """Flow (cfs) at full pond depth of the orifice that empties the pond in
+    `hours`, its flow falling with the pond. (Volume over time is only the
+    average flow: the full-pond flow is 1.2 times it for a cone-shaped pond,
+    1.33 for a bowl, 2 for straight sides.)"""
+    if depth <= 0 or hours <= 0 or not len(top):
+        return 0.0
+    s = float((np.sqrt(top) - np.sqrt(bottom)).sum()) * cell * cell
+    return 2.0 * s * math.sqrt(depth) / (hours * 3600.0)
+
+
+def drain_hours(top, bottom, cell, d_in, cd=0.6, q_max=None):
+    """Hours for the pond to drain through an opening of diameter d_in (in),
+    the flow no more than q_max (cfs; what the lead pipe carries)."""
+    if d_in <= 0 or not len(top):
+        return None
+    k = cd * math.pi * (d_in / 12.0) ** 2 / 4.0 * math.sqrt(2.0 * G)
+    h_max = (q_max / k) ** 2 if q_max else math.inf    # the lead governs above this head
+
+    def t(h):
+        s = 2.0 * np.sqrt(np.minimum(h, h_max)) / k
+        return s + np.clip(h - h_max, 0.0, None) / q_max if q_max else s
+
+    return float((t(top) - t(bottom)).sum()) * cell * cell / 3600.0
 
 
 # ---------------------------------------------------------------- network
