@@ -117,6 +117,22 @@
   .panel h2 { margin-top: 0; }
   .panel p { max-width: 760px; margin: 10px 0 0; }
 
+  /* Install steps */
+  .steps { max-width: 820px; margin: 0; padding-left: 1.3em; }
+  .steps li { margin: 0 0 10px; }
+  .repo-url { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 4px; }
+  .repo-url code {
+    font-family: Consolas, "Courier New", monospace; font-size: .95rem;
+    background: var(--white); border: 1px solid var(--line); padding: 6px 10px;
+    user-select: all; word-break: break-all;
+  }
+  .copy-btn {
+    font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer;
+    background: var(--white); color: var(--navy-btn); border: 2px solid var(--navy-btn);
+    border-radius: 4px; padding: 4px 12px;
+  }
+  .copy-btn:hover { background: var(--navy-btn); color: var(--white); }
+  .note { color: var(--muted); max-width: 820px; margin: 14px 0 0; font-size: .97rem; }
   /* Footer */
   footer.local {
     background: var(--panel); border-top: 6px solid var(--blue);
@@ -152,6 +168,7 @@
 
 <nav class="menubar">
   <div class="wrap">
+    <a href="#install">Install in QGIS</a>
     <a href="#tools">Tools</a>
     <a href="#spreadsheets">Spreadsheets</a>
     <a href="#about">About</a>
@@ -167,15 +184,35 @@
       <p>QGIS plugins, processing scripts, Excel workbooks and how-to guides that make subsurface drainage design faster and more repeatable.</p>
       <div class="btns">
         <a class="btn btn-primary" href="#tools">Browse the tools</a>
+        <a class="btn btn-ghost" href="#install">Add to QGIS</a>
         <a class="btn btn-ghost" href="https://github.com/Bhudus/QGIS_Tools">View on GitHub</a>
       </div>
     </div>
   </div>
 
+  <section id="install" style="padding-bottom:0">
+    <div class="wrap">
+      <div class="panel">
+        <h2>Install the plugins in QGIS</h2>
+        <p>Add this site to QGIS as a plugin repository once. You can then install any of the plugins from the QGIS Plugin Manager, and QGIS tells you when a new version is out.</p>
+        <ol class="steps" style="margin-top:14px">
+          <li>In QGIS, open <strong>Plugins → Manage and Install Plugins…</strong> and select the <strong>Settings</strong> tab.</li>
+          <li>Tick <strong>Show also experimental plugins</strong>. Many of the plugins are marked experimental while they are being tested, and QGIS hides them otherwise. Ticking <strong>Check for updates on startup</strong> is also recommended.</li>
+          <li>Under <strong>Plugin repositories</strong>, click <strong>Add…</strong>. Enter a name, such as <em>Drainage Tools</em>, and this URL:
+            <div class="repo-url"><code id="repo-url">https://bhudus.github.io/QGIS_Tools/plugins.xml</code><button class="copy-btn" type="button" data-copy="https://bhudus.github.io/QGIS_Tools/plugins.xml">Copy</button></div>
+            Leave <strong>Enabled</strong> ticked and click <strong>OK</strong>.</li>
+          <li>Click <strong>Reload all repositories</strong>.</li>
+          <li>On the <strong>All</strong> tab, search for a plugin by name, select it and click <strong>Install Plugin</strong>. New versions show up on the <strong>Upgradeable</strong> tab.</li>
+        </ol>
+        <p class="note">Each plugin lists the oldest QGIS version it works with (3.16, 3.22 or 3.34); QGIS only offers plugins that work with your version. You can still install a plugin from its zip file instead, under <strong>Install from ZIP</strong>. The Excel spreadsheets are not QGIS plugins: download them from their cards below.</p>
+      </div>
+    </div>
+  </section>
+
   <section id="tools">
     <div class="wrap">
       <h2>Tools</h2>
-      <p class="lede">QGIS plugins for drainage and terrain work. Each card links to the plugin's folder on GitHub, with its README, install steps and source code, and to its zip file for installing in QGIS. Once installed, the drainage tools are grouped under <strong>Vector → Tile Drainage</strong> and <strong>Raster → Tile Drainage</strong> in QGIS.</p>
+      <p class="lede">QGIS plugins for drainage and terrain work. Each card links to the plugin's folder on GitHub, with its README, install steps and source code, and to its zip file. To install it in QGIS, use the Plugin Manager after <a href="#install">adding this site as a plugin repository</a>, or install the zip file. Once installed, the drainage tools are grouped under <strong>Vector → Tile Drainage</strong> and <strong>Raster → Tile Drainage</strong> in QGIS.</p>
 
       <div class="grid">
         <div class="card" id="illini_main_tile_locator">
@@ -443,6 +480,21 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(realign);
     window.addEventListener('load', realign);
   })();
+</script>
+<script>
+document.querySelectorAll(".copy-btn").forEach(function (b) {
+  b.addEventListener("click", function () {
+    var t = b.getAttribute("data-copy");
+    function done() { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1800); }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(t).then(done, function () {});
+    } else {
+      var r = document.createRange(); r.selectNodeContents(document.getElementById("repo-url"));
+      var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+      try { document.execCommand("copy"); done(); } catch (e) {}
+    }
+  });
+});
 </script>
 </body>
 </html>
