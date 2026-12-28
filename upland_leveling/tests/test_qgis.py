@@ -19,6 +19,8 @@ pk = import_module(os.path.basename(HERE))
 class Iface:
     def __init__(self): self.m = QMenu("Plugins"); self.w = QMainWindow()
     def pluginMenu(self): return self.m
+    def addPluginToRasterMenu(self, n, a): pass
+    addPluginToVectorMenu = removePluginRasterMenu = removePluginVectorMenu = addPluginToRasterMenu
     def setActiveLayer(self, l): pass
     def zoomToActiveLayer(self): pass
     def mainWindow(self): return self.w

@@ -1,4 +1,4 @@
-# Upland Drainage and Leveling 0.3.0
+# Upland Drainage and Leveling 0.3.1
 
 A QGIS plugin for land smoothing, land leveling and surface drainage on US upland crop fields. It works in feet, acres and cubic yards.
 
@@ -8,7 +8,7 @@ A QGIS plugin for land smoothing, land leveling and surface drainage on US uplan
 2. In QGIS, open Plugins > Manage and Install Plugins > Install from ZIP.
 3. Choose `upland_leveling.zip` and click Install Plugin.
 
-The tools appear under Plugins > Upland Drainage and Leveling and in the Processing Toolbox. The same menu loads practice data, which is made up.
+The tools appear under Upland Drainage and Leveling in the Raster > Tile Drainage, Vector > Tile Drainage and Plugins menus, and in the Processing Toolbox. The same menu loads practice data, which is made up.
 
 ## Steps
 
@@ -54,3 +54,7 @@ Elevations can be in metres or feet. USGS 3DEP elevations are in metres, so leav
 `core/mincurv_core.py` and `core/natneigh_core.py` are unchanged copies from the Surface Interpolation plugin (`min_curvature` in this repository). Update them from there.
 
 `core/surfaces.py`, `core/engine.py` and `algs/common.py` match the paddy plugin, apart from its plot and canal functions. If you fix something shared, copy the fix to the other plugin.
+
+## License
+
+GPL-3.0-or-later. See `LICENSE` and `COPYING`.

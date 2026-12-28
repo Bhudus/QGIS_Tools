@@ -1,4 +1,4 @@
-# Paddy Drainage and Leveling 0.4.0
+# Paddy Drainage and Leveling 0.4.1
 
 A QGIS plugin for laying out, leveling and draining rice plots in the lowlands of Sierra Leone. It works in metres, centimetres and cubic metres.
 
@@ -62,3 +62,7 @@ Use a projected coordinate system such as UTM (EPSG:32628 or EPSG:32629). Satell
 `core/mincurv_core.py` and `core/natneigh_core.py` are unchanged copies from the Surface Interpolation plugin (`min_curvature` in this repository). Update them from there.
 
 Apart from the plot, canal and surface functions, `core/engine.py` and `algs/common.py` match the upland plugin. If you fix something shared, copy the fix to the other plugin.
+
+## License
+
+GPL-3.0-or-later. See `LICENSE` and `COPYING`.

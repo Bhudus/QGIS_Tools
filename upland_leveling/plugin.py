@@ -13,6 +13,7 @@ HERE = os.path.dirname(__file__)
 ICON = os.path.join(HERE, "icon.svg")
 TITLE = "Upland Drainage and Leveling"
 PROVIDER = "uplandleveling"
+TILE_DRAINAGE_MENU = "&Tile Drainage"  # submenu shared by the QGIS_Tools drainage plugins
 ALGS = [GridSurvey, UplandDiagnose, UplandDesign,
         Stakeout, CheckFinished]
 
@@ -59,9 +60,15 @@ class LevelingPlugin:
         act = self.menu.addAction("Load practice field")
         act.triggered.connect(lambda _=False: self.demo())
         self.iface.pluginMenu().addMenu(self.menu)
+        entry = self.menu.menuAction()       # the same submenu in each place
+        self.iface.addPluginToRasterMenu(TILE_DRAINAGE_MENU, entry)
+        self.iface.addPluginToVectorMenu(TILE_DRAINAGE_MENU, entry)
 
     def unload(self):
         if self.menu is not None:
+            entry = self.menu.menuAction()
+            self.iface.removePluginRasterMenu(TILE_DRAINAGE_MENU, entry)
+            self.iface.removePluginVectorMenu(TILE_DRAINAGE_MENU, entry)
             self.iface.pluginMenu().removeAction(self.menu.menuAction())
             self.menu.deleteLater()
             self.menu = None

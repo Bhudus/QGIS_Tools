@@ -4,7 +4,7 @@ qgisMinimumVersion=3.34
 qgisMaximumVersion=4.99
 description=Paddy layout, plot leveling, bund sizing and drainage checks for lowland rice in Sierra Leone, in metric units
 about=Turns survey points into a surface, warns about height jumps between survey sessions, lays out plots along the contour, levels them, sizes bunds, checks gravity drainage, makes stakeout points and checks finished work. A planning aid: have designs reviewed locally before moving soil.
-version=0.4.0
+version=0.4.1
 author=Richard Cooke
 email=raccooke@gmail.com
 tracker=https://github.com/Bhudus/QGIS_Tools/issues
@@ -13,9 +13,11 @@ homepage=https://bhudus.github.io/QGIS_Tools/
 hasProcessingProvider=yes
 category=Analysis
 icon=icon.svg
+license=GPL-3.0-or-later
 experimental=True
 deprecated=False
 tags=rice,paddy,land leveling,bund,inland valley swamp,drainage,Sierra Leone,cut and fill,agriculture
-changelog=0.4.0 Survey tool: choice of local plane fit, natural neighbor or minimum curvature, and a map of where they disagree
+changelog=0.4.1 License: GPL-3.0-or-later
+    0.4.0 Survey tool: choice of local plane fit, natural neighbor or minimum curvature, and a map of where they disagree
     0.3.0 New tool: field canals at intervals for drainage, irrigation or both; leveling checks irrigation reach and drain depth
     0.2.0 Now a separate plugin, split from Land Drainage Designer 0.1.1
