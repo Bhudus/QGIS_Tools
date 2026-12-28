@@ -4,7 +4,7 @@ A QGIS plugin for land smoothing, land leveling and surface drainage on US uplan
 
 ## Install
 
-1. Download [`upland_leveling.zip`](https://github.com/Bhudus/QGIS_Tools/raw/main/upland_leveling/upland_leveling.zip).
+1. Download [`upland_leveling.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/upland_leveling-v0.3.0/upland_leveling.zip).
 2. In QGIS, open Plugins > Manage and Install Plugins > Install from ZIP.
 3. Choose `upland_leveling.zip` and click Install Plugin.
 
