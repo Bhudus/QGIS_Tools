@@ -2,3 +2,4 @@
 # One folder name on each line. Delete the line to list the plugin again.
 saturated_buffer
 wetland_screen
+paddy_leveling

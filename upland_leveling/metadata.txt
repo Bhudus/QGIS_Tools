@@ -1,0 +1,20 @@
+[general]
+name=Upland Drainage and Leveling
+qgisMinimumVersion=3.34
+qgisMaximumVersion=4.99
+description=Land smoothing, land leveling and surface drainage design for US upland crops, in feet, acres and cubic yards
+about=Finds ponding and flat areas, designs a smoothed or plane-graded surface that drains, balances cut and fill, makes stakeout points and checks finished work. A planning aid: have designs reviewed locally before moving soil.
+version=0.3.0
+author=Richard Cooke
+email=raccooke@gmail.com
+tracker=https://github.com/Bhudus/QGIS_Tools/issues
+repository=https://github.com/Bhudus/QGIS_Tools
+homepage=https://bhudus.github.io/QGIS_Tools/
+hasProcessingProvider=yes
+category=Analysis
+icon=icon.svg
+experimental=True
+deprecated=False
+tags=land leveling,land smoothing,land grading,surface drainage,ponding,cut and fill,agriculture
+changelog=0.3.0 Survey tool: choice of local plane fit, natural neighbor or minimum curvature, and a map of where they disagree
+    0.2.0 Now a separate plugin, split from Land Drainage Designer 0.1.1
