@@ -989,6 +989,29 @@ Requires the PDAL command-line program (for example from the OSGeo4W installer).
     <experimental>True</experimental>
     <deprecated>False</deprecated>
   </pyqgis_plugin>
+  <pyqgis_plugin name="Upland Drainage and Leveling" version="0.3.0">
+    <description>Land smoothing, land leveling and surface drainage design for US upland crops, in feet, acres and cubic yards</description>
+    <about>Finds ponding and flat areas, designs a smoothed or plane-graded surface that drains, balances cut and fill, makes stakeout points and checks finished work. A planning aid: have designs reviewed locally before moving soil.</about>
+    <version>0.3.0</version>
+    <qgis_minimum_version>3.34</qgis_minimum_version>
+    <qgis_maximum_version>4.99</qgis_maximum_version>
+    <author_name>Richard Cooke</author_name>
+    <author_email>raccooke@gmail.com</author_email>
+    <homepage>https://bhudus.github.io/QGIS_Tools/</homepage>
+    <tracker>https://github.com/Bhudus/QGIS_Tools/issues</tracker>
+    <repository>https://github.com/Bhudus/QGIS_Tools</repository>
+    <category>Analysis</category>
+    <tags>land leveling,land smoothing,land grading,surface drainage,ponding,cut and fill,agriculture</tags>
+    <changelog>0.3.0 Survey tool: choice of local plane fit, natural neighbor or minimum curvature, and a map of where they disagree
+0.2.0 Now a separate plugin, split from Land Drainage Designer 0.1.1</changelog>
+    <icon>https://bhudus.github.io/QGIS_Tools/upland_leveling/icon.svg</icon>
+    <file_name>upland_leveling.zip</file_name>
+    <download_url>https://github.com/Bhudus/QGIS_Tools/releases/download/upland_leveling-v0.3.0/upland_leveling.zip</download_url>
+    <create_date>2026-12-28T01:37:02Z</create_date>
+    <update_date>2026-12-28T01:37:02Z</update_date>
+    <experimental>True</experimental>
+    <deprecated>False</deprecated>
+  </pyqgis_plugin>
   <pyqgis_plugin name="Water Management Zones" version="0.1.0">
     <description>Splits a tile-drained field into water management zones for controlled drainage and subirrigation, by elevation interval, and places a water-control structure for each zone, with board settings and the share of each zone under control.</description>
     <about>For controlled drainage and subirrigation design. With a drainage network (from the Illini Subsurface Drain Layout, Subsurface Drainage Layout, Illini Drainage System Design or Tile Drainage Layout plugins, or drawn by hand), walks the mains and submains up from the outlet and places a control structure wherever the land served since the last one spans more than the zone elevation interval. Each structure gets its zone, board (stop-log) elevation, board height above the tile invert, and the share of its zone where the managed water table is above the tile and within a set depth of the surface. A control-status raster maps controlled land, high ground where the water table is too deep, land whose tile sits above the managed water table and land where it would reach the surface. Without a network, cuts the field into elevation-band zones to lay a zonal system out around. An options table compares several intervals: structures needed against controlled area. Uses only QGIS, GDAL and numpy.</about>
