@@ -32,7 +32,7 @@ class MinCurvaturePlugin(object):
     def initGui(self):  # noqa: N802
         self.initProcessing()
         icon = QIcon(os.path.join(os.path.dirname(__file__), "icon.svg"))
-        self.action = QAction(icon, "Surface Interpolation (Minimum Curvature / Natural Neighbor)…", self.iface.mainWindow())
+        self.action = QAction(icon, "Surface Interpolation (Minimum Curvature / Natural Neighbor / Local Plane Fit)…", self.iface.mainWindow())
         self.action.triggered.connect(self.run)
         self.iface.addPluginToRasterMenu(TILE_DRAINAGE_MENU, self.action)
 

@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-Surface interpolation - Processing algorithm (minimum curvature / natural neighbor).
+Surface interpolation - Processing algorithm (minimum curvature / natural
+neighbor / local plane fit).
 
 The parameter layout intentionally follows the native "IDW interpolation"
 algorithm (input points + attribute, method, extent, output raster size,
@@ -34,7 +35,7 @@ from qgis.core import (
     QgsWkbTypes,
 )
 
-from . import mincurv_core, natneigh_core
+from . import localplane_core, mincurv_core, natneigh_core
 
 
 # ---------------------------------------------------------------------------
@@ -71,6 +72,7 @@ MAX_CELLS = 50000000
 
 METHOD_MINCURV = 0
 METHOD_NATNEIGH = 1
+METHOD_LOCALPLANE = 2
 
 
 class MinCurvatureAlgorithm(QgsProcessingAlgorithm):
@@ -84,6 +86,7 @@ class MinCurvatureAlgorithm(QgsProcessingAlgorithm):
     MAX_ITERATIONS = 'MAX_ITERATIONS'
     TOLERANCE = 'TOLERANCE'
     RELAXATION = 'RELAXATION'
+    NEIGHBORS = 'NEIGHBORS'
     OUTPUT = 'OUTPUT'
 
     # -- boilerplate --------------------------------------------------------
@@ -98,7 +101,7 @@ class MinCurvatureAlgorithm(QgsProcessingAlgorithm):
         return 'minimumcurvature'
 
     def displayName(self):  # noqa: N802
-        return self.tr('Surface interpolation (minimum curvature / natural neighbor)')
+        return self.tr('Surface interpolation (minimum curvature / natural neighbor / local plane fit)')
 
     def group(self):
         return self.tr('Interpolation')
@@ -110,9 +113,9 @@ class MinCurvatureAlgorithm(QgsProcessingAlgorithm):
         return QIcon(os.path.join(os.path.dirname(__file__), 'icon.svg'))
 
     def shortDescription(self):  # noqa: N802
-        return self.tr('Interpolates point data to a raster using either '
-                       'minimum curvature or natural neighbor (Sibson) '
-                       'interpolation.')
+        return self.tr('Interpolates point data to a raster using '
+                       'minimum curvature, natural neighbor (Sibson) or '
+                       'local plane fit interpolation.')
 
     def shortHelpString(self):  # noqa: N802
         return self.tr(
@@ -135,13 +138,19 @@ class MinCurvatureAlgorithm(QgsProcessingAlgorithm):
             'undershoots the data, is smooth between points and reproduces '
             'linear surfaces exactly. It is only defined inside the convex '
             'hull of the points; cells outside it are set to NoData.</p>'
+            '<p><b>Local plane fit</b> - moving least squares: each cell gets '
+            'the value of a sloping plane fitted to its nearest points, '
+            'with the closest points counting most. It is fast and gives every cell of the extent a value. '
+            'The surface passes very close to the points, but not exactly '
+            'through them. Values can go beyond the nearest points by at '
+            'most half their range.</p>'
             '<h3>Parameters</h3>'
             '<p><b>Input points</b> - point layer to interpolate.</p>'
             '<p><b>Z value attribute</b> - numeric field holding the values. '
             'If left empty, the Z coordinates of the (3D) point geometries '
             'are used.</p>'
-            '<p><b>Interpolation method</b> - minimum curvature or natural '
-            'neighbor.</p>'
+            '<p><b>Interpolation method</b> - minimum curvature, natural '
+            'neighbor or local plane fit.</p>'
             '<p><b>Tension</b> - <i>minimum curvature only.</i> 0 gives pure '
             'minimum curvature (smoothest, but may overshoot); 1 gives a '
             'Laplace/membrane surface (no overshoots, but cusps at the data '
@@ -152,7 +161,10 @@ class MinCurvatureAlgorithm(QgsProcessingAlgorithm):
             '<p><b>Output raster size</b> - pixel size in layer units. 0 '
             'selects a size that gives about 250 cells along the longer '
             'side of the extent.</p>'
-            '<h3>Advanced parameters (minimum curvature only)</h3>'
+            '<h3>Advanced parameters</h3>'
+            '<p><b>Number of nearest points</b> - <i>local plane fit only.</i> '
+            'More points give a smoother surface.</p>'
+            '<p>The others are for <i>minimum curvature only</i>:</p>'
             '<p><b>Maximum iterations</b> - iteration limit per grid level.</p>'
             '<p><b>Convergence limit</b> - iteration stops when the largest '
             'change of any cell in one iteration falls below this fraction '
@@ -162,9 +174,9 @@ class MinCurvatureAlgorithm(QgsProcessingAlgorithm):
             'does not settle.</p>'
             '<h3>Notes</h3>'
             '<p>Points falling in the same output cell (minimum curvature) '
-            'or at identical coordinates (natural neighbor) are averaged. '
-            'Minimum curvature ignores points outside the extent; natural '
-            'neighbor uses all points, because neighbors outside the extent '
+            'or at identical coordinates (the other methods) are averaged. '
+            'Minimum curvature ignores points outside the extent; the other '
+            'methods use all points, because neighbors outside the extent '
             'influence cells near its edge.</p>')
 
     # -- parameters ---------------------------------------------------------
@@ -181,7 +193,8 @@ class MinCurvatureAlgorithm(QgsProcessingAlgorithm):
 
         self.addParameter(QgsProcessingParameterEnum(
             self.METHOD, self.tr('Interpolation method'),
-            options=[self.tr('Minimum curvature'), self.tr('Natural neighbor (Sibson)')],
+            options=[self.tr('Minimum curvature'), self.tr('Natural neighbor (Sibson)'),
+                     self.tr('Local plane fit (moving least squares)')],
             allowMultiple=False, defaultValue=METHOD_MINCURV))
 
         self.addParameter(QgsProcessingParameterNumber(
@@ -213,7 +226,10 @@ class MinCurvatureAlgorithm(QgsProcessingAlgorithm):
         omega = QgsProcessingParameterNumber(
             self.RELAXATION, self.tr('Relaxation factor (minimum curvature only)'),
             type=_NUM_DOUBLE, defaultValue=1.4, minValue=1.0, maxValue=1.95)
-        for p in (iters, tol, omega):
+        near = QgsProcessingParameterNumber(
+            self.NEIGHBORS, self.tr('Number of nearest points (local plane fit only)'),
+            type=_NUM_INTEGER, defaultValue=12, minValue=6, maxValue=200)
+        for p in (iters, tol, omega, near):
             p.setFlags(p.flags() | _FLAG_ADVANCED)
             self.addParameter(p)
 
@@ -251,6 +267,7 @@ class MinCurvatureAlgorithm(QgsProcessingAlgorithm):
         max_iter = self.parameterAsInt(parameters, self.MAX_ITERATIONS, context)
         tol = self.parameterAsDouble(parameters, self.TOLERANCE, context)
         omega = self.parameterAsDouble(parameters, self.RELAXATION, context)
+        neighbors = self.parameterAsInt(parameters, self.NEIGHBORS, context)
         output = self.parameterAsOutputLayer(parameters, self.OUTPUT, context)
         crs = source.sourceCrs()
 
@@ -287,8 +304,8 @@ class MinCurvatureAlgorithm(QgsProcessingAlgorithm):
             ncols, nrows, cell))
 
         # ---- read the points ---------------------------------------------------
-        # Minimum curvature only uses points inside the grid.  Natural neighbor
-        # needs every point: neighbours outside the grid shape the cells near
+        # Minimum curvature only uses points inside the grid.  The other methods
+        # need every point: neighbours outside the grid shape the cells near
         # its edge, and dropping them would shrink the convex hull.
         request = QgsFeatureRequest()
         if method == METHOD_MINCURV:
@@ -306,10 +323,13 @@ class MinCurvatureAlgorithm(QgsProcessingAlgorithm):
         try:
             if method == METHOD_NATNEIGH:
                 grid = self._natural_neighbor(xs, ys, zs, xmin, ymax, cell, nrows, ncols, feedback)
+            elif method == METHOD_LOCALPLANE:
+                grid = self._local_plane(xs, ys, zs, xmin, ymax, cell, nrows, ncols,
+                                         neighbors, feedback)
             else:
                 grid = self._minimum_curvature(xs, ys, zs, xmin, ymax, cell, nrows, ncols,
                                                tension, max_iter, tol, omega, feedback)
-        except (mincurv_core.Canceled, natneigh_core.Canceled):
+        except (mincurv_core.Canceled, natneigh_core.Canceled, localplane_core.Canceled):
             return {}
         except ValueError as exc:
             raise QgsProcessingException(str(exc))
@@ -393,6 +413,19 @@ class MinCurvatureAlgorithm(QgsProcessingAlgorithm):
 
         return natneigh_core.natural_neighbor_grid(
             px, py, pz, tris, xmin, ymax, cell, nrows, ncols,
+            progress=progress, log=feedback.pushInfo, cancelled=feedback.isCanceled)
+
+    def _local_plane(self, xs, ys, zs, xmin, ymax, cell, nrows, ncols, neighbors, feedback):
+        px, py, pz = natneigh_core.dedupe_points(xs, ys, zs)
+        feedback.pushInfo(self.tr('Local plane fit: {} distinct point(s)').format(px.size))
+        if px.size < 3:
+            raise ValueError(self.tr('At least 3 points at distinct locations are required.'))
+
+        def progress(fraction):
+            feedback.setProgress(10.0 + 85.0 * fraction)
+
+        return localplane_core.local_plane_grid(
+            px, py, pz, xmin, ymax, cell, nrows, ncols, neighbors=neighbors,
             progress=progress, log=feedback.pushInfo, cancelled=feedback.isCanceled)
 
     def _triangulate(self, px, py, feedback):

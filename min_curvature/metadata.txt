@@ -1,21 +1,22 @@
 [general]
-name=Surface Interpolation (Minimum Curvature / Natural Neighbor)
+name=Surface Interpolation (Minimum Curvature / Natural Neighbor / Local Plane Fit)
 qgisMinimumVersion=3.16
-description=Minimum curvature (biharmonic spline with tension) or natural neighbor (Sibson) interpolation of point data, as a Processing algorithm.
-version=1.2.0
+description=Minimum curvature (biharmonic spline with tension), natural neighbor (Sibson) or local plane fit interpolation of point data, as a Processing algorithm.
+version=1.3.0
 author=Richard Cooke
 email=raccooke@gmail.com
-about=Adds a "Surface interpolation" algorithm to the Processing Toolbox (Surface interpolation > Interpolation). Choose between minimum curvature gridding (with optional tension) and natural neighbor (Sibson) interpolation, using a dialog modelled on the native IDW interpolation algorithm. Both methods are vectorised numpy implementations; no extra Python packages are required (scipy is used for the Delaunay triangulation when present, otherwise the GEOS triangulation built into QGIS).
+about=Adds a "Surface interpolation" algorithm to the Processing Toolbox (Surface interpolation > Interpolation). Choose between minimum curvature gridding (with optional tension), natural neighbor (Sibson) and local plane fit (moving least squares) interpolation, using a dialog modelled on the native IDW interpolation algorithm. All methods are vectorised numpy implementations; no extra Python packages are required (scipy is used for the Delaunay triangulation when present, otherwise the GEOS triangulation built into QGIS; it also speeds up local plane fit).
 tracker=https://github.com/Bhudus/QGIS_Tools/issues
 repository=https://github.com/Bhudus/QGIS_Tools
 homepage=https://bhudus.github.io/QGIS_Tools/
-tags=interpolation, raster, processing, minimum curvature, natural neighbor, sibson, surface, gridding, spline
+tags=interpolation, raster, processing, minimum curvature, natural neighbor, sibson, local plane fit, moving least squares, surface, gridding, spline
 category=Analysis
 icon=icon.svg
 experimental=False
 deprecated=False
 hasProcessingProvider=yes
-changelog=1.2.0 - New Raster → Tile Drainage menu item that opens the Processing dialog. Fixed "provider has been deleted" error when unloading or reinstalling.
+changelog=1.3.0 - Added local plane fit (moving least squares) interpolation
+ 1.2.0 - New Raster → Tile Drainage menu item that opens the Processing dialog. Fixed "provider has been deleted" error when unloading or reinstalling.
  1.1.1 - Fixed minimum curvature diverging (values of 1e18 and more) on regular lattices / dense data on coarse grid levels
  1.1.0 - Added natural neighbor (Sibson) interpolation and an interpolation method selector
  1.0.0 - Initial release (minimum curvature)
