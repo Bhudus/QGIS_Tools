@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Tools by Richard Cooke for land and water work in Sierra Leone: QGIS plugins and an Excel workbook.">
+<meta name="description" content="Tools by Richard Cooke for land and water work in Sierra Leone: QGIS plugins, a phone page and an Excel workbook.">
 <title>Sierra Leone · Richard Cooke</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -169,6 +169,7 @@
 <nav class="menubar">
   <div class="wrap">
     <a href="#tools">Tools</a>
+    <a href="#phone">Phone pages</a>
     <a href="#spreadsheets">Spreadsheets</a>
     <a href="#install">Install in QGIS</a>
     <a href="#contact">Contact</a>
@@ -181,9 +182,10 @@
   <div class="intro">
     <div class="wrap">
       <h1>Land and water tools for Sierra Leone</h1>
-      <p>QGIS plugins for surveying, leveling and draining farmland, and an Excel workbook that rates how productive land is for 22 crops.</p>
+      <p>QGIS plugins for surveying, leveling and draining farmland, a phone page for sizing rainwater tanks, and an Excel workbook that rates how productive land is for 22 crops.</p>
       <div class="btns">
         <a class="btn btn-primary" href="#tools">Browse the tools</a>
+        <a class="btn btn-ghost" href="#phone">Phone pages</a>
         <a class="btn btn-ghost" href="#spreadsheets">Land Productivity Index</a>
         <a class="btn btn-ghost" href="https://github.com/Bhudus/QGIS_Tools">View on GitHub</a>
       </div>
@@ -207,6 +209,20 @@
         <div class="card" id="min_curvature">
           <div class="card-head"><span class="tag">Plugin · v1.3.0</span><h3><a class="card-link" href="https://github.com/Bhudus/QGIS_Tools/tree/main/min_curvature">Surface Interpolation</a></h3></div>
           <div class="card-body"><p>Builds an elevation surface (DEM) from survey points, such as RTK/GNSS shots, where satellite elevation data are too coarse for leveling and drainage design. Takes any point layer with an elevation field, or 3D points, and grids it at the cell size you set as a GeoTIFF. Natural neighbor honors every survey shot exactly and leaves ground outside the surveyed area blank; minimum curvature gives a smooth surface over the whole extent; local plane fit is a quick method that suits gently sloping land.</p><div class="links"><a class="go" href="https://github.com/Bhudus/QGIS_Tools/releases/download/min_curvature-v1.3.0/min_curvature.zip" download>Download zip file</a></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="phone" style="padding-top:0">
+    <div class="wrap">
+      <h2>Phone pages</h2>
+      <p class="lede">For use in the field, on a phone or a computer. Open the page once with a signal and wait for “Saved on this phone”. After that it opens without one. To keep it handy, choose <strong>Add to Home screen</strong> in the browser's menu.</p>
+
+      <div class="grid">
+        <div class="card" id="roof_tank">
+          <div class="card-head"><span class="tag">Phone page · test version</span><h3><a class="card-link" href="calculators/roof_tank/">Roof Tank and Rainfall</a></h3></div>
+          <div class="card-body"><p>Sizes a rainwater tank for a home, school or clinic. Pick the district and enter the roof, the people, their daily water use and the tank: it shows when the tank runs dry, how many days a year it has water, and the size that would last all year, for a dry or an average year. Also shows monthly rainfall and when the rains usually start. Rainfall comes from published gauge averages for Freetown and Bo and is estimated for the other districts, or type in your own gauge averages.</p><div class="links"><a class="go" href="calculators/roof_tank/">Open the page</a><a class="go" href="https://github.com/Bhudus/QGIS_Tools/tree/main/calculators/roof_tank">Code on GitHub</a></div></div>
         </div>
       </div>
     </div>
@@ -254,7 +270,7 @@
 <footer class="local">
   <div class="wrap">
     <p class="name">Sierra Leone</p>
-    <p>Free QGIS plugins and an Excel workbook for land and water work in Sierra Leone.</p>
+    <p>Free QGIS plugins, a phone page and an Excel workbook for land and water work in Sierra Leone.</p>
     <p><a href="https://github.com/Bhudus/QGIS_Tools">github.com/Bhudus/QGIS_Tools</a></p>
   </div>
 </footer>

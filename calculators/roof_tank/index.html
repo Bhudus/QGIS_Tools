@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Roof tank and rainfall</title>
+<meta name="description" content="Rainwater tank size and rainfall for Sierra Leone, by district. Works without a signal once it has been opened.">
+<meta name="theme-color" content="#0d4f7c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1c28);--ink:light-dark(#14242f,#eaf3f8);--soft:light-dark(#4a5b66,#a9bdc9);--line:light-dark(#c4d0d7,#34505f);--field:light-dark(#fff,#142b3a);--rain:#0d4f7c;--water:#38b6e8;--roof:#b8452b;--mango:#ffc32b;--dry:light-dark(#f7dfb4,#4d3b1b);--link:light-dark(#0d4f7c,#8fd3f3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.1;margin:0;letter-spacing:-.01em}h1{font-size:clamp(30px,7vw,44px)}h2{font-size:clamp(24px,5vw,32px)}
+p{margin:8px 0 0;max-width:66ch}a{color:var(--link)}
+.band{padding:clamp(24px,4vw,48px) max(16px,calc((100vw - 1080px)/2))}
+label,legend{font-weight:650;display:block;padding:0}
+small{display:block;color:var(--soft);font-size:14px;font-weight:400}
+input,select,button,summary{font:inherit;min-height:46px}
+input[type=number],select{width:100%;font-size:18px;padding:8px 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)}
+button{border:0;border-radius:6px;padding:8px 18px;background:var(--mango);color:#14242f;font-weight:700;cursor:pointer}
+:focus-visible{outline:3px solid var(--mango);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+header{background:var(--rain);color:#fff}
+header .draft{font-size:14px;color:#cfe6f4;margin:0 0 6px}
+.top{display:grid;gap:20px 40px;align-items:end}
+#pic{width:100%;height:auto;display:block}
+#say{font-size:20px;font-weight:650;margin-top:12px;color:#fff}
+#mon{width:100%;accent-color:var(--mango)}
+.mon{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;margin-top:4px}
+#mlab{min-width:6.5em;font-weight:700}
+@media(min-width:760px){.top{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
+</style>
+<header class="band"><div class="top">
+<div><p class="draft">Test version. Sierra Leone, metric units.</p>
+<h1>Will the tank last the dry season?</h1>
+<p id="say" aria-live="polite"></p><p class="draft" id="off" role="status" style="margin:10px 0 0"></p></div>
+<div><svg id="pic" viewBox="0 0 480 250" role="img" aria-label="House with a gutter filling a water tank"></svg>
+<div class="mon"><label for="mon" id="mlab">March</label><input id="mon" type="range" min="0" max="11" value="2"></div></div>
+</div></header>
+
+<style>
+form{display:grid;gap:18px 24px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(min-width:760px){form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#warn{background:var(--dry);padding:10px 14px;border-radius:6px;margin:0}
+fieldset{border:0;padding:0;margin:0}
+.pick{display:flex;gap:10px;align-items:flex-start;font-weight:400;padding:8px 0;cursor:pointer}
+.pick input{width:22px;height:22px;min-height:0;margin:2px 0 0;flex:none;accent-color:var(--roof)}
+</style>
+<main><section class="band"><h2>Your building</h2>
+<form id="f" style="margin-top:18px">
+<div><label for="dist">District</label><select id="dist"></select><small id="dnote"></small></div>
+<div><label for="roof">Roof</label><select id="roof"><option value="0.85">Metal sheets</option><option value="0.75">Tiles or concrete</option><option value="0.2">Thatch</option></select><small>Share of the rain that reaches the tank: <span id="cshow"></span></small></div>
+<div><span class="two"><span><label for="len">Length (m)</label><input id="len" type="number" inputmode="decimal" min="0" step="any"></span><span><label for="wid">Width (m)</label><input id="wid" type="number" inputmode="decimal" min="0" step="any"></span></span><small>Measure on the ground, under the roof edges. Count only the part that has gutters.</small></div>
+<div><span class="two"><span><label for="ppl">People</label><input id="ppl" type="number" inputmode="numeric" min="0" step="1"></span><span><label for="lit">Litres each, per day</label><input id="lit" type="number" inputmode="decimal" min="0" step="any"></span></span>
+<label for="use" style="margin-top:10px">Used for</label><select id="use"><option value="7">Home: drinking and cooking (7)</option><option value="20">Home: all basic needs (20)</option><option value="3">School: drinking and handwashing, per pupil (3)</option><option value="5">Clinic: per outpatient (5)</option><option value="">Other: type the litres</option></select></div>
+<div><label for="tank">Tank size (litres)</label><input id="tank" type="number" inputmode="numeric" min="0" step="any"><small>Total, if there is more than one tank.</small></div>
+<fieldset><legend>Plan for</legend>
+<label class="pick"><input type="radio" name="yr" id="yrd" value="dry"><span>A dry year<small>20% less rain, and none counted from 1 December until the rains usually start</small></span></label>
+<label class="pick"><input type="radio" name="yr" id="yra" value="avg"><span>An average year</span></label></fieldset>
+</form><p id="warn" hidden style="margin-top:18px"></p></section>
+
+<style>
+.ans{background:light-dark(#fff3d6,#2d2714)}
+.big{font-size:clamp(38px,11vw,64px);font-weight:800;line-height:1;margin:6px 0 0;letter-spacing:-.02em}
+.cols{display:grid;gap:28px 40px;margin-top:4px}
+@media(min-width:760px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+svg text{font:14px system-ui,sans-serif;fill:var(--ink)}
+#yr,#rain{width:100%;height:230px;display:block;margin-top:14px}
+</style>
+<section class="band ans"><div class="cols">
+<div><h2>Tank to last all year</h2><p class="big" id="need"></p><p id="needt"></p></div>
+<div><h2>With your tank</h2><p class="big" id="days"></p><p id="dayst"></p></div></div>
+<h2 style="margin-top:36px">Water in your tank through the year</h2><p id="yrt"></p>
+<svg id="yr" role="img" aria-label="Water stored in the tank, by day of the year"></svg>
+<p style="margin-top:18px"><button type="button" id="copy">Copy the result</button> <span id="cp" role="status"></span></p></section>
+
+<style>
+details{margin-top:16px;border-top:1.5px solid var(--line)}summary{font-weight:650;cursor:pointer;display:flex;align-items:center}summary::before{content:"+";font-size:24px;width:26px}details[open] summary::before{content:"–"}
+.gm{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px;margin:12px 0}
+</style>
+<section class="band"><h2 id="rh">Rainfall</h2><p id="rt"></p>
+<svg id="rain" role="img" aria-label="Average rainfall in each month"></svg>
+<details><summary>Use my own rain gauge</summary><p>Type the average for each month in mm. All 12 months are needed.</p><div class="gm" id="gm"></div><button type="button" id="clr">Clear and use the district</button></details>
+<details><summary>Keep the water clean</summary><ul><li>Throw away the first water of each storm, and the first storms after the dry season. It washes dust and droppings off the roof.</li><li>Cover the tank and screen every opening, so mosquitoes and animals stay out.</li><li>Take water from a tap, not with a bucket.</li><li>Treat water before drinking: boil it, or use chlorine or a filter.</li><li>Do not drink water from a thatch roof.</li><li>A full 5,000 litre tank weighs over 5 tonnes. Stand it on a firm, level base.</li></ul></details>
+<details><summary>How this is worked out, and where the numbers come from</summary>
+<p>The page follows the tank day by day: rain on the roof goes in, daily use comes out, and anything above the tank size overflows. Each month's rain is spread evenly over its days, so short dry spells in the rainy season do not show. That is why the suggested size is never less than 7 days of use.</p>
+<p><b>Rainfall.</b> Western Area: <a href="https://worldweather.wmo.int/en/city.html?cityId=246">Freetown gauge averages, 1961–1990</a>, from the World Meteorological Organization. Bo: <a href="https://bluegreenatlas.com/climate/sierra_leone_climate.html">gauge averages credited to NOAA</a>. Other districts are estimates: the yearly total for the district, from <a href="https://www.mdpi.com/2225-1154/7/12/144">Wadsworth, Jalloh and Lebbie (2019), Njala University</a>, shared over the months in the <a href="https://crudata.uea.ac.uk/~timo/climgen/national/web/SierraLeone/obs_pre.htm">national pattern for 1961–1990</a>. The usual start of the rains is also from the Njala study. A local gauge is always better.</p>
+<p><b>Roof and water use.</b> 0.85 for hard roofs, and 7 and 20 litres a day for homes, follow <a href="https://assets.publishing.service.gov.uk/media/57a08bdbed915d622c000f47/TP49Roofwater_07.pdf">Roofwater Harvesting</a> (Thomas and Martinson, 2007). The school and clinic amounts are commonly used minimums. The tile and thatch shares, the dry-year rule and the 7 days are planning assumptions.</p>
+<p><b>Limits.</b> This is a first estimate for homes, schools and clinics. It does not design the gutters, the tank or its base. For large tanks, ask an engineer.</p></details>
+<p style="margin-top:28px;font-size:15px"><a href="../../sierra_leone.html">Sierra Leone tools</a> by Richard Cooke. Found a problem? <a href="https://github.com/Bhudus/QGIS_Tools/issues">Report it on GitHub</a>.</p></section></main>
+
+<script>
+{
+const $=i=>document.getElementById(i),M=['January','February','March','April','May','June','July','August','September','October','November','December'],DM=[31,28,31,30,31,30,31,31,30,31,30,31];
+// national pattern, mm (CRU 1961-1990); districts: yearly median mm, usual first day of the rains
+const NAT=[6.1,16.1,36.5,95.7,216.1,323.6,475.1,528.1,416.8,279.3,96.7,21],NS=NAT.reduce((a,b)=>a+b);
+const D={'Bo':[2574,111,[5.8,15.8,41.6,114.2,254.7,328.5,429.3,488.9,428.2,338.4,148.9,22.3]],'Bombali':[2511,117],'Bonthe':[3232,116],'Kailahun':[2338,86],'Kambia':[2755,124],'Kenema':[2540,97],'Koinadugu':[1987,118],'Kono':[2288,89],'Moyamba':[2766,117],'Port Loko':[2788,119],'Pujehun':[3129,106],'Tonkolili':[2896,109],'Western Area':[3471,118,[3,4,13,47,177,323,734,791,484,266,88,16]]};
+const ALSO={'Koinadugu':'Use this for Falaba too.','Bombali':'For Karene, use Bombali or Port Loko.','Port Loko':'For Karene, use Bombali or Port Loko.','Western Area':'Freetown gauge. Hill areas get more.'};
+const START={dist:'Bo',roof:'0.85',len:'10',wid:'7',ppl:'6',lit:'20',use:'20',tank:'5000',yr:'dry',mon:'2',g:Array(12).fill('')},KEY='sl-roof-tank';
+let S;
+$('dist').innerHTML=Object.keys(D).map(d=>`<option>${d}</option>`).join('');
+$('gm').innerHTML=M.map((m,i)=>`<div><label for="g${i}">${m.slice(0,3)}</label><input id="g${i}" type="number" inputmode="decimal" min="0" step="any"></div>`).join('');
+const n=v=>{v=parseFloat(v);return v>0&&isFinite(v)?v:0},f=x=>Math.round(x).toLocaleString('en-GB'),own=()=>S.g.every(x=>x!==''&&parseFloat(x)>=0);
+const months=()=>own()?S.g.map(Number):D[S.dist][2]||NAT.map(x=>x/NS*D[S.dist][0]);
+const dayName=d=>{let m=0;while(d>=DM[m]){d-=DM[m];m++}return d+1+' '+M[m]};
+function daily(R,dry,start){const r=[];R.forEach((x,m)=>{for(let i=0;i<DM[m];i++)r.push(x/DM[m])});return dry?r.map((x,d)=>d>=334||d<start-1?0:x*.8):r}
+// last of three years, so the result does not depend on how full the tank starts
+function run(r,cap,use,a){let v=0,out;for(let y=0;y<3;y++){out={lev:[],ok:0,first:-1};const dryDays=[];for(let d=0;d<365;d++){v=Math.min(cap,v+r[d]*a);const got=v>=use-1e-6;v=Math.max(0,v-use);if(got)out.ok++;out.lev.push(v);dryDays.push(!got)}out.bad=dryDays}return out}
+function solve(r,use,a){const sup=r.reduce((x,y)=>x+y)*a;if(sup<use*365)return null;let lo=0,hi=use*366;for(let i=0;i<40;i++){const c=(lo+hi)/2;run(r,c,use,a).ok==365?hi=c:lo=c}return Math.max(hi,7*use)}
+function best(r,cap,a){let lo=0,hi=cap;for(let i=0;i<40;i++){const u=(lo+hi)/2;run(r,cap,u,a).ok==365?lo=u:hi=u}return lo}
+const nice=x=>{const s=x<=10000?500:x<=50000?1000:5000;return Math.ceil(x/s-1e-6)*s};
+function put(){for(const k of['dist','roof','len','wid','ppl','lit','use','tank','mon'])$(k).value=S[k];$('yrd').checked=S.yr=='dry';$('yra').checked=S.yr!='dry';S.g.forEach((x,i)=>$('g'+i).value=x)}
+let text='';
+function draw(){
+ const R=months(),dry=S.yr=='dry',st=D[S.dist][1],c=n(S.roof),area=n(S.len)*n(S.wid),a=area*c,use=n(S.ppl)*n(S.lit),cap=n(S.tank),r=daily(R,dry,st),mo=+S.mon,yr=R.reduce((x,y)=>x+y);
+ const ok=area&&use&&cap,o=run(r,cap,use,a),need=ok?solve(r,use,a):null,who=n(S.ppl)==1?'1 person':f(n(S.ppl))+' people';
+ $('cshow').textContent=c;$('dnote').textContent=own()?'Using your own rain gauge below.':ALSO[S.dist]||'';
+ $('mlab').textContent=M[mo];
+ const w=[];if(S.roof=='0.2')w.push('Water from a thatch roof is dirty. Do not drink it.');if(!ok)w.push('Fill in the roof, people, litres and tank size with numbers above zero.');
+ $('warn').hidden=!w.length;$('warn').textContent=w.join(' ');
+ // answers
+ if(!ok){for(const i of['need','days'])$(i).textContent='–';for(const i of['needt','dayst','yrt','say'])$(i).textContent='';$('say').textContent='Fill in your building below.'}
+ else{
+  if(need){const N=nice(need);$('need').textContent=f(N)+' litres';$('needt').textContent=`For ${who} at ${S.lit} litres a day. That is ${Math.round(N/use)} days of use.`}
+  else{const na=use*365/(r.reduce((x,y)=>x+y)*c);$('need').textContent='Roof too small';$('needt').textContent=`No tank can last all year. This use needs at least ${f(Math.ceil(na))} m² of roof with gutters, and you have ${f(area)} m². Use less water, or add roof.`}
+  const b=best(r,cap,a)/n(S.ppl);$('days').textContent=o.ok+' days a year';
+  $('dayst').textContent=o.ok==365?`Your ${f(cap)} litres can last all year. It could give up to ${b<10?b.toFixed(1):f(Math.floor(b))} litres each, every day.`:`Another source is needed for ${365-o.ok} days. To last all year, use no more than ${b<10?(Math.floor(b*10)/10).toFixed(1):f(Math.floor(b))} litres each per day.`;
+  // main empty spell
+  let first=-1,len=0;for(let d=0;d<365;d++)if(o.bad[d]&&!o.bad[(d+364)%365]){let k=0;while(k<365&&o.bad[(d+k)%365])k++;if(k>len){len=k;first=d}}
+  if(first<0&&o.ok==0)first=0;
+  $('say').textContent=o.ok==365?`Yes. ${f(cap)} litres lasts ${who} all year.`:o.ok==0?`No. This roof and tank cannot supply ${who} at ${S.lit} litres a day.`:`No. ${f(cap)} litres for ${who} runs dry around ${dayName(first)}.`;
+  $('yrt').textContent=o.ok==365?'It never runs dry.':o.ok==0?'It never holds a full day of use.':`Empty from about ${dayName(first)} to ${dayName((first+len-1)%365)}.`;
+  text=`Roof tank estimate (test version), ${own()?'own rain gauge':S.dist}, ${dry?'dry':'average'} year\nRoof ${f(area)} m², ${who}, ${S.lit} litres each per day\nTank to last all year: ${need?f(nice(need))+' litres':'not possible, roof too small'}\nWith ${f(cap)} litres: water on ${o.ok} days a year${o.ok<365&&o.ok?', runs dry around '+dayName(first):''}`;
+ }
+ // picture: level on the middle day of the month
+ const md=DM.slice(0,mo).reduce((x,y)=>x+y,0)+14,L=ok?o.lev[md]/cap:0,rain=r[md],tw=118,th=132,ty=92,h=th*L;
+ const drops=Array.from({length:Math.min(46,Math.round(rain*3))},(_,i)=>`<path d="M${(i*97)%470+8} ${(i*53)%72+4}l-4 13" stroke="#8fd3f3" stroke-width="2.5" stroke-linecap="round"/>`).join('');
+ $('pic').innerHTML=`<rect y="224" width="480" height="26" fill="${rain>1?'#4f6b35':'#a9793f'}"/>${rain>.3?drops:'<circle cx="430" cy="38" r="24" fill="#ffc32b"/>'}
+<rect x="42" y="120" width="224" height="104" fill="#f1dfc0"/><path d="M206 120h60v104h-60z" fill="#dcc49b"/><rect x="82" y="150" width="42" height="36" fill="#0b3a5b"/><path d="M103 150v36M82 168h42" stroke="#f1dfc0" stroke-width="3"/><rect x="152" y="150" width="38" height="74" fill="#7a2f1c"/>
+<path d="M16 122 62 62h184l46 60z" fill="#b8452b"/><path d="M246 62l46 60h-50l-26-60z" fill="#96351f"/><path d="${Array.from({length:12},(_,i)=>`M${70+i*15} 62L${30+i*22} 122`).join('')}" stroke="#d9694c" stroke-width="1.5"/>
+<path d="M14 122h282v9H14z" fill="#e8eef1"/><path d="M291 130v-2l0 6q0 10 12 10h48q10 0 10-10V84" fill="none"/><path d="M290 131v8q0 8 10 8h22" fill="none" stroke="#e8eef1" stroke-width="7"/>
+<rect x="320" y="${ty}" width="${tw}" height="${th}" rx="10" fill="#0a3550" stroke="#cfe6f4" stroke-width="3"/><clipPath id="k"><rect x="322" y="${ty+2}" width="${tw-4}" height="${th-4}" rx="8"/></clipPath><rect clip-path="url(#k)" x="320" y="${ty+th-h}" width="${tw}" height="${h}" fill="#38b6e8"/><rect x="356" y="${ty-10}" width="46" height="11" rx="3" fill="#cfe6f4"/><path d="M438 208h13v8" fill="none" stroke="#ffc32b" stroke-width="6"/>
+<text x="379" y="${ty+th/2+2}" text-anchor="middle" style="font:800 26px system-ui,sans-serif;fill:#fff;paint-order:stroke;stroke:#0a3550;stroke-width:5px">${ok?Math.round(L*100)+'%':''}</text><text x="379" y="${ty+th/2+22}" text-anchor="middle" style="font:600 14px system-ui,sans-serif;fill:#fff;paint-order:stroke;stroke:#0a3550;stroke-width:4px">${ok?f(o.lev[md])+' L':''}</text>`;
+ // tank through the year
+ let W=$('yr').clientWidth||600;const H=230,x0=2,y0=26,y1=200,X=d=>x0+d/365*(W-4),Y=v=>y1-(cap?v/cap:0)*(y1-y0),short=W<560;
+ let s=`<line x1="0" x2="${W}" y1="${y0}" y2="${y0}" stroke="var(--soft)" stroke-dasharray="4 4"/><text x="2" y="18">Full: ${f(cap)} litres</text>`;
+ if(ok){let d0=-1;for(let d=0;d<=365;d++){const b=d<365&&o.bad[d];if(b&&d0<0)d0=d;if(!b&&d0>=0){s+=`<rect x="${X(d0)}" y="${y0}" width="${Math.max(2,X(d)-X(d0))}" height="${y1-y0}" fill="var(--roof)" opacity=".28"/>`;if(X(d)-X(d0)>52)s+=`<text x="${(X(d0)+X(d))/2}" y="${(y0+y1)/2}" text-anchor="middle" style="font-weight:700">Empty</text>`;d0=-1}}
+ s+=`<path d="M${X(0)} ${y1}${o.lev.map((v,d)=>`L${X(d+.5).toFixed(1)} ${Y(v).toFixed(1)}`).join('')}L${X(365)} ${y1}z" fill="var(--water)"/>`}
+ s+=`<line x1="0" x2="${W}" y1="${y1}" y2="${y1}" stroke="var(--ink)"/>`;let q=0;M.forEach((m,i)=>{s+=`<text x="${X(q+DM[i]/2)}" y="219" text-anchor="middle">${short?m[0]:m.slice(0,3)}</text>`;q+=DM[i]});$('yr').innerHTML=s;
+ // rainfall
+ W=$('rain').clientWidth||600;const mx=Math.max(...R,1),bw=(W-2)/12;
+ $('rh').textContent=own()?'Rainfall at your gauge':`Rainfall in ${S.dist}`;
+ $('rt').textContent=`About ${f(yr)} mm in an average year. The rains usually start around ${dayName(st-1)}.${own()||D[S.dist][2]?'':' Monthly amounts here are estimates.'}`;
+ $('rain').innerHTML=R.map((v,i)=>{const h=v/mx*165;return`<rect x="${i*bw+2}" y="${200-h}" width="${bw-4}" height="${h}" fill="var(--water)"/><text x="${(i+.5)*bw}" y="${194-h}" text-anchor="middle" style="font-size:${short?13:14}px">${Math.round(v)}</text><text x="${(i+.5)*bw}" y="219" text-anchor="middle">${short?M[i][0]:M[i].slice(0,3)}</text>`}).join('')+`<line x1="0" x2="${W}" y1="200" y2="200" stroke="var(--ink)"/>`;
+}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+addEventListener('input',e=>{const i=e.target.id;if(!i)return;
+ if(/^g\d+$/.test(i))S.g[+i.slice(1)]=e.target.value;else if(e.target.name=='yr')S.yr=e.target.value;else if(i in S)S[i]=e.target.value;
+ if(i=='use'&&S.use){S.lit=S.use;$('lit').value=S.lit}
+ if(i=='lit'){S.use=[...$('use').options].some(o=>o.value&&+o.value==+S.lit)?String(+S.lit):'';$('use').value=S.use}
+ save();draw()});
+$('f').addEventListener('submit',e=>e.preventDefault());
+$('clr').addEventListener('click',()=>{S.g=Array(12).fill('');put();save();draw()});
+$('copy').addEventListener('click',()=>{const done=m=>{$('cp').textContent=m;setTimeout(()=>$('cp').textContent='',2500)};if(!text)return done('Fill in your building first.');try{navigator.clipboard.writeText(text).then(()=>done('Copied. Paste it into a message.'),()=>done('Copying is blocked here.'))}catch(e){done('Copying is blocked here.')}});
+function start(){let o={};try{o=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}S={...START,...o};if(!D[S.dist])S.dist='Bo';if(!Array.isArray(S.g)||S.g.length!=12)S.g=Array(12).fill('');put();draw();const ro=new ResizeObserver(()=>draw());ro.observe($('yr'))}
+start();
+// keep a copy on the phone, so the page opens without a signal
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('off').textContent='Saved on this phone. It opens without a signal.'}).catch(()=>{});
+}
+</script></body></html>
