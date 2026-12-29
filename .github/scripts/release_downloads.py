@@ -7,9 +7,9 @@ every plugin and spreadsheet zip is attached to a release:
   asset <folder>.zip
 
 The version comes from the plugin's metadata.txt or, for spreadsheets, from the
-"v..." tag on its card in index.html. A new release is made only when a zip's
+"v..." tag on its card in index.html or sierra_leone.html. A new release is made only when a zip's
 contents change (its sha256 is kept in the release notes); a changed zip with an
-unchanged version gets -r2, -r3, ... Links to the zip in index.html and the
+unchanged version gets -r2, -r3, ... Links to the zip in those pages and the
 READMEs (raw/main/... or an older release) are rewritten to the newest release.
 
 Runs in GitHub Actions with GH_TOKEN, GITHUB_REPOSITORY and GITHUB_SHA set.
@@ -29,6 +29,7 @@ TOKEN = os.environ["GH_TOKEN"]
 SHA = os.environ.get("GITHUB_SHA", "")
 API = "https://api.github.com"
 SITE = f"https://github.com/{REPO}"
+PAGES = ["index.html", "sierra_leone.html"]     # pages with tool cards
 
 
 def api(method, url, data=None, headers=None, raw=None):
@@ -90,7 +91,7 @@ def sha256(path):
 
 
 def main():
-    index_html = open("index.html", encoding="utf-8").read() if os.path.exists("index.html") else ""
+    index_html = "\n".join(open(p, encoding="utf-8").read() for p in PAGES if os.path.exists(p))
     releases = all_releases()
     tags = {r["tag_name"] for r in releases}
     current = {}            # tool -> release download URL
@@ -121,7 +122,7 @@ def main():
         current[tool] = (path, f"{SITE}/releases/download/{rel['tag_name']}/{tool}.zip")
 
     # Point links at the newest release of each tool.
-    targets = ["index.html"] + [f for f in glob.glob("**/*.md", recursive=True) if not f.startswith(".github/")]
+    targets = PAGES + [f for f in glob.glob("**/*.md", recursive=True) if not f.startswith(".github/")]
     changed = []
     for fname in targets:
         if not os.path.exists(fname):
