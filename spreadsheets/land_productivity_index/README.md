@@ -1,7 +1,7 @@
 # Land Productivity Index
 
 **Workbook:** `Land_Productivity_Index.xlsm` · Version 1 ·
-[download zip](https://github.com/Bhudus/QGIS_Tools/raw/main/spreadsheets/land_productivity_index/land_productivity_index.zip)
+[download zip](https://github.com/Bhudus/QGIS_Tools/releases/download/land_productivity_index-v1/land_productivity_index.zip)
 
 Rates land in Sierra Leone for farming from its climate, landscape and soil, as an index
 from 0 to 100. One sheet rates land for arable farming in general; the other rates it for
