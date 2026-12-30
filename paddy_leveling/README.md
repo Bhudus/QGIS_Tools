@@ -1,4 +1,4 @@
-# Paddy Drainage and Leveling 0.5.1
+# Paddy Drainage and Leveling 0.6.0
 
 A QGIS plugin for laying out, leveling and draining rice plots in the lowlands of Sierra Leone. It works in metres, centimetres and cubic metres.
 
@@ -13,7 +13,7 @@ The tools appear under Plugins > Paddy Drainage and Leveling and in the Processi
 ## Steps
 
 1. **Turn survey points into a surface.** Choose local plane fit (default), natural neighbor or minimum curvature. Check the reported error, any "height jump" warning and the "Points to check" layer. To leave out wrong points, tick "Leave out points that disagree with their neighbors".
-2. **Add field canals at intervals**, if you want them. Choose drainage, irrigation, or the two in turn, and the distance between canals.
+2. **Add field canals at intervals**, if you want them. Choose drainage, irrigation, or the two in turn, and the distance between canals. If you have not drawn a main canal, tick "Create the main canal", and click the outlet or water source if you know it. Then walk the line, edit it, and give it as the main canal in a second run.
 3. **Lay out plots along the contour**, or digitize plots that already exist. Give it the canals from step 2, or lines you drew.
 4. **Level the plots and size the bunds.** The report lists soil, labor, bund size, drainage and irrigation reach for each plot. Use the same canals.
 5. **Make stakeout points**, 5 or 10 m apart.
@@ -43,6 +43,7 @@ Use a projected coordinate system such as UTM (EPSG:32628 or EPSG:32629). Satell
 - Size spillways, or model rainfall and flooding.
 - Check that a canal you drew yourself is deep enough. Canals from step 2 carry their own levels, so those are checked.
 - Lay out the supply canal along the edge that feeds alternating irrigation canals.
+- Follow side valleys when it creates a main drain, or check that the outlet and water source it picks exist. Draw those canals yourself.
 
 ## How it works
 
@@ -52,6 +53,7 @@ Use a projected coordinate system such as UTM (EPSG:32628 or EPSG:32629). Satell
 - **Points that disagree with their neighbors** differ from a plane through the 12 nearest points by more than about five times the usual difference. If you choose to leave them out, each one is checked again without the others, because a wrong point also makes the good points beside it look wrong. Only those that still disagree are left out. Shots on bunds, ditches and mounds can be left out too, so look at the "Points to check" layer.
 - **Disagreement between methods** is an optional map, in centimetres. Survey more points where it is high.
 - **Layout** cuts the lowland into contour bands, then into plots within the size limits.
+- **Created main canals.** A main drain follows the line that gathers the most ground on its way to the outlet, rounded off, and stops where less than 3% of the area is left above it. For irrigation, the lowest line parts the area into sides, and a supply canal follows the high edge of each side from its highest point. Field canals stop at the lowest line.
 - **Field canals** leave the main canal at right angles, or run straight downhill if there is none. Each drain bed is the shallowest one that keeps the least depth and always falls. Irrigation water levels fall away from the source.
 - **Leveling** gives each plot one level at which the soil dug equals the ratio times the fill plus the bund soil.
 - **Drainage** follows water from the canal back uphill, plot to plot, and lists the plots it cannot reach. **Irrigation** is followed the same way, down from the canals.

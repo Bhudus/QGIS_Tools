@@ -144,6 +144,32 @@ from qgis.PyQt.QtCore import QSize
 hyps(QgsProject.instance().mapLayersByName("Practice DEM")[0], D + "paddy_dem.tif")
 hyps(loaded("grid_survey", "DEM", CELL=1, **P3), g["DEM"]).save(OUT + "/surface.png")
 hyps(loaded("paddy_level", "DESIGN", DEM=g["DEM"], PLOTS=l["PLOTS"], DRAINS=DR, CELL=0.5), g["DEM"]).save(OUT + "/design.png")
+# Creating the main canal
+dm = QgsGeometry.unaryUnion([f.geometry() for f in feats(DR)]); area = feats(A)[0].geometry()
+for cell in (1, 10):
+    q = run("field_canals", "_made%d" % cell, DEM=g["DEM"], AREA=A, CREATE_MAIN=True, SPACING=30, CELL=cell)
+    cs = feats(q["CANALS"]); mn = [f for f in cs if f["purpose"] == "main drain"]; assert len(mn) == 1 and len(cs) > 8
+    v = [t for t in mn[0].geometry().vertices()]; off = [dm.distance(QgsGeometry.fromPointXY(QgsPointXY(t.x(), t.y()))) for t in v]
+    print("      created drain %.0f m, from the drawn one: middle %.1f m, most %.1f m" % (mn[0]["length_m"], np.median(off), max(off)))
+    assert np.median(off) < 5 and max(off) < 15 and mn[0]["length_m"] > 0.7 * dm.length() and v[0].z() > v[-1].z()
+    lo = QgsGeometry.fromPointXY(QgsPointXY(v[-1].x(), v[-1].y())); assert QgsGeometry(area.constGet().boundary()).distance(lo) < 1.5
+    n = run("field_canals", "_supply%d" % cell, DEM=g["DEM"], AREA=A, CREATE_MAIN=True, PURPOSE=1, SPACING=30, CELL=cell)
+    cs = feats(n["CANALS"]); sup = [f.geometry() for f in cs if f["purpose"] == "supply canal"]; fld = [f.geometry() for f in cs if f["purpose"] == "irrigation"]
+    assert 1 <= len(sup) <= 4 and all(dm.distance(k) > 15 for k in sup) and len(fld) >= 8
+    for i, a1 in enumerate(fld):
+        assert not any(a1.crosses(b1) for b1 in fld[i + 1:]) and a1.intersection(area).length() > 0.98 * a1.length()
+l3 = run("paddy_layout", "_made", DEM=g["DEM"], AREA=A, DRAINS=OUT + "/field_canals_made1_CANALS.gpkg")
+w3 = run("paddy_level", "_made", DEM=g["DEM"], PLOTS=l3["PLOTS"], DRAINS=OUT + "/field_canals_made1_CANALS.gpkg"); assert w3["NO_DRAIN"] == 0
+l4 = run("paddy_layout", "_supply", DEM=g["DEM"], AREA=A, DRAINS=OUT + "/field_canals_supply1_CANALS.gpkg")
+w4 = run("paddy_level", "_supply", DEM=g["DEM"], PLOTS=l4["PLOTS"], DRAINS=OUT + "/field_canals_supply1_CANALS.gpkg"); print("      plots without water:", w4["NO_WATER"], "of", l4["N_PLOTS"])
+# A clicked outlet, in another coordinate system; a drawn canal wins over a created one
+c0 = QgsCoordinateTransform(QgsCoordinateReferenceSystem("EPSG:32629"), QgsCoordinateReferenceSystem("EPSG:4326"), QgsProject.instance())
+box = area.boundingBox(); pt = QgsPointXY(box.xMaximum() - 5, box.center().y() + 10); ll = c0.transform(pt)
+q = run("field_canals", "_outlet", DEM=g["DEM"], AREA=A, CREATE_MAIN=True, SPACING=30, OUTLET="%.8f,%.8f [EPSG:4326]" % (ll.x(), ll.y()))
+e = [f for f in feats(q["CANALS"]) if f["purpose"] == "main drain"][0].geometry(); assert e.distance(QgsGeometry.fromPointXY(pt)) < 12
+q = run("field_canals", "_drawn", DEM=g["DEM"], AREA=A, MAIN=DR, CREATE_MAIN=True, SPACING=30); s0 = run("field_canals", "_drawn0", DEM=g["DEM"], AREA=A, MAIN=DR, SPACING=30)
+assert abs(q["DIG_M3"] - s0["DIG_M3"]) < 1e-6
+q = run("field_canals", "_madeboth", DEM=g["DEM"], AREA=A, CREATE_MAIN=True, PURPOSE=2, SPACING=30); assert {"main drain", "drain", "irrigation"} == {f["purpose"] for f in feats(q["CANALS"])}
 # Clear message for a DEM in degrees
 geo = processing.run("gdal:warpreproject", {"INPUT": D + "paddy_dem.tif", "TARGET_CRS": "EPSG:4326", "OUTPUT": OUT + "/geo.tif"})["OUTPUT"]
 try:

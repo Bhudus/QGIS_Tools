@@ -6,9 +6,11 @@ import numpy as np
 from qgis.core import (
     QgsFeature, QgsFeatureSink, QgsFields, QgsGeometry, QgsLineString,
     QgsPoint, QgsPointXY, QgsProcessing, QgsProcessingException,
-    QgsProcessingParameterEnum, QgsProcessingParameterFeatureSink,
+    QgsProcessingParameterBoolean, QgsProcessingParameterEnum,
+    QgsProcessingParameterFeatureSink,
     QgsProcessingParameterFeatureSource, QgsProcessingParameterFileDestination,
-    QgsProcessingParameterRasterLayer, QgsWkbTypes)
+    QgsProcessingParameterPoint, QgsProcessingParameterRasterLayer,
+    QgsWkbTypes)
 
 from ..core import canals as cn
 from ..core import engine
@@ -32,7 +34,17 @@ class FieldCanals(Alg):
         "canals leave it at right angles, on both sides. For drainage, or for "
         "both, draw the main drain along the lowest ground. For irrigation "
         "only, draw the main supply canal along the highest ground.\n\n"
-        "<b>Without one:</b> parallel canals run straight downhill.\n\n"
+        "<b>Create the main canal:</b> tick this if you have not drawn one. "
+        "For drainage, or for both, the tool puts one main drain along the "
+        "lowest ground, to the lowest point on the edge. For irrigation only, "
+        "it puts supply canals along the high edge on each side of the lowest "
+        "ground, and the field canals stop there. Click the "
+        "real outlet or water source if you know it. Treat the line as a "
+        "first sketch: walk it, edit it, then select it and run again with it "
+        "as the main canal (selected features only). "
+        "It does not follow side valleys.\n\n"
+        "<b>Without a main canal:</b> parallel canals run straight "
+        "downhill.\n\n"
         "<b>Drainage and irrigation in turn:</b> every second canal is an "
         "irrigation canal. It starts at the outer edge and stops short of the "
         "main drain. A supply canal along the edge must feed it.\n\nDrain beds "
@@ -52,6 +64,12 @@ class FieldCanals(Alg):
         self.addParameter(QgsProcessingParameterFeatureSource(
             "MAIN", "Main canal", [QgsProcessing.TypeVectorLine],
             optional=True))
+        self.addParameter(QgsProcessingParameterBoolean(
+            "CREATE_MAIN", "Create the main canal, if none is given above",
+            False))
+        self.addParameter(QgsProcessingParameterPoint(
+            "OUTLET", "Outlet of the created main drain, or water source for "
+            "irrigation (empty = found from the ground)", optional=True))
         self.addParameter(QgsProcessingParameterEnum(
             "PURPOSE", "Field canals are for",
             ["Drainage", "Irrigation", "Drainage and irrigation in turn"],
@@ -109,8 +127,144 @@ class FieldCanals(Alg):
                     t1 = min(t1, near)
         return (t0, t1) if t1 > t0 else None
 
-    def branches(self, main, area, gap, longest, shortest):
-        """Field canals off a main line: [(station index, start, end)]."""
+    def create_mains(self, z, mask, grid, area, gap, supply, point):
+        """Main canals from the ground: (lines from upstream, low lines)."""
+        zs = engine.smooth(z, mask, grid.cell, max(15.0, 3 * grid.cell))
+        lab, _ = engine.label(mask.astype(int), mask)
+        size = np.bincount(lab.ravel())
+        parts = [lab == k for k in range(1, len(size))
+                 if size[k] >= max(0.1 * mask.sum(), 6)]
+
+        def nearest(m):
+            r, c = np.nonzero(m)
+            q = [grid.centre(a, b) for a, b in zip(r, c)]
+            d = [math.hypot(a - point.x(), b - point.y()) for a, b in q]
+            i = int(np.argmin(d))
+            return d[i], (int(r[i]), int(c[i]))
+
+        def ahead(q, r, reach):
+            """Where the line from r through q next meets the edge."""
+            d = max(math.hypot(q[0] - r[0], q[1] - r[1]), 1e-9)
+            ray = QgsGeometry.fromPolylineXY([QgsPointXY(*q), QgsPointXY(
+                q[0] + reach * (q[0] - r[0]) / d,
+                q[1] + reach * (q[1] - r[1]) / d)])
+            hit = ray.intersection(edge)
+            if hit.isEmpty():
+                return None
+            v = min(hit.vertices(), key=lambda v: math.hypot(
+                v.x() - q[0], v.y() - q[1]))
+            return v.x(), v.y()
+
+        def tidy(x, y, widths):
+            """The line rounded off as far as it stays inside the area."""
+            for w in widths:
+                a, b = cn.smooth_line(np.asarray(x), np.asarray(y), w)
+                g = QgsGeometry.fromPolylineXY([
+                    QgsPointXY(u, v) for u, v in zip(a, b)]).simplify(0.05 * w)
+                if room.contains(g):
+                    return g
+            most = [q for q in g.intersection(area).asGeometryCollection()
+                    if q.type() == QgsWkbTypes.LineGeometry]
+            return max(most, key=lambda q: q.length()) if most else None
+
+        edge = QgsGeometry(area.constGet().boundary())
+        room = area.buffer(0.05 * grid.res, 4)
+        far = area.boundingBox().width() + area.boundingBox().height()
+        near = None
+        if point is not None:
+            near = int(np.argmin([nearest(m)[0] for m in parts]))
+        mains, low = [], []
+        for i, m in enumerate(parts):
+            here = near == i
+            cells = cn.low_line(
+                zs, m, nearest(m)[1] if here and not supply else None)
+            if len(cells) < 2:
+                continue
+            q = [grid.centre(a, b) for a, b in cells]
+            q = [v for v in (ahead(q[0], q[1], 2 * grid.res),) if v] + q
+            g = tidy(*zip(*q), (max(0.6 * gap, 3 * grid.res), 3 * grid.res,
+                                1.5 * grid.res))
+            if g is None:
+                continue
+            v = [(a.x(), a.y()) for a in g.asPolyline()]
+            if not supply:
+                mains.append(QgsGeometry.fromPolylineXY([
+                    QgsPointXY(*a) for a in v[::-1]]))
+                continue
+            # Carry the low line on to the edge at both ends: it then parts
+            # the area into sides, each with a high edge of its own.
+            back = [g.interpolate(k * g.length()).asPoint()
+                    for k in (0.4, 0.6)]
+            v = [a for a in (ahead(v[0], (back[0].x(), back[0].y()), far),)
+                 if a] + v + [a for a in (ahead(
+                     v[-1], (back[1].x(), back[1].y()), far),) if a]
+            g = QgsGeometry.fromPolylineXY([QgsPointXY(*a) for a in v])
+            low.append(g)
+            r, c = np.argwhere(m)[len(np.argwhere(m)) // 2]
+            mid = QgsGeometry.fromPointXY(QgsPointXY(*grid.centre(r, c)))
+            mains += self.high_edges(g, area, mid, grid, zs, gap, tidy,
+                                     point if here else None)
+        return mains, low
+
+    def high_edges(self, low, area, middle, grid, zs, gap, tidy, point):
+        """Supply canals along the edge on each side of the low line."""
+        inner = area.buffer(-min(0.5 * grid.res, 2.0 / grid.k), 4)
+        shapes = [q for q in inner.asGeometryCollection()
+                  if q.type() == QgsWkbTypes.PolygonGeometry]
+        if not shapes:
+            return []
+        shape = min(shapes, key=lambda q: (q.distance(middle), -q.area()))
+        ring = QgsGeometry.fromPolylineXY(shape.asPolygon()[0])
+        arcs = ring.difference(low.buffer(grid.res, 4))
+        if arcs.isMultipart():
+            arcs = arcs.mergeLines()
+        found = []
+        for arc in arcs.asGeometryCollection():
+            L = arc.length()
+            if L < max(0.1 * ring.length(), 3 * grid.res):
+                continue
+            step = min(grid.res, L / 20)
+            t = np.linspace(0, L, int(math.ceil(L / step)) + 1)
+            P = [arc.interpolate(min(a, L)) for a in t]
+            d = np.array([low.distance(a) for a in P])
+            a, b = cn.level_stretch(d, t[1], max(15.0 / grid.k, 2 * grid.res))
+            if t[b] - t[a] < 0.5 * gap or np.median(d[a:b + 1]) < max(
+                    0.4 * gap, 2.5 * grid.res):
+                continue                          # beside the low line itself
+            x, y = np.array([(v.asPoint().x(), v.asPoint().y())
+                             for v in P[a:b + 1]]).T
+            r, c, ok = grid.cells_of(x, y)
+            h = cn.fill_gaps(np.where(ok, zs[r, c], np.nan))
+            if h is not None:
+                found.append((x, y, h))
+        pick = None
+        if point is not None and found:
+            pick = int(np.argmin([np.hypot(x - point.x(), y - point.y()).min()
+                                  for x, y, _ in found]))
+        out = []
+        widths = (4 * grid.res, 2 * grid.res, grid.res)
+        for i, (x, y, h) in enumerate(found):
+            s = int(np.argmin(np.hypot(x - point.x(), y - point.y()))) \
+                if i == pick else int(np.argmax(h))
+            n = len(x) - 1
+            # Water runs both ways from the source, unless it is near an end.
+            if s < 0.25 * n:
+                runs = [slice(None)]
+            elif s > 0.75 * n:
+                runs = [slice(None, None, -1)]
+            else:
+                runs = [slice(s, None), slice(s, None, -1)]
+            for q in runs:
+                g = tidy(x[q], y[q], widths)
+                if g is not None:
+                    out.append(g)
+        return out
+
+    def branches(self, main, area, gap, longest, shortest, stops=()):
+        """Field canals off a main line: [(station index, start, end)].
+
+        They end where they meet one of `stops`.
+        """
         L = main.length()
         n = max(1, int(round(L / gap)))
         first = 0.5 * (L - (n - 1) * gap)
@@ -128,7 +282,7 @@ class FieldCanals(Alg):
             for side in (-1, 1):
                 d = (-side * (b.y() - a.y()) / h, side * (b.x() - a.x()) / h)
                 # On the inside of a bend, stop before crowding the last one.
-                cut = [main] + [k.buffer(0.35 * gap, 6)
+                cut = [main] + list(stops) + [k.buffer(0.35 * gap, 6)
                                 for k in kept[side][-3:]]
                 t = self.clip(p, d, longest, area, cut)
                 if t is None or t[0] > 0.25 * gap or t[1] < shortest:
@@ -208,8 +362,34 @@ class FieldCanals(Alg):
                                grid.crs, context):
             m = g.mergeLines() if g.isMultipart() else g
             mains += [q for q in m.asGeometryCollection() if q.length() > 0]
+        made, stops = False, ()
+        point = None
+        if p.get("OUTLET") not in (None, ""):
+            point = self.parameterAsPoint(p, "OUTLET", context, grid.crs)
+        if self.parameterAsBool(p, "CREATE_MAIN", context):
+            if mains:
+                feedback.pushInfo("Used the main canal you gave, so none was "
+                                  "created.")
+            else:
+                mains, low = self.create_mains(
+                    z, zones > 0, grid, area, gap, why == IRRIGATE, point)
+                mains = [m for m in mains if m.length() >= shortest]
+                if not mains:
+                    raise QgsProcessingException(
+                        "No main canal could be created: the area is too "
+                        "small for the grid cell. Use a smaller grid cell, "
+                        "or draw the canal.")
+                made = True
+                if why == IRRIGATE:
+                    stops = [g.buffer(2.0 / grid.k, 4) for g in low]
+        elif point is not None:
+            warn(feedback, "The outlet or water source is only used when "
+                 "'Create the main canal' is ticked.")
         # raw: (purpose, index of main or None, geometry from upstream)
         raw, trunk = [], []
+        if made:
+            mains.sort(key=lambda m: -m.length())
+            stops = list(stops)
         for k, m in enumerate(mains):
             x, y, s, g = self.profile(m, grid, zs)
             if g is None:
@@ -218,14 +398,17 @@ class FieldCanals(Alg):
             t = max(1, len(g) // 10)
             line = QgsGeometry.fromPolylineXY([
                 QgsPointXY(a, b) for a, b in zip(x, y)])
-            if g[:t].mean() < g[-t:].mean():      # turn it to run downhill
+            if not made and g[:t].mean() < g[-t:].mean():      # turn it to run downhill
                 x, y, g = x[::-1], y[::-1], g[::-1]
             trunk.append({"x": x, "y": y, "s": s, "g": g, "cap": None})
             others = [q for j, q in enumerate(mains) if j != k]
-            for i, a, b in self.branches(line, area, gap, longest, shortest):
+            new = []
+            for i, a, b in self.branches(line, area, gap, longest, shortest,
+                                         stops):
                 seg = QgsGeometry.fromPolylineXY([a, b])
                 if any(seg.intersects(o) for o in others):
                     continue
+                new.append(seg.buffer(0.35 * gap, 4))
                 feed = why == IRRIGATE or (why == BOTH and i % 2 == 1)
                 if why == IRRIGATE:
                     raw.append(("irrigation", k, a, b))
@@ -235,6 +418,9 @@ class FieldCanals(Alg):
                                 seg.interpolate(u).asPoint()))
                 else:
                     raw.append(("drain", k, b, a))
+            if made:                  # canals of the next main stop at these
+                stops += new
+                trunk[-1]["idle"] = why == IRRIGATE and not new
         if not mains:
             az = self.val(p, "DIRECTION", context)
             if az is None:
@@ -281,6 +467,7 @@ class FieldCanals(Alg):
                     cap[0] = min(cap[0], t["lev"][j])
                 lev = cn.run_down(cap, s, grade)
             out.append((kind, x, y, s, g, lev))
+        trunk = [t for t in trunk if not t.get("idle")]
         for t in trunk:
             if why == IRRIGATE:
                 out.append(("supply canal", t["x"], t["y"], t["s"], t["g"],
@@ -350,6 +537,18 @@ class FieldCanals(Alg):
                 "In %d irrigation canal(s) the water sits below the ground "
                 "for part of the way, so it cannot flow onto the plots there: "
                 "%s." % (len(low), ", ".join(map(str, low[:20]))))
+        if made:
+            total = sum(t["s"][-1] for t in trunk)
+            notes.append(
+                ("Supply canals created: %d, %.0f m in all, along the high "
+                 "edges. Each needs water at its upper end. "
+                 if why == IRRIGATE else
+                 "Main drains created: %d, %.0f m in all, along the lowest "
+                 "ground. Check that water can leave at the lower end. ")
+                % (len(trunk), total)
+                + "This is a first sketch. Walk the line, edit it, then select "
+                "it and run again with it as the main canal (selected "
+                "features only).")
         if why == BOTH:
             notes.append("The irrigation canals start at the outer edge. They "
                          "need a supply canal there.")

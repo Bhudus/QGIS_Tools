@@ -178,6 +178,24 @@ def test_canal_levels():
     assert abs(cn.trapezoid_volume(np.full(101, .5), s, .3, 1) - 40) < 1e-9
 
 
+def test_main_canal_line():
+    r, c = np.indices((60, 120)).astype(float)
+    z = 50 - 0.004 * c + 0.01 * np.abs(r - 30 - 10 * np.sin(c / 25))
+    m = np.ones(z.shape, bool); m[:4] = m[-4:] = False
+    p = cn.low_line(z, m)
+    assert p[0, 1] == 119 and p[-1, 1] < 25                # outlet to the head
+    assert np.abs(p[:, 0] - 30 - 10 * np.sin(p[:, 1] / 25)).max() <= 1.5
+    assert tuple(cn.low_line(z, m, (30, 0))[0]) == (30, 0)  # outlet given
+    # Up one side, along, and down the other: only the middle runs along
+    d = np.r_[np.arange(0, 50), np.full(100, 50), np.arange(50, 0, -1)] * 1.0
+    a, b = cn.level_stretch(d, 1.0, 5)
+    assert 45 <= a <= 55 and 145 <= b <= 155
+    assert cn.level_stretch(np.full(40, 9.0), 1.0, 5) == (0, 39)
+    x, y = cn.smooth_line(np.arange(0, 100.0), np.arange(100) % 2 * 1.0, 20)
+    assert np.allclose((x[0], y[0], x[-1], y[-1]), (0, 0, 99, 1))
+    n = len(x) // 4; assert np.ptp(y[n:-n]) < .35
+
+
 def test_irrigation_and_barrier():
     lab = np.zeros((20, 41), int)
     lab[:, :10], lab[:, 10:20], lab[:, 21:31], lab[:, 31:] = 1, 2, 3, 4
