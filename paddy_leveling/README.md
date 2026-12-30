@@ -4,7 +4,7 @@ A QGIS plugin for laying out, leveling and draining rice plots in the lowlands o
 
 ## Install
 
-1. Download [`paddy_leveling.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/paddy_leveling-v0.4.1/paddy_leveling.zip).
+1. Download [`paddy_leveling.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/paddy_leveling-v0.5.0/paddy_leveling.zip).
 2. In QGIS, open Plugins > Manage and Install Plugins > Install from ZIP.
 3. Choose `paddy_leveling.zip` and click Install Plugin.
 
