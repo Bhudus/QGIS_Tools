@@ -64,6 +64,41 @@ def make(method, x, y, z, left, top, cell, nr, nc, inside, tension=0.0,
     return out, 0
 
 
+def odd_points(x, y, z, least=0.005):
+    """Points that disagree sharply with their neighbors.
+
+    A wrong point also spoils the check of the good points beside it. So each
+    odd point is checked again against the points that are not odd, and is
+    good after all if it agrees with them.
+
+    Returns (difference from the neighbors, odd in the first check, wrong
+    after the second check). Differences of wrong points are from the good
+    points only. Differences up to least are never odd.
+    """
+    e = z - engine.grid_points(x, y, z, x, y, leave_one_out=True)
+    limit = max(5 * 1.4826 * float(np.median(np.abs(e - np.median(e)))), least)
+    odd = np.abs(e) > limit
+    wrong = odd.copy()
+    for _ in range(10):
+        if not wrong.any() or (~wrong).sum() < 6:
+            break
+        k = ~wrong
+        d = np.empty(len(z))
+        d[wrong] = z[wrong] - engine.grid_points(
+            x[k], y[k], z[k], x[wrong], y[wrong])
+        d[k] = z[k] - engine.grid_points(
+            x[k], y[k], z[k], x[k], y[k], leave_one_out=True)
+        new = np.abs(d) > limit
+        if (new == wrong).all():
+            break
+        wrong = new
+    if wrong.any() and (~wrong).sum() >= 6:
+        k = ~wrong
+        e[wrong] = z[wrong] - engine.grid_points(
+            x[k], y[k], z[k], x[wrong], y[wrong])
+    return e, odd, wrong
+
+
 def left_out_error(method, x, y, z, spacing, tension=0.0,
                    triangulate=natneigh_core.triangulate_scipy, folds=10,
                    progress=None, cancelled=None):

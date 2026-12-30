@@ -66,6 +66,18 @@ for k, tag in ((1, "_natural"), (2, "_curvature")):
     h = run("grid_survey", tag, METHOD=k, **P3)
     assert (np.isfinite(arr(h["DEM"])) == np.isfinite(base)).all() and np.nanmedian(abs(arr(h["DEM"]) - base)) < 0.02
     assert len(feats(h["CHECK"])) == len(feats(g["CHECK"])) and h["TYPICAL_ERROR"] < 0.04
+# Leaving out points that disagree with their neighbors
+odd = feats(g["CHECK"]); assert g["LEFT_OUT"] == 0 and {f["used"] for f in odd} == {"yes"}
+for k, tag in ((0, "_skip"), (1, "_skip_natural"), (2, "_skip_curvature")):
+    s = run("grid_survey", tag, METHOD=k, SKIP_ODD=True, **P3)
+    c = feats(s["CHECK"]); no = [f for f in c if f["used"] == "no"]
+    assert len(c) == len(odd) and len(no) == s["LEFT_OUT"] == 1 and abs(no[0]["differs_by"]) > 0.5
+    d = arr(s["DEM"]) - arr(OUT + "/grid_survey%s_DEM.tif" % ("", "_natural", "_curvature")[k])
+    ds = gdal.Open(s["DEM"]); t = ds.GetGeoTransform(); q = no[0].geometry().asPoint()
+    r0, c0 = int((q.y() - t[3]) / t[5]), int((q.x() - t[0]) / t[1])
+    print("      change at the point %.2f m" % d[r0, c0]); assert d[r0, c0] < -0.2 and (np.isfinite(d) == np.isfinite(base)).all()
+    far = np.hypot(*(np.indices(d.shape) - np.array([r0, c0])[:, None, None])) > 60
+    assert np.nanmax(abs(d[far])) < 0.005
 sv = import_module(pk.__name__ + ".algs.survey"); keep = sv.natneigh_core.triangulate_scipy
 def gone(*_): raise ImportError
 sv.natneigh_core.triangulate_scipy = gone

@@ -1,4 +1,4 @@
-# Paddy Drainage and Leveling 0.4.1
+# Paddy Drainage and Leveling 0.5.0
 
 A QGIS plugin for laying out, leveling and draining rice plots in the lowlands of Sierra Leone. It works in metres, centimetres and cubic metres.
 
@@ -12,7 +12,7 @@ The tools appear under Plugins > Paddy Drainage and Leveling and in the Processi
 
 ## Steps
 
-1. **Turn survey points into a surface.** Choose local plane fit (default), natural neighbor or minimum curvature. Check the reported error, any "height jump" warning and the "Points to check" layer.
+1. **Turn survey points into a surface.** Choose local plane fit (default), natural neighbor or minimum curvature. Check the reported error, any "height jump" warning and the "Points to check" layer. To leave out wrong points, tick "Leave out points that disagree with their neighbors".
 2. **Add field canals at intervals**, if you want them. Choose drainage, irrigation, or the two in turn, and the distance between canals.
 3. **Lay out plots along the contour**, or digitize plots that already exist. Give it the canals from step 2, or lines you drew.
 4. **Level the plots and size the bunds.** The report lists soil, labor, bund size, drainage and irrigation reach for each plot. Use the same canals.
@@ -48,6 +48,7 @@ Use a projected coordinate system such as UTM (EPSG:32628 or EPSG:32629). Satell
 
 - **Surface methods.** Local plane fit weights the 12 nearest points by distance. Natural neighbor honors every point and never leaves the range of the points around it; local plane fit fills any area outside the outermost points. Minimum curvature is the smoothest and can overshoot; its tension is 0 unless you raise it. Point spacing usually matters more than the method.
 - **Expected error** comes from leaving out a tenth of the points at a time and predicting them from the rest. All methods use the same groups, so you can compare them.
+- **Points that disagree with their neighbors** differ from a plane through the 12 nearest points by more than about five times the usual difference. If you choose to leave them out, each one is checked again without the others, because a wrong point also makes the good points beside it look wrong. Only those that still disagree are left out. Shots on bunds, ditches and mounds can be left out too, so look at the "Points to check" layer.
 - **Disagreement between methods** is an optional map, in centimetres. Survey more points where it is high.
 - **Layout** cuts the lowland into contour bands, then into plots within the size limits.
 - **Field canals** leave the main canal at right angles, or run straight downhill if there is none. Each drain bed is the shallowest one that keeps the least depth and always falls. Irrigation water levels fall away from the source.
