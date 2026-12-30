@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Canal and spillway size</title>
+<meta name="description" content="Canal, spillway and pipe sizes for small valleys in Sierra Leone. Works without a signal once it has been opened.">
+<meta name="theme-color" content="#0d4f7c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1c28);--ink:light-dark(#14242f,#eaf3f8);--soft:light-dark(#4a5b66,#a9bdc9);--line:light-dark(#c4d0d7,#34505f);--field:light-dark(#fff,#142b3a);--rain:#0d4f7c;--water:#38b6e8;--roof:#b8452b;--mango:#ffc32b;--dry:light-dark(#f7dfb4,#4d3b1b);--link:light-dark(#0d4f7c,#8fd3f3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.1;margin:0;letter-spacing:-.01em}h1{font-size:clamp(30px,7vw,44px)}h2{font-size:clamp(24px,5vw,32px)}
+p{margin:8px 0 0;max-width:66ch}a{color:var(--link)}
+.band{padding:clamp(24px,4vw,48px) max(16px,calc((100vw - 1080px)/2))}
+label,legend{font-weight:650;display:block;padding:0}
+small{display:block;color:var(--soft);font-size:14px;font-weight:400}
+input,select,button,summary{font:inherit;min-height:46px}
+input[type=number],select{width:100%;font-size:18px;padding:8px 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)}
+button{border:0;border-radius:6px;padding:8px 18px;background:var(--mango);color:#14242f;font-weight:700;cursor:pointer}
+:focus-visible{outline:3px solid var(--mango);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+[hidden]{display:none!important}
+header{background:var(--rain);color:#fff}
+.draft{font-size:14px;color:#cfe6f4;margin:0 0 6px}
+#say{font-size:20px;font-weight:650;margin-top:12px;color:#fff}
+.tabs{display:flex;gap:8px;margin-top:20px;flex-wrap:wrap}
+.tabs button{background:transparent;color:#fff;border:1.5px solid #8fb9d3;flex:1 1 96px;padding:8px 10px}
+.tabs button[aria-pressed=true]{background:var(--mango);color:#14242f;border-color:var(--mango)}
+.pic{overflow:hidden;background:light-dark(#dff1fb,#10293a);padding:0}
+#pic{overflow:visible;display:block;width:100%;max-width:680px;margin:0 auto;height:auto}
+svg text{font:650 24px system-ui,sans-serif;fill:var(--ink)}
+.ans{background:light-dark(#fff3d6,#2d2714)}
+.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:18px 28px;margin:14px 0 4px}
+.nums b{display:block;font-size:clamp(30px,8vw,42px);line-height:1.1;letter-spacing:-.02em}
+.nums span{color:var(--soft)}
+.msg{margin:10px 0 0;padding:10px 14px;border-radius:6px;background:var(--dry);max-width:none}
+.msg.bad{background:light-dark(#f6d3c9,#5a2418)}.msg.ok{background:light-dark(#d8edcf,#23401f)}
+form{display:grid;gap:18px 24px;margin-top:18px}
+@media(min-width:760px){form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+details{margin-top:16px;border-top:1.5px solid var(--line)}summary{font-weight:650;cursor:pointer;display:flex;align-items:center}summary::before{content:"+";font-size:24px;width:26px}details[open] summary::before{content:"\2013"}
+table{border-collapse:collapse;font-size:15px;margin:10px 0}td,th{padding:5px 12px 5px 0;border-bottom:1px solid var(--line);text-align:left}
+.sc{overflow-x:auto}
+</style></head><body>
+<header class="band"><p class="draft">Test version. Sierra Leone, metric units.</p>
+<h1 id="h">How big should the canal be?</h1><p id="say" aria-live="polite"></p>
+<div class="tabs" role="group" aria-label="What to size"><button type="button" data-t="canal">Canal</button><button type="button" data-t="spill">Spillway</button><button type="button" data-t="pipe">Pipe</button></div>
+<p class="draft" id="off" role="status" style="margin:12px 0 0"></p></header>
+<main>
+<div class="pic"><svg id="pic" viewBox="0 0 640 350" role="img" aria-label="Sketch with dimensions"></svg></div>
+<section class="band ans"><h2 id="ah">Dimensions</h2><div class="nums" id="nums"></div><div id="msgs" aria-live="polite"></div>
+<p style="margin-top:18px"><button type="button" id="copy">Copy the result</button> <span id="cp" role="status"></span></p></section>
+
+<section class="band"><h2>Water to carry</h2><form>
+<div><label for="how">How do you know the flow?</label><select id="how"></select><small id="hown"></small></div>
+<div class="m m-know"><label for="q">Flow (litres a second)</label><input id="q" type="number" inputmode="decimal" min="0" step="any"><small>1 m³ a second is 1,000 litres a second. From the Valley Catchment plugin, use the high value for a spillway.</small></div>
+<div class="m m-drain m-irr"><label for="ha">Rice land served (ha)</label><input id="ha" type="number" inputmode="decimal" min="0" step="any"></div>
+<div class="m m-drain"><label for="mmd">Rain to drain off in a day (mm)</label><input id="mmd" type="number" inputmode="decimal" min="0" step="any"><small>100 is a starting guess. If water runs in from the hills, choose the hillside instead.</small></div>
+<div class="m m-irr"><label for="lsh">Water needed (litres a second per ha)</label><input id="lsh" type="number" inputmode="decimal" min="0" step="any"><small>2 suits rice watered day and night. Use 4 if the canal runs 12 hours a day, and more to fill dry plots.</small></div>
+<div class="m m-flood"><label for="cha">Land that drains to this point (ha)</label><input id="cha" type="number" inputmode="decimal" min="0" step="any"><small>The hills and the valley above it. 1 km² is 100 ha.</small></div>
+<div class="m m-flood"><label for="cl">Longest way the water runs (m)</label><input id="cl" type="number" inputmode="decimal" min="0" step="any"></div>
+<div class="m m-flood"><label for="cf">Fall along that way (m)</label><input id="cf" type="number" inputmode="decimal" min="0" step="any"></div>
+<div class="m m-flood"><label for="cov">Land cover</label><select id="cov"><option value="0.35">Mostly forest</option><option value="0.5">Bush and farms</option><option value="0.65">Farms, villages, bare ground</option></select></div>
+<div class="m m-flood"><label for="p24">Rain in a very wet day (mm)</label><input id="p24" type="number" inputmode="decimal" min="0" step="any"><small>The wettest day in about 25 years. 200 is only a guess: use a gauge or the Rainfall and Design Storms plugin.</small></div>
+</form></section>
+
+<section class="band" style="padding-top:0"><h2 id="sh">Your canal</h2>
+<form class="t t-canal">
+<div><label for="kind">Kind</label><select id="kind"><option value="drain">Drain, dug into the ground</option><option value="supply">Supply canal, with banks</option></select></div>
+<div><label for="fall">Fall along the canal (cm in 100 m)</label><input id="fall" type="number" inputmode="decimal" min="0" step="any"><small>Measure it with a level. 10 cm in 100 m is 0.1%.</small></div>
+<div><label for="soil">Soil</label><select id="soil"><option value="sand">Sand</option><option value="sl">Sandy loam</option><option value="cl">Clay loam</option><option value="clay">Stiff clay</option></select></div>
+<div><label for="weed">Weeding</label><select id="weed"><option value="0.03">Kept clean all season</option><option value="0.035">Weeded once or twice a season</option><option value="0.05">Often full of weeds</option></select></div>
+<div><label for="mode">What do you want?</label><select id="mode"><option value="size">Work out the size</option><option value="check">Check a canal I have</option></select></div>
+<div class="c"><label for="cb">Bottom width (cm)</label><input id="cb" type="number" inputmode="decimal" min="0" step="any"></div>
+<div class="c"><label for="cd">Depth, bottom to top of bank (cm)</label><input id="cd" type="number" inputmode="decimal" min="0" step="any"></div>
+<div class="c"><label for="ct">Width across the top (cm)</label><input id="ct" type="number" inputmode="decimal" min="0" step="any"></div>
+</form>
+<form class="t t-spill">
+<div><label for="sm">Spillway made of</label><select id="sm"><option value="0">Grass on sand or sandy loam</option><option value="1">Grass on sandy loam to sandy clay loam</option><option value="2">Grass on sandy clay loam</option><option value="3">Grass on light clay</option><option value="4">Grass on heavy clay or gravel</option><option value="5">Hard rock</option><option value="stone">Stone sill, level top</option><option value="conc">Smooth concrete sill, level top</option></select></div>
+<div class="k"><label for="sd">Flood depth over the sill (cm)</label><input id="sd" type="number" inputmode="decimal" min="0" step="any"><small>Less depth needs a wider sill, but does less damage below it.</small></div>
+<div><label for="bh">Height of the bund (m)</label><input id="bh" type="number" inputmode="decimal" min="0" step="any"><small>From the lowest ground to its top.</small></div>
+</form>
+<form class="t t-pipe">
+<div><label for="pd">Pipe size, inside (cm)</label><select id="pd"><option>15</option><option>20</option><option>30</option><option>40</option><option>50</option><option>60</option><option>80</option><option>100</option></select></div>
+<div><label for="pm">Pipe made of</label><select id="pm"><option value="0.013">Concrete or smooth plastic</option><option value="0.024">Corrugated metal or plastic</option></select></div>
+<div><label for="pl">Length (m)</label><input id="pl" type="number" inputmode="decimal" min="0" step="any"></div>
+<div><label for="ph">Water allowed above the top of the pipe (cm)</label><input id="ph" type="number" inputmode="decimal" min="0" step="any"><small>On the upstream side. Keep it at least 20 cm below the path.</small></div>
+</form></section>
+
+<section class="band" style="padding-top:0">
+<details><summary>Before you build</summary><ul>
+<li>Ask people how high the water came in the worst flood they remember. If it was higher than this page says, use that.</li>
+<li>A spillway must be cut in firm natural ground beside the bund, not through new fill. Keep its entrance level, and lead the water back to the stream well away from the bund.</li>
+<li>Never let water run over an earth bund. Water over the top cuts it through in a short time.</li>
+<li>Get an engineer if the bund is over 2 m high, if houses or a road are below it, or if the flood is over 5,000 litres a second.</li>
+<li>Check the canal after the first big storm, and mend small cuts at once.</li></ul></details>
+<details><summary>How this is worked out, and where the numbers come from</summary>
+<p><b>Canals.</b> Manning's equation. The size is worked out with weeds in the canal, and the speed is checked for a clean one (0.025), because a clean canal runs faster. The size is rounded up to the next 5 cm. Water slower than 0.3 m a second drops silt.</p>
+<div class="sc"><table><tr><th>Soil</th><th>Safe speed</th><th>Too fast above</th><th>Bank slope</th></tr><tr><td>Sand</td><td>0.3 m/s</td><td>0.7 m/s</td><td>2 across, 1 down</td></tr><tr><td>Sandy loam</td><td>0.5</td><td>0.7</td><td>2 across, 1 down</td></tr><tr><td>Clay loam</td><td>0.6</td><td>0.9</td><td>1.5 across, 1 down</td></tr><tr><td>Stiff clay</td><td>0.9</td><td>1.5</td><td>1 across, 1 down</td></tr></table></div>
+<p>Speeds are from FAO's <a href="https://www.fao.org/4/ai596e/ai596e.pdf">Irrigation Manual</a>, and bank slopes follow <a href="https://www.fao.org/fishery/static/FAO_Training/FAO_Training/General/x6708e/x6708e08.htm">FAO Training Series</a>. Supply canals have 20 cm of bank above the water, or half the water depth if that is more, from <a href="https://www.fao.org/docrep/pdf/010/ai585e/ai585e06.pdf">FAO's canal manual</a>. Drains have 20 cm.</p>
+<p><b>Spillways.</b> Grass and rock: the depth, speed and flow for each metre of width in FAO's <a href="https://fao.org/4/i1531e/i1531e02.pdf">Manual on small earth dams</a>. Sills: flow = 1.7 × width × depth<sup>1.5</sup> for concrete, from the same manual, and 1.5 for stone, a cautious choice. The bund top is at least 50 cm above the spillway, FAO's minimum, and at least 30 cm above the flood.</p>
+<p><b>Pipes.</b> The pipe runs full, with the water below it standing at the top of the pipe. Losses: 0.5 at the entrance, 1 at the exit, and friction.</p>
+<p><b>Flood from the hillside.</b> The rational method, for land up to 15 km². The time for water to arrive follows Kirpich. A third of the day's rain is taken to fall in the wettest hour.</p>
+<p><b>Assumptions to check.</b> 100 mm a day to drain, 2 litres a second per ha for rice, 200 mm in a very wet day, the share of rain that runs off (forest 35%, bush and farms 50%, bare and villages 65%), and the weed roughness (0.03, 0.035 and 0.05). No measured floods were found for small valleys in Sierra Leone, so the real flood could be half of what is worked out here, or more than twice as much.</p>
+<p><b>Limits.</b> A first estimate for small canals and low bunds. It does not check seepage, the strength of the bund, or how the stream below will wear.</p></details>
+<p style="margin-top:28px;font-size:15px"><a href="../../sierra_leone.html">Sierra Leone tools</a> by Richard Cooke. Found a problem? <a href="https://github.com/Bhudus/QGIS_Tools/issues">Report it on GitHub</a>.</p></section></main>
+<script id="core">
+const SOIL={sand:[.3,.7,2,'sand'],sl:[.5,.7,2,'sandy loam'],cl:[.6,.9,1.5,'clay loam'],clay:[.9,1.5,1,'stiff clay']};
+// FAO Irrigation and Drainage Paper 64, table 4: speed m/s, depth m, flow m3/s for each m of width
+const GRASS=[[.3,.15,.05],[.6,.3,.2],[.75,.5,.35],[1,.6,.6],[1.25,.75,1],[1.5,1.5,2.5]];
+const up=(x,s)=>Math.ceil(x/s-1e-6)*s;
+function man(b,d,z,S,n){const A=(b+z*d)*d,P=b+2*d*Math.sqrt(1+z*z);return{Q:A*Math.pow(A/P,2/3)*Math.sqrt(S)/n,A}}
+function depth(Q,b,z,S,n){let lo=0,hi=20;for(let i=0;i<60;i++){const m=(lo+hi)/2;man(b,m,z,S,n).Q<Q?lo=m:hi=m}return hi}
+const speed=(Q,b,z,S)=>{const d=depth(Q,b,z,S,.025);return Q/((b+z*d)*d)};
+function freeb(kind,d){return kind=='supply'&&d>.4?.5*d:.2}
+function sizeAt(Q,S,z,n){let b=.3;for(let i=0;i<400;i++){const d=depth(Q,b,z,S,n),r=Q<.1?1:Q<1?1.5:Q<3?2:3;if(b>=r*d-1e-9)return{b,d};b+=.05}return{b,d:depth(Q,b,z,S,n)}}
+// steepest bed on which clean water stays at the safe speed
+function flat(Q,z,n,v){let lo=1e-6,hi=.2;for(let i=0;i<50;i++){const m=Math.sqrt(lo*hi),c=sizeAt(Q,m,z,n);speed(Q,c.b,z,m)>v?hi=m:lo=m}return lo}
+function canal(Q,S,soil,n,kind){const[v,vx,z]=SOIL[soil],o={z,v,vx,S};let c=sizeAt(Q,S,z,n);o.fast=speed(Q,c.b,z,S);o.bed=S;
+ if(o.fast>v*1.001){o.bed=flat(Q,z,n,v);c=sizeAt(Q,o.bed,z,n);o.drop=S-o.bed}
+ o.b=c.b;o.d=c.d;o.dig=up(c.d+freeb(kind,c.d),.05);o.top=o.b+2*z*o.dig;o.speed=speed(Q,o.b,z,o.bed);o.slow=Q/((o.b+z*o.d)*o.d);o.area=(o.b+z*o.dig)*o.dig;return o}
+function check(Q,S,soil,n,kind,b,D,T){const[v,vx]=SOIL[soil],z=Math.max(0,(T-b)/2/D),o={z,v,vx,S,bed:S,b,dig:D,top:T};o.d=depth(Q,b,z,S,n);o.free=D-o.d;let lo=0,hi=D;for(let i=0;i<50;i++){const m=(lo+hi)/2;m+freeb(kind,m)<D?lo=m:hi=m}o.can=man(b,lo,z,S,n).Q;o.full=man(b,D,z,S,n).Q;o.speed=speed(Math.min(Q,o.full),b,z,S);o.slow=Q/((b+z*o.d)*o.d);o.area=(b+z*D)*D;o.fast=o.speed;return o}
+function spill(Q,m,sd){let d,q,v=null,C=null;if(GRASS[m]){[v,d,q]=GRASS[m]}else{C=m=='conc'?1.7:1.5;d=sd;q=C*Math.pow(d,1.5)}
+ const w=up(Math.max(Q/q,.5),Q/q>5?.5:.1),dd=d*Math.pow(Q/q/w,2/3),big=dd*Math.pow(1.5,2/3),H=up(Math.max(.5,d+.3),.05);return{w,d:dd,design:d,q,v,H,big}}
+function pipe(Q,D,n,L,h){const A=Math.PI*D*D/4,f=19.62*n*n*L/Math.pow(D/4,4/3),full=A*Math.sqrt(19.62*h/(1.5+f)),inlet=.6*A*Math.sqrt(19.62*(h+D/2)),one=Math.min(full,inlet),k=Math.max(1,Math.ceil(Q/one-1e-6));return{one,k,v:Q/k/A}}
+function flood(ha,L,F,c,P){const tc=Math.max(15,.0195*Math.pow(L,.77)*Math.pow(F/L,-.385)),t=tc/60,I=t<24?P*Math.pow(t/24,.33)/t:P/24;return{Q:c*I*ha/360,tc,I}}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),A=(s,f)=>document.querySelectorAll(s).forEach(f);
+const HOW={canal:[['drain','Rice land to drain'],['irr','Rice land to irrigate'],['flood','Rain from the hillside'],['know','I know the flow']],spill:[['flood','Work it out from the hillside'],['know','I know the flood flow']],pipe:[['drain','Rice land to drain'],['irr','Rice land to irrigate'],['flood','Rain from the hillside'],['know','I know the flow']]};
+const START={t:'canal',how_canal:'drain',how_spill:'flood',how_pipe:'drain',q:'50',ha:'5',mmd:'100',lsh:'2',cha:'20',cl:'700',cf:'20',cov:'0.5',p24:'200',kind:'drain',fall:'10',soil:'cl',weed:'0.035',mode:'size',cb:'40',cd:'60',ct:'200',sm:'3',sd:'30',bh:'1.2',pd:'30',pm:'0.013',pl:'5',ph:'30'},KEY='sl-canal-spillway';
+let S,text='';
+const n=v=>{v=parseFloat(v);return v>0&&isFinite(v)?v:0},f=(x,k=0)=>x.toLocaleString('en-GB',{maximumFractionDigits:k,minimumFractionDigits:0}),cm=x=>f(Math.round(x*100)),how=()=>S['how_'+S.t];
+const lps=x=>x>=1?f(x,x<10?2:1)+' m³ a second':f(x*1000,x<.01?1:0)+' litres a second',m2=x=>f(x,x<10?1:0);
+function flow(){const h=how();if(h=='know')return n(S.q)/1000;if(h=='drain')return n(S.ha)*n(S.mmd)/8640;if(h=='irr')return n(S.ha)*n(S.lsh)/1000;return n(S.cha)&&n(S.cl)&&n(S.cf)&&n(S.p24)?flood(n(S.cha),n(S.cl),n(S.cf),n(S.cov),n(S.p24)).Q:0}
+function put(){for(const k in S)if($(k))$(k).value=S[k];$('how').innerHTML=HOW[S.t].map(([v,l])=>`<option value="${v}">${l}</option>`).join('');$('how').value=how()}
+const num=(b,s)=>`<div><b>${b}</b><span>${s}</span></div>`,msg=(k,t)=>`<p class="msg ${k}">${t}</p>`;
+// sketch helpers
+const line=d=>`<path d="${d}" stroke="var(--ink)" stroke-width="2.2" fill="none"/>`,tx=(x,y,t,a='middle')=>`<text x="${x}" y="${y}" text-anchor="${a}" style="paint-order:stroke;stroke:light-dark(#fff,#0c1c28);stroke-width:5px;stroke-linejoin:round">${t}</text>`;
+const dimH=(a,b,y,t,o=-11)=>line(`M${a} ${y}H${b}M${a} ${y-8}v16M${b} ${y-8}v16`)+(t?tx((a+b)/2,y+o,t):'');
+const dimV=(x,a,b,t)=>line(`M${x} ${a}V${b}M${x-8} ${a}h16M${x-8} ${b}h16`)+tx(x+16,(a+b)/2+8,t,'start');
+const man2=(x,y,s)=>{const h=1.65*s;return`<g fill="none" stroke="var(--roof)" stroke-linecap="round" stroke-width="${h*.085}"><circle cx="${x}" cy="${y-h*.92}" r="${h*.075}" fill="var(--roof)" stroke="none"/><path d="M${x} ${y-h*.8}V${y-h*.45}M${x} ${y-h*.45}L${x-h*.1} ${y}M${x} ${y-h*.45}L${x+h*.1} ${y}M${x} ${y-h*.75}L${x+h*.16} ${y-h*.55}M${x} ${y-h*.75}L${x-h*.13} ${y-h*.5}"/></g>`};
+const G='light-dark(#c39a63,#6e5230)',G2='light-dark(#5d7d3d,#4a6a35)',WA='#38b6e8',SKY='light-dark(#dff1fb,#10293a)';
+function picCanal(o,kind){const bank=kind=='supply',s=Math.min(300/Math.max(o.top,1.2),130/Math.max(o.dig,.5),105),gy=bank?200:184,cx=300,top=gy-(bank?o.dig*.5*s:0),bot=top+o.dig*s,hb=o.b*s/2,ht=o.top*s/2,d=Math.min(o.d,o.dig),wy=bot-d*s,hw=hb+o.z*d*s,bw=bank?Math.max(.4*s,16):0,bz=(gy-top)*1.5;
+ return`<path d="M-900 ${gy}H1540V350H-900z" fill="${G}"/>`+(bank?`<path d="M${cx-ht-bw-bz} ${gy+1}L${cx-ht-bw} ${top}H${cx+ht+bw}L${cx+ht+bw+bz} ${gy+1}z" fill="${G}"/>`:`<path d="M-900 ${gy}H1540v8H-900z" fill="${G2}"/>`)
+ +`<path d="M${cx-ht} ${top-1}L${cx-hb} ${bot}H${cx+hb}L${cx+ht} ${top-1}z" fill="${SKY}"/><path d="M${cx-hw} ${wy}L${cx-hb} ${bot}H${cx+hb}L${cx+hw} ${wy}z" fill="${WA}"/>`
+ +man2(50,gy,s)+dimH(cx-ht,cx+ht,top-20,`Top ${cm(o.top)} cm`)+dimH(cx-hb,cx+hb,bot+15,'')+tx(cx,bot+44,`Bottom ${cm(o.b)} cm`)+dimV(Math.min(cx+ht+bw+20,482),top,bot,`${cm(o.dig)} cm`)}
+function picSpill(o,bh){const s=Math.min(300/Math.max(o.w,3),90),vs=Math.min(150/Math.max(bh,o.H+.2),90),top=96,sill=top+o.H*vs,w=o.w*s,x0=90,x1=x0+w,wy=sill-o.d*vs,sl=o.H*vs*.6,sw=(sill-wy)*.6;
+ return`<path d="M-900 ${top}H${x0-sl}L${x0} ${sill}H${x1}L${x1+sl} ${top}H1540V350H-900z" fill="${G}"/><path d="M-900 ${top}H${x0-sl}l5 8H-900zM${x1+sl} ${top}H1540v8H${x1+sl-5}z" fill="${G2}"/><path d="M${x0-sw} ${wy}L${x0} ${sill}H${x1}L${x1+sw} ${wy}z" fill="${WA}"/><path d="M${x0} ${sill}H${x1}" stroke="var(--ink)" stroke-width="5"/>`
+ +dimH(x0,x1,sill+22,'')+tx((x0+x1)/2,sill+54,`${f(o.w,1)} m wide`)+dimV(x1+sl+24,top,sill,`${cm(o.H)} cm`)+line(`M${(x0+x1)/2} ${sill}V${wy}`)+tx((x0+x1)/2,Math.min(wy-10,top+4),`Flood ${cm(o.d)} cm`)+tx(630,top-14,'Bund top','end')}
+function picPipe(o,D,h){const k=Math.min(o.k,6),s=Math.min(150/(D+h+.25),400/(k*D*1.6),190),bot=280,w=D*s,top=bot-w,wl=top-h*s,road=wl-.25*s,gap=w*.55,x0=350-(k*w+(k-1)*gap)/2;
+ return`<path d="M-900 ${wl}H1540V350H-900z" fill="${WA}" opacity=".5"/><path d="M60 ${road}H590L640 350H0z" fill="${G}"/><path d="M60 ${road}H590l3 9H56z" fill="${G2}"/>`+line(`M-900 ${wl}H1540`)+Array.from({length:k},(_,i)=>`<circle cx="${x0+w/2+i*(w+gap)}" cy="${bot-w/2}" r="${w/2}" fill="#0b3a5b" stroke="#e8eef1" stroke-width="${Math.max(4,w*.07)}"/>`).join('')
+ +dimV(110,wl,top,`${cm(h)} cm water`)+tx(320,road-14,'Path or bank')+tx(350,322,`${o.k} × ${cm(D)} cm`)}
+function draw(){
+ const t=S.t,h=how(),Q=flow();A('.tabs button',b=>b.setAttribute('aria-pressed',b.dataset.t==t));A('.t',e=>e.hidden=!e.classList.contains('t-'+t));A('.m',e=>e.hidden=!e.classList.contains('m-'+h));A('.c',e=>e.hidden=S.mode!='check');A('.k',e=>e.hidden=!!GRASS[S.sm]);
+ $('h').textContent={canal:S.mode=='check'?'Is the canal big enough?':'How big should the canal be?',spill:'How wide should the spillway be?',pipe:'How many pipes does it need?'}[t];$('sh').textContent={canal:'Your canal',spill:'Your spillway',pipe:'Your pipe'}[t];
+ $('hown').textContent=Q&&h!='know'?`That makes ${lps(Q)}.`:'';
+ let N='',W='',P='',say='',L=[];const fail=m=>{say=m;W=msg('',m)};
+ const fl=h=='flood'?msg('','This flood is a rough estimate. The real one could be half as big, or more than twice. Compare it with the highest flood people remember.'):'';
+ if(!Q)fail('Fill in the water to carry with numbers above zero.');
+ else if(t=='canal'){const sl=n(S.fall)/1e4,nn=+S.weed,so=SOIL[S.soil];
+  if(!sl)fail('Fill in the fall along the canal. Water needs some fall to run.');
+  else if(S.mode=='size'){const o=canal(Q,sl,S.soil,nn,S.kind);say=`Dig it ${cm(o.b)} cm wide at the bottom, ${cm(o.top)} cm at the top and ${cm(o.dig)} cm deep.`;
+   N=num(cm(o.b)+' cm','bottom width')+num(cm(o.top)+' cm','top width')+num(cm(o.dig)+' cm',S.kind=='supply'?'bottom to top of bank':'depth')+num(cm(o.d)+' cm','water depth')+num(f(o.speed,2)+' m/s','water speed when clean');
+   if(o.drop){const k=o.drop*100/.3;W+=msg('bad',`At ${f(n(S.fall),1)} cm in 100 m the water would run at ${f(o.fast,2)} m a second and cut the ${so[3]}. Lay the bed at only ${f(o.bed*1e4,o.bed*1e4<10?1:0)} cm in 100 m, as sized here, and take up the rest in stone drops: ${k<1?`one of 30 cm every ${f(Math.round(100/k/5)*5)} m`:`about ${f(Math.ceil(k))} of 30 cm in every 100 m`}.`)}
+   if(o.slow<.3)W+=msg('',`The water is slow with weeds, ${f(o.slow,2)} m a second. Silt will settle, so clean the canal every season.${sl<.0005?' More fall would help.':''}`);
+   if(!W)W=msg('ok','The speed is safe for this soil, and fast enough to carry silt.');
+   W+=fl;P=picCanal(o,S.kind);L=[`Bottom ${cm(o.b)} cm, top ${cm(o.top)} cm, depth ${cm(o.dig)} cm, water ${cm(o.d)} cm`,`Bed fall ${f(o.bed*1e4,1)} cm in 100 m${o.drop?', with drops':''}, ${so[3]}, speed ${f(o.speed,2)} m/s`,`Digging: ${m2(o.area*100)} m³ for 100 m`];if(S.kind=='drain')N+=num(m2(o.area*100)+' m³','to dig for each 100 m')}
+  else{const b=n(S.cb)/100,D=n(S.cd)/100,T=n(S.ct)/100;if(!b||!D||T<b)fail(T<b&&b&&D?'The top must be at least as wide as the bottom.':'Fill in the size of your canal.');else{const o=check(Q,sl,S.soil,nn,S.kind,b,D,T);const over=Q>o.full,tight=!over&&Q>o.can*1.001;
+   say=over?'No. The water would run over the banks.':tight?'Only just. The water would be too near the top.':'Yes. It can carry this water.';
+   N=num(lps(o.can),'it can carry safely, with weeds')+num(lps(Q),'it has to carry')+(over?'':num(cm(o.d)+' cm','water depth'))+num(f(o.speed,2)+' m/s','water speed when clean');
+   if(over||tight){const p=canal(Q,sl,S.soil,nn,S.kind);W+=msg(over?'bad':'',`Make it bigger: choose “Work out the size” to see how much. It needs about ${cm(p.b)} cm at the bottom and ${cm(p.dig)} cm of depth.`)}
+   if(o.speed>so[1])W+=msg('bad',`At ${f(o.speed,2)} m a second the water will cut ${so[3]}. Flatten the bed with stone drops.`);else if(o.speed>so[0]*1.001)W+=msg('',`At ${f(o.speed,2)} m a second the water may cut ${so[3]} in places. ${f(so[0],2)} is safe. Watch the bends.`);
+   if(o.z<so[2]*.95)W+=msg('',`The sides are steeper than advised for ${so[3]} and may slump. For this depth, make the top ${cm(b+2*so[2]*D)} cm wide.`);
+   if(!over&&o.slow<.3)W+=msg('',`The water is slow with weeds, ${f(o.slow,2)} m a second. Silt will settle, so clean the canal every season.`);
+   if(!W)W=msg('ok','It is big enough, and the speed is safe for this soil.');W+=fl;P=picCanal(o,S.kind);L=[`Canal ${S.cb} cm bottom, ${S.ct} cm top, ${S.cd} cm deep: ${say}`,`Can carry ${lps(o.can)}`]}}}
+ else if(t=='spill'){const g=GRASS[S.sm],sd=n(S.sd)/100,bh=n(S.bh);if(!g&&!sd)fail('Fill in the flood depth over the sill.');else if(!bh)fail('Fill in the height of the bund.');else{const o=spill(Q,S.sm,sd);
+   say=`Make it ${f(o.w,1)} m wide, with its floor ${cm(o.H)} cm below the top of the bund.`;
+   N=num(f(o.w,1)+' m','spillway width')+num(cm(o.H)+' cm','from its floor to the bund top')+num(cm(o.d)+' cm','flood depth')+num(f(Q,Q<10?2:1)+' m³/s','flood it passes')+num(f(Math.max(0,bh-o.H),2)+' m','bund height left to hold water');
+   if(o.H>=bh)W+=msg('bad','The bund is too low for this spillway. Raise the bund, or choose a sill with less flood depth.');
+   if(bh>2||Q>5)W+=msg('bad',`${bh>2?'A bund over 2 m high':'A flood this big'} needs an engineer's design. Use this only as a first idea.`);
+   W+=o.big<o.H?msg('ok',`If the flood is half as big again, the water rises to ${cm(o.big)} cm, still ${cm(o.H-o.big)} cm below the bund top.`):msg('bad',`If the flood is half as big again, the water rises to ${cm(o.big)} cm and runs over the bund. Make the bund higher or the spillway wider.`);
+   if(o.w>20)W+=msg('','This is very wide. A stone or concrete sill can be narrower.');
+   if(g)W+=msg('',`This works only with good grass cover. The speed at the entrance is up to ${f(o.v,2)} m a second.`);else W+=msg('','Build a stone floor below the sill, where the water falls, or it will dig a hole and undermine it.');
+   W+=fl+msg('','Build the bund 10% higher than planned, because new earth settles.');P=picSpill(o,bh);L=[`Spillway ${f(o.w,1)} m wide, floor ${cm(o.H)} cm below the bund top`,`Flood depth ${cm(o.d)} cm. ${$('sm').selectedOptions[0].text}`,`Bund ${f(bh,2)} m high`]}}
+ else{const D=n(S.pd)/100,l=n(S.pl),hh=n(S.ph)/100;if(!l||!hh)fail('Fill in the pipe length and the water allowed above it.');else{const o=pipe(Q,D,+S.pm,l,hh);say=`Use ${o.k} pipe${o.k>1?'s':''} of ${S.pd} cm.`;
+   N=num(o.k,`pipe${o.k>1?'s':''} of ${S.pd} cm`)+num(lps(o.one),'each can carry')+num(f(o.v,1)+' m/s','speed in the pipe');
+   if(o.k>4)W+=msg('','That is a lot of pipes. Choose a bigger size.');if(D<.3)W+=msg('','Pipes under 30 cm block easily with leaves. Clear them often.');if(o.v>1.5)W+=msg('','The water leaves fast. Lay stones at the outlet.');
+   W+=msg('',`Pack soil firmly around the pipe, and cover it with at least ${cm(Math.max(.3,D/2))} cm of soil if carts or tractors cross.`)+fl;P=picPipe(o,D,hh);L=[`${o.k} pipe(s) of ${S.pd} cm, ${S.pl} m long, ${S.ph} cm of water above the top`]}}
+ $('say').textContent=say;$('nums').innerHTML=N;$('msgs').innerHTML=W;$('pic').innerHTML=P;document.querySelector('.pic').hidden=!P;
+ text=L.length?[`${{canal:'Canal',spill:'Spillway',pipe:'Pipe'}[t]} size (test version), flow ${lps(Q)}`,...L].join('\n'):'';
+}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+addEventListener('input',e=>{const i=e.target.id;if(i=='how')S['how_'+S.t]=e.target.value;else if(i in S)S[i]=e.target.value;else return;save();draw()});
+A('.tabs button',b=>b.addEventListener('click',()=>{S.t=b.dataset.t;put();save();draw()}));
+A('form',x=>x.addEventListener('submit',e=>e.preventDefault()));
+$('copy').addEventListener('click',()=>{const done=m=>{$('cp').textContent=m;setTimeout(()=>$('cp').textContent='',2500)};if(!text)return done('Fill in the numbers first.');try{navigator.clipboard.writeText(text).then(()=>done('Copied. Paste it into a message.'),()=>done('Copying is blocked here.'))}catch(e){done('Copying is blocked here.')}});
+let o={};try{o=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}S={...START,...o};if(!HOW[S.t])S.t='canal';for(const t in HOW)if(!HOW[t].some(x=>x[0]==S['how_'+t]))S['how_'+t]=START['how_'+t];
+put();for(const k in START)if($(k)&&$(k).tagName=='SELECT'&&$(k).selectedIndex<0){S[k]=START[k]}put();draw();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('off').textContent='Saved on this phone. It opens without a signal.'}).catch(()=>{});
+}
+</script></body></html>
