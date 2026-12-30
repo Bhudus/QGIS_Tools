@@ -47,6 +47,8 @@ def run(alg, tag="", **k):
     for o in a.destinationParameterDefinitions():
         ext = {"rasterDestination": "tif", "fileDestination": "html"}.get(o.type(), "gpkg")
         k.setdefault(o.name(), os.path.join(OUT, "%s%s_%s.%s" % (alg, tag, o.name(), ext)))
+    if a.parameterDefinition("CELL") and not tag.startswith("_default"):
+        k.setdefault("CELL", 10)                  # finer than the default
     return processing.run("uplandleveling:" + alg, k, feedback=FB())
 
 
@@ -88,6 +90,20 @@ for k, tag in ((1, "_natural"), (2, "_curvature")):
     h = run("grid_survey", tag, METHOD=k, **P3)
     assert (np.isfinite(arr(h["DEM"])) == np.isfinite(base)).all() and np.nanmedian(abs(arr(h["DEM"]) - base)) < 0.02
     assert len(feats(h["CHECK"])) == len(feats(gs["CHECK"])) and h["TYPICAL_ERROR"] < 0.04
+# Leaving out points that disagree with their neighbors
+odd = feats(gs["CHECK"]); assert gs["LEFT_OUT"] == 0 and {f["used"] for f in odd} == {"yes"}
+for k, tag in ((0, "_skip"), (1, "_skip_natural"), (2, "_skip_curvature")):
+    sk = run("grid_survey", tag, METHOD=k, SKIP_ODD=True, **P3)
+    c = feats(sk["CHECK"]); no = [f for f in c if f["used"] == "no"]
+    assert len(c) == len(odd) and 1 <= len(no) == sk["LEFT_OUT"] <= len(odd)
+    d = arr(sk["DEM"]) - arr(OUT + "/grid_survey%s_DEM.tif" % ("", "_natural", "_curvature")[k])
+    ds = gdal.Open(sk["DEM"]); t = ds.GetGeoTransform(); far = np.isfinite(d)
+    assert (far == np.isfinite(base)).all()
+    for f in no:                                  # the surface moves away from each wrong point
+        q = f.geometry().asPoint(); r0, c0 = int((q.y() - t[3]) / t[5]), int((q.x() - t[0]) / t[1])
+        print("      left out: %+.2f m off; surface changes by %+.2f m there" % (f["differs_by"], d[r0, c0])); assert d[r0, c0] * f["differs_by"] < 0
+        far &= np.hypot(*(np.indices(d.shape) - np.array([r0, c0])[:, None, None])) > 40
+    assert np.nanmax(abs(d[far])) < 0.01
 sv = import_module(pk.__name__ + ".algs.survey"); keep = sv.natneigh_core.triangulate_scipy
 def gone(*_): raise ImportError
 sv.natneigh_core.triangulate_scipy = gone
@@ -96,6 +112,30 @@ assert np.nanmax(abs(arr(h2["DEM"]) - arr(OUT + "/grid_survey_natural_DEM.tif"))
 assert os.path.exists(h2["SPREAD"]) and np.nanmax(arr(h2["SPREAD"])) > 0
 assert run("check_finished", "_bad", BUILT=U["DEM"], DESIGN=s["DESIGN"], AREA=F)["FAILED"] == 1
 
+# The default cell, 32.8 ft = 10 m, from survey to design
+for q in ("grid_survey", "upland_diagnose", "upland_design"):
+    assert QgsApplication.processingRegistry().algorithmById("uplandleveling:" + q).parameterDefinition("CELL").defaultValue() == 32.8
+dg = run("grid_survey", "_default", POINTS=P3["POINTS"], Z="elev", AREA=F)
+assert abs(QgsRasterLayer(dg["DEM"], "x").rasterUnitsPerPixelX() - 10) < 0.01
+assert run("upland_diagnose", "_default", **U)["PONDED_ACRES"] > 0.5
+dd = run("upland_design", "_default", **U); assert dd["PONDED_ACRES_AFTER"] == 0 and dd["CUT_YD3"] > 0
+# Elevation maps load as singleband pseudocolor with the hypsometric ramp
+def loaded(alg, out, **k):
+    ctx = QgsProcessingContext(); ctx.setProject(QgsProject.instance()); t = "%s/styled_%s_%s.tif" % (OUT, alg, out)
+    ctx.addLayerToLoadOnCompletion(t, QgsProcessingContext.LayerDetails("x", QgsProject.instance(), out)); k[out] = t
+    a = QgsApplication.processingRegistry().algorithmById("uplandleveling:" + alg)
+    for i, o in enumerate(a.destinationParameterDefinitions()): k.setdefault(o.name(), "%s/st%d.%s" % (OUT, i, {"rasterDestination": "tif", "fileDestination": "html"}.get(o.type(), "gpkg")))
+    processing.run("uplandleveling:" + alg, k, context=ctx, feedback=FB())
+    y = QgsRasterLayer(t, "x"); ctx.layerToLoadOnCompletionDetails(t).postProcessor().postProcessLayer(y, ctx, FB()); return y
+def hyps(y, ground):
+    r = y.renderer(); s = r.shader().rasterShaderFunction(); c = s.colorRampItemList(); v = arr(ground); v = v[np.isfinite(v)]
+    assert r.type() == "singlebandpseudocolor" and c[0].color.name() == "#2f7a3e" and c[-1].color.name() == "#8a5629" and s.sourceColorRamp() is not None
+    assert c[0].value == r.classificationMin() < r.classificationMax() == c[-1].value and v.min() - .01 <= c[0].value < c[-1].value <= v.max() + .01, (c[0].value, c[-1].value, v.min(), v.max())
+    y.setExtent(y.extent()); st = QgsMapSettings(); st.setLayers([y]); st.setExtent(y.extent()); st.setOutputSize(QSize(700, 500)); j = QgsMapRendererParallelJob(st); j.start(); j.waitForFinished(); return j.renderedImage()
+from qgis.PyQt.QtCore import QSize
+hyps(QgsProject.instance().mapLayersByName("Practice DEM")[0], U["DEM"])
+hyps(loaded("grid_survey", "DEM", CELL=10, **P3), gs["DEM"]).save(OUT + "/surface.png")
+hyps(loaded("upland_design", "DESIGN", CELL=10, **U), U["DEM"]).save(OUT + "/design.png")
 # Clear message for a DEM in degrees
 geo = pr.run("gdal:warpreproject", {"INPUT": U["DEM"], "TARGET_CRS": "EPSG:4326", "OUTPUT": OUT + "/geo.tif"})["OUTPUT"]
 try:

@@ -14,7 +14,7 @@ from qgis.core import (
 from ..core import engine, natneigh_core, surfaces
 from .common import (
     Alg, DIVERGE, Grid, POND, UNIT, V_FACT, V_NAMES, extent_of, field, geometries,
-    limit, load, plain, maps, picture, style, table, warn, write_report)
+    limit, load, plain, maps, picture, style, style_elevation, table, warn, write_report)
 
 
 class GridSurvey(Alg):
@@ -64,7 +64,7 @@ class GridSurvey(Alg):
             "METHOD", "Method", surfaces.NAMES, defaultValue=0))
         self.num("TENSION", "Tension, for minimum curvature only (0 = none, "
                  "1 = most)", 0, 0, 1)
-        self.num("CELL", "Grid cell (m)", 1, 0.1)
+        self.num("CELL", "Grid cell (m)", 10, 0.1)
         self.addParameter(QgsProcessingParameterBoolean(
             "SKIP_ODD", "Leave out points that disagree with their neighbors",
             False))
@@ -155,7 +155,6 @@ class GridSurvey(Alg):
         skip = self.parameterAsBool(p, "SKIP_ODD", context)
         every_point = x, y, z
         if skip:
-            bad = bad | wrong
             if len(z) - wrong.sum() < 6:
                 raise QgsProcessingException(
                     "Fewer than 6 points would be left without those that "
@@ -183,6 +182,7 @@ class GridSurvey(Alg):
         a = surface(method, 0, 40)
         path = self.parameterAsOutputLayer(p, "DEM", context)
         grid.write(path, a, "Elevation, survey units")
+        style_elevation(context, path, np.where(inside, a, np.nan))
         feedback.pushInfo("Method: %s%s" % (
             surfaces.NAMES[method], ", tension %g" % tension
             if method == surfaces.CURVATURE else ""))
@@ -247,8 +247,9 @@ class GridSurvey(Alg):
                 if n else "No points were left out: none disagree with "
                 "their neighbors once checked again.")
             if n:
-                feedback.pushInfo(
-                    "The expected error does not count the points left out.")
+                warn(feedback, "Check the points left out: a correct shot in a "
+                     "small low spot or on a high spot also disagrees with "
+                     "its neighbors. The expected error does not count them.")
             if n > 0.05 * len(z):
                 warn(feedback, "%.0f%% of the points were left out. That is a "
                      "lot for survey mistakes. They may be bunds, ditches or "

@@ -69,7 +69,8 @@ def odd_points(x, y, z, least=0.005):
 
     A wrong point also spoils the check of the good points beside it. So each
     odd point is checked again against the points that are not odd, and is
-    good after all if it agrees with them.
+    good after all if it agrees with them. No other point is ever removed:
+    around a real low spot, each removal would make the next point look odd.
 
     Returns (difference from the neighbors, odd in the first check, wrong
     after the second check). Differences of wrong points are from the good
@@ -88,7 +89,7 @@ def odd_points(x, y, z, least=0.005):
             x[k], y[k], z[k], x[wrong], y[wrong])
         d[k] = z[k] - engine.grid_points(
             x[k], y[k], z[k], x[k], y[k], leave_one_out=True)
-        new = np.abs(d) > limit
+        new = odd & (np.abs(d) > limit)     # only ever puts points back
         if (new == wrong).all():
             break
         wrong = new

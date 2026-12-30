@@ -225,6 +225,10 @@ def test_odd_points():
     j = np.argsort(np.hypot(x - x[i], y - y[i]))[:2]; zz[j] += .8
     assert sf.odd_points(x, y, zz)[2][j].all()
     assert not sf.odd_points(x, y, 50 + 0.01 * x)[2].any()
+    # Around a real hollow, only points odd at first may go
+    h = z - .4 * np.exp(-((x - 30) ** 2 + (y - 60) ** 2) / 20)
+    _, odd, wrong = sf.odd_points(x, y, h)
+    assert odd.any() and not (wrong & ~odd).any()
 
 
 def test_three_surface_methods():

@@ -1,4 +1,4 @@
-# Paddy Drainage and Leveling 0.5.0
+# Paddy Drainage and Leveling 0.5.1
 
 A QGIS plugin for laying out, leveling and draining rice plots in the lowlands of Sierra Leone. It works in metres, centimetres and cubic metres.
 
@@ -19,7 +19,7 @@ The tools appear under Plugins > Paddy Drainage and Leveling and in the Processi
 5. **Make stakeout points**, 5 or 10 m apart.
 6. **Check finished work against the design.** The 2.5 cm tolerance matches the 5 cm target below.
 
-Use a projected coordinate system such as UTM (EPSG:32628 or EPSG:32629). Satellite elevation models are too coarse for this work. On a large site, use a 2 m grid cell to find the lowland, then design one block at a time.
+Use a projected coordinate system such as UTM (EPSG:32628 or EPSG:32629). Satellite elevation models are too coarse for this work. The default grid cell is 10 m, which suits a first look at a large site. For the final design of one block, set the grid cell to 1 m in every tool and 0.5 m for leveling: plots are often only 15 to 30 m wide, and a 10 m cell gives rough plot edges and other plot sizes and soil volumes. Use a survey surface at least as fine as the design.
 
 ## Starting values to check locally
 
@@ -47,6 +47,7 @@ Use a projected coordinate system such as UTM (EPSG:32628 or EPSG:32629). Satell
 ## How it works
 
 - **Surface methods.** Local plane fit weights the 12 nearest points by distance. Natural neighbor honors every point and never leaves the range of the points around it; local plane fit fills any area outside the outermost points. Minimum curvature is the smoothest and can overshoot; its tension is 0 unless you raise it. Point spacing usually matters more than the method.
+- **Elevation maps** load with the hypsometric colors of the LiDAR Field DEM plugin: green on low ground through yellow to brown on high ground, over the 2nd to 98th percentile of the ground inside the area. The design uses the range of the ground, so a color means the same height on both.
 - **Expected error** comes from leaving out a tenth of the points at a time and predicting them from the rest. All methods use the same groups, so you can compare them.
 - **Points that disagree with their neighbors** differ from a plane through the 12 nearest points by more than about five times the usual difference. If you choose to leave them out, each one is checked again without the others, because a wrong point also makes the good points beside it look wrong. Only those that still disagree are left out. Shots on bunds, ditches and mounds can be left out too, so look at the "Points to check" layer.
 - **Disagreement between methods** is an optional map, in centimetres. Survey more points where it is high.

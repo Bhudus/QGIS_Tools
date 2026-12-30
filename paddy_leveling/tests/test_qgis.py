@@ -45,6 +45,8 @@ def run(alg, tag="", **k):
     for o in a.destinationParameterDefinitions():
         ext = {"rasterDestination": "tif", "fileDestination": "html"}.get(o.type(), "gpkg")
         k.setdefault(o.name(), os.path.join(OUT, "%s%s_%s.%s" % (alg, tag, o.name(), ext)))
+    if a.parameterDefinition("CELL") and not tag.startswith("_default"):
+        k.setdefault("CELL", 0.5 if alg == "paddy_level" else 1)     # finer than the default
     return processing.run("paddyleveling:" + alg, k, feedback=FB())
 
 
@@ -118,6 +120,30 @@ for k, tag in enumerate(("_drain", "_irrigate", "_both")):
     w2 = run("paddy_level", tag, DEM=g["DEM"], PLOTS=l2["PLOTS"], DRAINS=q["CANALS"])
     if tag != "_irrigate": assert w2["NO_DRAIN"] == 0
 run("field_canals", "_nomain", DEM=g["DEM"], AREA=A, PURPOSE=2, SPACING=40)
+# The default cell, 10 m, from survey to leveling
+for q in ("grid_survey", "field_canals", "paddy_layout", "paddy_level"):
+    assert QgsApplication.processingRegistry().algorithmById("paddyleveling:" + q).parameterDefinition("CELL").defaultValue() == 10
+dg = run("grid_survey", "_default", **P3); assert QgsRasterLayer(dg["DEM"], "x").rasterUnitsPerPixelX() == 10
+assert run("field_canals", "_default", DEM=dg["DEM"], AREA=A, MAIN=DR, SPACING=30)["COUNT"] > 5
+dl = run("paddy_layout", "_default", DEM=dg["DEM"], AREA=A, DRAINS=DR)
+assert len(feats(run("paddy_level", "_default", DEM=dg["DEM"], PLOTS=dl["PLOTS"], DRAINS=DR)["OUT"])) == dl["N_PLOTS"]
+# Elevation maps load as singleband pseudocolor with the hypsometric ramp
+def loaded(alg, out, **k):
+    ctx = QgsProcessingContext(); ctx.setProject(QgsProject.instance()); t = "%s/styled_%s_%s.tif" % (OUT, alg, out)
+    ctx.addLayerToLoadOnCompletion(t, QgsProcessingContext.LayerDetails("x", QgsProject.instance(), out)); k[out] = t
+    a = QgsApplication.processingRegistry().algorithmById("paddyleveling:" + alg)
+    for i, o in enumerate(a.destinationParameterDefinitions()): k.setdefault(o.name(), "%s/st%d.%s" % (OUT, i, {"rasterDestination": "tif", "fileDestination": "html"}.get(o.type(), "gpkg")))
+    processing.run("paddyleveling:" + alg, k, context=ctx, feedback=FB())
+    y = QgsRasterLayer(t, "x"); ctx.layerToLoadOnCompletionDetails(t).postProcessor().postProcessLayer(y, ctx, FB()); return y
+def hyps(y, ground):
+    r = y.renderer(); s = r.shader().rasterShaderFunction(); c = s.colorRampItemList(); v = arr(ground); v = v[np.isfinite(v)]
+    assert r.type() == "singlebandpseudocolor" and c[0].color.name() == "#2f7a3e" and c[-1].color.name() == "#8a5629" and s.sourceColorRamp() is not None
+    assert c[0].value == r.classificationMin() < r.classificationMax() == c[-1].value and v.min() - .01 <= c[0].value < c[-1].value <= v.max() + .01, (c[0].value, c[-1].value, v.min(), v.max())
+    y.setExtent(y.extent()); st = QgsMapSettings(); st.setLayers([y]); st.setExtent(y.extent()); st.setOutputSize(QSize(700, 500)); j = QgsMapRendererParallelJob(st); j.start(); j.waitForFinished(); return j.renderedImage()
+from qgis.PyQt.QtCore import QSize
+hyps(QgsProject.instance().mapLayersByName("Practice DEM")[0], D + "paddy_dem.tif")
+hyps(loaded("grid_survey", "DEM", CELL=1, **P3), g["DEM"]).save(OUT + "/surface.png")
+hyps(loaded("paddy_level", "DESIGN", DEM=g["DEM"], PLOTS=l["PLOTS"], DRAINS=DR, CELL=0.5), g["DEM"]).save(OUT + "/design.png")
 # Clear message for a DEM in degrees
 geo = processing.run("gdal:warpreproject", {"INPUT": D + "paddy_dem.tif", "TARGET_CRS": "EPSG:4326", "OUTPUT": OUT + "/geo.tif"})["OUTPUT"]
 try:

@@ -10,7 +10,8 @@ from qgis.PyQt.QtGui import QColor, QImage
 from qgis.core import (
     Qgis, QgsColorRampShader, QgsCoordinateReferenceSystem,
     QgsCoordinateTransform, QgsField, QgsGeometry, QgsProcessingAlgorithm,
-    QgsProcessingException, QgsProcessingLayerPostProcessorInterface,
+    QgsGradientColorRamp, QgsGradientStop, QgsProcessingException,
+    QgsProcessingLayerPostProcessorInterface,
     QgsProcessingParameterNumber, QgsRasterShader,
     QgsSingleBandPseudoColorRenderer, QgsUnitTypes)
 
@@ -318,6 +319,9 @@ def warn(feedback, text):
 DIVERGE = [(-1, "#8c3b0f"), (-0.5, "#d98f4e"), (0, "#f7f5f0"),
            (0.5, "#6fa8cf"), (1, "#1b4f86")]
 POND = [(0, "#dcecf7"), (0.5, "#5a9fd0"), (1, "#0b3c6f")]
+# Hypsometric, as in LiDAR Field DEM and Depressions and Laylines
+ELEVATION = [(0, "#2f7a3e"), (0.25, "#8fbf5a"), (0.5, "#ece39b"),
+             (0.75, "#d6a35c"), (1, "#8a5629")]
 
 
 class Styler(QgsProcessingLayerPostProcessorInterface):
@@ -351,6 +355,61 @@ def style(context, path, stops, scale, lo=None):
         s = Styler(stops, max(scale, 1e-6), lo)
         Styler.keep = Styler.keep[-20:] + [s]
         context.layerToLoadOnCompletionDetails(path).setPostProcessor(s)
+
+
+def color_elevation(layer, low, high):
+    """Singleband pseudocolor: green on low ground to brown on high ground."""
+    ramp = QgsGradientColorRamp(
+        QColor(ELEVATION[0][1]), QColor(ELEVATION[-1][1]), False,
+        [QgsGradientStop(s, QColor(c)) for s, c in ELEVATION[1:-1]])
+    shader = QgsColorRampShader(low, high)
+    shader.setSourceColorRamp(ramp)
+    shader.setColorRampType(QgsColorRampShader.Interpolated)
+    n = 8
+    shader.setColorRampItemList([QgsColorRampShader.ColorRampItem(
+        low + (high - low) * i / n, ramp.color(i / n),
+        "%.2f" % (low + (high - low) * i / n)) for i in range(n + 1)])
+    sh = QgsRasterShader()
+    sh.setRasterShaderFunction(shader)
+    r = QgsSingleBandPseudoColorRenderer(layer.dataProvider(), 1, sh)
+    r.setClassificationMin(low)
+    r.setClassificationMax(high)
+    layer.setRenderer(r)
+    layer.triggerRepaint()
+
+
+class ElevationStyler(QgsProcessingLayerPostProcessorInterface):
+    def __init__(self, low, high):
+        super().__init__()
+        self.low, self.high = low, high
+
+    def postProcessLayer(self, layer, context, feedback):
+        color_elevation(layer, self.low, self.high)
+
+
+def elevation_range(a):
+    """2nd to 98th percentile, so that odd cells do not wash out the field."""
+    v = a[np.isfinite(a)]
+    low, high = np.percentile(v, (2, 98)) if v.size else (0.0, 1.0)
+    return float(low), float(max(high, low + 0.01))
+
+
+def style_elevation(context, path, ground):
+    """Colors an elevation output over the range of `ground`."""
+    if context.willLoadLayerOnCompletion(path):
+        s = ElevationStyler(*elevation_range(ground))
+        Styler.keep = Styler.keep[-20:] + [s]
+        context.layerToLoadOnCompletionDetails(path).setPostProcessor(s)
+
+
+def color_file(layer, path):
+    """Colors a raster layer of elevations read from a file."""
+    ds = gdal.Open(path)
+    b = ds.GetRasterBand(1)
+    a = b.ReadAsArray().astype(float)
+    if b.GetNoDataValue() is not None:
+        a[a == b.GetNoDataValue()] = np.nan
+    color_elevation(layer, *elevation_range(a))
 
 
 def limit(a):

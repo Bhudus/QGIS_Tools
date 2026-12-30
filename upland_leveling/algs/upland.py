@@ -11,8 +11,8 @@ from qgis.core import (
 from ..core import engine
 from .common import (
     ACRE, Alg, DIVERGE, FT, POND, UNIT, V_FACT, V_NAMES, YD3, bullets, dilate,
-    field, geometries, limit, load, plain, maps, picture, style, table, warn,
-    write_report)
+    field, geometries, limit, load, plain, maps, picture, style,
+    style_elevation, table, warn, write_report)
 
 GROUP = "2. Design"
 
@@ -99,13 +99,14 @@ class UplandDiagnose(Upland):
         "before it spills. It is based on the ground shape only: it does not "
         "model rainfall or infiltration.\n\nIgnore ponds shallower than your "
         "survey error. For many lidar DEMs that means roughly 0.3 ft; for "
-        "RTK surveys about 0.1 ft.")
+        "RTK surveys about 0.1 ft.\n\nThe default grid cell is 32.8 ft "
+        "(10 m). A smaller one, such as 10 ft, shows small wet spots.")
 
     def initAlgorithm(self, config=None):
         self.inputs()
         self.num("MIN_SLOPE", "Minimum slope for drainage (%)", 0.1, 0.01, 5)
         self.num("POND", "Ignore ponds shallower than (ft)", 0.1, 0.0)
-        self.num("CELL", "Grid cell (ft)", 10, 0.5)
+        self.num("CELL", "Grid cell (ft; 32.8 ft = 10 m)", 32.8, 0.5)
         self.addParameter(QgsProcessingParameterRasterDestination(
             "DEPTH", "Ponding depth (ft)"))
         self.addParameter(QgsProcessingParameterFeatureSink(
@@ -171,7 +172,10 @@ class UplandDesign(Upland):
         "positive. The cut:fill ratio allows for fill soil packing down; "
         "FAO gives 1.1 to 1.5 depending on the soil.\n\nThis tool does not "
         "size ditches or model erosion. NRCS practice standard 462 asks for "
-        "grades and slope lengths to be set with NRCS erosion methods.")
+        "grades and slope lengths to be set with NRCS erosion methods.\n\n"
+        "The default grid cell is 32.8 ft (10 m). For the final design of a "
+        "closely surveyed field, use a smaller one, such as 10 ft: it "
+        "follows the ground better and usually gives more soil to move.")
 
     def initAlgorithm(self, config=None):
         self.inputs()
@@ -194,7 +198,7 @@ class UplandDesign(Upland):
         self.num("COST", "Earthmoving cost ($ per yd³ of cut)", None, 0, None,
                  True)
         self.num("POND", "Ignore ponds shallower than (ft)", 0.1, 0.0)
-        self.num("CELL", "Grid cell (ft)", 10, 0.5)
+        self.num("CELL", "Grid cell (ft; 32.8 ft = 10 m)", 32.8, 0.5)
         self.addParameter(QgsProcessingParameterRasterDestination(
             "DESIGN", "Design elevation (same units as the DEM)"))
         self.addParameter(QgsProcessingParameterRasterDestination(
@@ -296,6 +300,7 @@ class UplandDesign(Upland):
 
         path = self.parameterAsOutputLayer(p, "DESIGN", context)
         grid.write(path, s["design"] / f, "Design elevation, DEM units")
+        style_elevation(context, path, np.where(zones > 0, z, np.nan) / f)
         path2 = self.parameterAsOutputLayer(p, "CUTFILL", context)
         dz = s["dz"] / FT
         grid.write(path2, dz, "Cut (-) / fill (+), ft")

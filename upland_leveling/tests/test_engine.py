@@ -166,6 +166,39 @@ def test_plot_layout_and_drain_order():
         assert abs(q["cut"] - 1.1 * (q["fill"] + q["bund_vol"])) < 0.05
 
 
+def test_odd_points():
+    g = np.random.default_rng(4)
+    x, y = g.uniform(0, 100, 500), g.uniform(0, 100, 500)
+    z = 50 + 0.01 * x - 0.006 * y + 0.2 * np.sin(x / 25) + g.normal(0, .01, 500)
+    _, odd, wrong = sf.odd_points(x, y, z)
+    assert wrong.sum() <= 3                          # a clean survey
+    k = g.choice(500, 12, False)
+    add = g.choice([-1, 1], 12) * g.uniform(.4, 1.2, 12)
+    zz = z.copy(); zz[k] += add
+    e1, odd, wrong = sf.odd_points(x, y, zz)
+    assert wrong[k].all() and wrong.sum() <= 15 and odd.sum() > 1.5 * wrong.sum()
+    assert np.abs(e1[k] - add).max() < 0.08          # the size of each mistake
+    # Without them the surface is as good as if they had never been made
+    m = np.ones((50, 50), bool)
+    r, c = np.indices(m.shape)
+    a, b = (c + .5) * 2, 100 - (r + .5) * 2
+    want = 50 + 0.01 * a - 0.006 * b + 0.2 * np.sin(a / 25)
+    for q in range(3):
+        rms = [np.sqrt(((sf.make(q, x[i], y[i], h[i], 0, 100, 2.0, 50, 50, m)[0]
+                         - want) ** 2).mean())
+               for h, i in ((z, z > 0), (zz, z > 0), (zz, ~wrong))]
+        assert rms[2] < 1.2 * rms[0] and rms[1] > 3 * rms[2], (sf.NAMES[q], rms)
+    # Two mistakes side by side, and a survey with no error at all
+    zz = z.copy(); i = np.argmin(np.hypot(x - 50, y - 50))
+    j = np.argsort(np.hypot(x - x[i], y - y[i]))[:2]; zz[j] += .8
+    assert sf.odd_points(x, y, zz)[2][j].all()
+    assert not sf.odd_points(x, y, 50 + 0.01 * x)[2].any()
+    # Around a real hollow, only points odd at first may go
+    h = z - .4 * np.exp(-((x - 30) ** 2 + (y - 60) ** 2) / 20)
+    _, odd, wrong = sf.odd_points(x, y, h)
+    assert odd.any() and not (wrong & ~odd).any()
+
+
 def test_three_surface_methods():
     g = np.random.default_rng(0)
     x, y = g.uniform(-10, 110, 400), g.uniform(-110, 10, 400)

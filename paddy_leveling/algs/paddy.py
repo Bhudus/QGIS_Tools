@@ -12,7 +12,8 @@ from qgis.core import (
 from ..core import engine
 from .common import (
     Alg, DIVERGE, UNIT, V_FACT, V_NAMES, bullets, field, geometries, limit, load, plain,
-    maps, picture, read_canals, style, table, warn, write_report)
+    maps, picture, read_canals, style, style_elevation, table, warn,
+    write_report)
 
 GROUP = "2. Design"
 IDEAL, MOST = 0.05, 0.10      # JICA/MAFFS height difference inside a plot
@@ -35,7 +36,9 @@ class PaddyLayout(Alg):
         "Treat the result as a first sketch. Walk the site, adjust the lines "
         "with the farmers, then run 'Level the plots'. If plots already "
         "exist, digitize them and skip this tool.\n\nThis needs a real survey. "
-        "Satellite elevation models are far too coarse.")
+        "Satellite elevation models are far too coarse.\n\nThe default grid "
+        "cell, 10 m, suits a first look. For the final layout use 1 m: many "
+        "plots are only 15 to 30 m wide, and 10 m gives rough edges.")
 
     def initAlgorithm(self, config=None):
         self.addParameter(QgsProcessingParameterRasterLayer(
@@ -53,7 +56,7 @@ class PaddyLayout(Alg):
         self.num("STEP", "Height step between bunds (cm)", 15, 2, 200)
         self.num("MAX_PLOT", "Largest plot (m²)", 1000, 20)
         self.num("MIN_PLOT", "Smallest plot (m²)", 100, 1)
-        self.num("CELL", "Grid cell (m)", 1, 0.1)
+        self.num("CELL", "Grid cell (m)", 10, 0.1)
         self.addParameter(QgsProcessingParameterFeatureSink("PLOTS", "Plots"))
         self.addParameter(QgsProcessingParameterFeatureSink(
             "BUNDS", "Bund lines"))
@@ -195,7 +198,10 @@ class PaddyLevel(Alg):
         "water from every plot beside it. Check this on site.\n\nLines from "
         "'Add field canals at intervals' carry their own levels. With those, "
         "the tool also checks that each drain is at least 10 cm below the "
-        "plots beside it, and that irrigation water can reach every plot.")
+        "plots beside it, and that irrigation water can reach every plot.\n\n"
+        "The default grid cell, 10 m, suits a first look. For the final "
+        "design use 0.5 m: 10 m can miss small plots and gives other soil "
+        "volumes.")
 
     def initAlgorithm(self, config=None):
         self.addParameter(QgsProcessingParameterRasterLayer(
@@ -219,7 +225,7 @@ class PaddyLevel(Alg):
         self.addParameter(QgsProcessingParameterBoolean(
             "NEW_BUNDS", "Take soil for new bunds from the plots", True))
         self.num("RATE", "Soil one person moves per day (m³)", 2.0, 0.1)
-        self.num("CELL", "Grid cell (m)", 0.5, 0.1)
+        self.num("CELL", "Grid cell (m)", 10, 0.1)
         self.addParameter(QgsProcessingParameterRasterDestination(
             "DESIGN", "Design elevation"))
         self.addParameter(QgsProcessingParameterRasterDestination(
@@ -350,6 +356,8 @@ class PaddyLevel(Alg):
             warn(feedback, n)
         path = self.parameterAsOutputLayer(p, "DESIGN", context)
         grid.write(path, design / f, "Design elevation, survey units")
+        style_elevation(context, path,
+                        np.where(np.isfinite(design), z, np.nan) / f)
         path2 = self.parameterAsOutputLayer(p, "CUTFILL", context)
         dz = (design - z) * 100
         grid.write(path2, dz, "Cut (-) / fill (+), cm")

@@ -4,7 +4,8 @@ import numpy as np
 from qgis.core import (
     QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsFeature,
     QgsFeatureSink, QgsFields, QgsGeometry, QgsPointXY, QgsProcessing,
-    QgsProcessingException, QgsProcessingParameterEnum,
+    QgsProcessingException, QgsProcessingParameterBoolean,
+    QgsProcessingParameterEnum,
     QgsProcessingParameterFeatureSink, QgsProcessingParameterFeatureSource,
     QgsProcessingParameterField, QgsProcessingParameterFileDestination,
     QgsProcessingParameterRasterDestination, QgsProcessingParameterRasterLayer,
@@ -13,7 +14,7 @@ from qgis.core import (
 from ..core import engine, natneigh_core, surfaces
 from .common import (
     Alg, DIVERGE, Grid, POND, UNIT, V_FACT, V_NAMES, extent_of, field, geometries,
-    limit, load, plain, maps, picture, style, table, warn, write_report)
+    limit, load, plain, maps, picture, style, style_elevation, table, warn, write_report)
 
 
 class GridSurvey(Alg):
@@ -36,7 +37,15 @@ class GridSurvey(Alg):
         "the points at a time and predicting them from the rest. It should be well under your grading "
         "tolerance, often about 0.1 ft.\n\nPoints that disagree "
         "sharply with their neighbors are saved as 'Points to check'. They "
-        "are still used, so delete real mistakes and run again. The log also "
+        "are used unless you tick <b>Leave out points that disagree with "
+        "their neighbors</b>. Each one is then checked again without the "
+        "others, because one wrong point also makes the good points beside it "
+        "look wrong. Points that still disagree are left out, and the 'used' "
+        "column of 'Points to check' says no. Your survey layer is not "
+        "changed.\n\n<b>Look at the points before you rely on this.</b> A "
+        "correct shot in a small low spot, a ditch, or on a terrace or mound "
+        "also disagrees with its neighbors. Leaving it out hides that "
+        "feature, and water that would stand there.\n\nThe log also "
         "warns when one group of points sits at a different height from the "
         "rest, as happens when the benchmark changes between sessions.\n\nTake "
         "points past the field edge, along ditches, and on every visible "
@@ -56,7 +65,10 @@ class GridSurvey(Alg):
             "METHOD", "Method", surfaces.NAMES, defaultValue=0))
         self.num("TENSION", "Tension, for minimum curvature only (0 = none, "
                  "1 = most)", 0, 0, 1)
-        self.num("CELL", "Grid cell (ft)", 10, 0.5)
+        self.num("CELL", "Grid cell (ft; 32.8 ft = 10 m)", 32.8, 0.5)
+        self.addParameter(QgsProcessingParameterBoolean(
+            "SKIP_ODD", "Leave out points that disagree with their neighbors",
+            False))
         self.addParameter(QgsProcessingParameterRasterDestination(
             "DEM", "Surveyed surface (same units as the points)"))
         self.addParameter(QgsProcessingParameterFeatureSink(
@@ -139,6 +151,18 @@ class GridSurvey(Alg):
         area = sum(g.area() for _, g in polys)
         stop = feedback.isCanceled
         said = []
+        # Odd points are judged the same way whichever method is chosen.
+        e, bad, wrong = surfaces.odd_points(x, y, z, 0.005 / f)
+        skip = self.parameterAsBool(p, "SKIP_ODD", context)
+        every_point = x, y, z
+        if skip:
+            if len(z) - wrong.sum() < 6:
+                raise QgsProcessingException(
+                    "Fewer than 6 points would be left without those that "
+                    "disagree with their neighbors.")
+        else:
+            wrong = np.zeros(len(z), bool)
+        x, y, z = x[~wrong], y[~wrong], z[~wrong]
 
         def surface(m, lo, hi):
             a, filled = surfaces.make(
@@ -159,6 +183,7 @@ class GridSurvey(Alg):
         a = surface(method, 0, 40)
         path = self.parameterAsOutputLayer(p, "DEM", context)
         grid.write(path, a, "Elevation, survey units")
+        style_elevation(context, path, np.where(inside, a, np.nan))
         feedback.pushInfo("Method: %s%s" % (
             surfaces.NAMES[method], ", tension %g" % tension
             if method == surfaces.CURVATURE else ""))
@@ -173,10 +198,6 @@ class GridSurvey(Alg):
                 "The three methods differ by %.2f ft on average, and by more "
                 "than 0.1 ft on %.0f%% of the area." % (
                     v.mean(), 100 * (v > 0.1).mean()))
-        # Odd points are judged the same way whichever method is chosen.
-        e = z - engine.grid_points(x, y, z, x, y, leave_one_out=True)
-        bad = np.abs(e) > max(5 * 1.4826 * float(np.median(np.abs(
-            e - np.median(e)))), 1e-6)
         q = surfaces.left_out_error(
             method, x, y, z, np.sqrt(area / len(z)), tension,
             self.triangulate, cancelled=stop,
@@ -186,16 +207,21 @@ class GridSurvey(Alg):
         q = q[np.isfinite(q)]
         rms = float(np.sqrt(np.mean(q ** 2)))
         mad = float(np.median(np.abs(q)))
+        used = len(z)
+        x, y, z = every_point
         flds = QgsFields()
         for n in ("elev", "differs_by"):
             flds.append(field(n, "float"))
+        flds.append(field("used", "str"))
         sink, sid = self.parameterAsSink(
             p, "CHECK", context, flds, QgsWkbTypes.Point, crs)
         for i in np.flatnonzero(bad):
             ft = QgsFeature(flds)
             ft.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(
                 float(x[i] + grid.x0), float(y[i] + grid.y0))))
-            ft.setAttributes(plain([float(z[i]), round(float(e[i]), 3)]))
+            ft.setAttributes(plain([
+                float(z[i]), round(float(e[i]), 3),
+                "no" if wrong[i] else "yes"]))
             sink.addFeature(ft, QgsFeatureSink.FastInsert)
         del sink
         jump = engine.find_height_jump(x, y, z)
@@ -208,13 +234,35 @@ class GridSurvey(Alg):
                  "sessions." % jump[:3])
         area *= grid.k ** 2
         feedback.pushInfo(
-            "%d points, about %.1f per acre. Expected error between points: "
+            "%d points used, about %.1f per acre. Expected error between points: "
             "%.3f typical, %.3f RMS (survey units)."
-            % (len(z), len(z) / (area / UNIT.af), mad, rms))
-        if bad.any():
+            % (used, used / (area / UNIT.af), mad, rms))
+        if skip:
+            n = int(wrong.sum())
+            back = int((bad & ~wrong).sum())
+            feedback.pushInfo(
+                "Points left out: %d. They are in the 'Points to check' "
+                "layer with 'no' under 'used'.%s" % (
+                    n, "" if not back else " Points that disagreed only "
+                    "because of a wrong neighbor, and were used: %d." % back)
+                if n else "No points were left out: none disagree with "
+                "their neighbors once checked again.")
+            if n:
+                warn(feedback, "Check the points left out: a correct shot in a "
+                     "small low spot or on a high spot also disagrees with "
+                     "its neighbors. The expected error does not count them.")
+            if n > 0.05 * len(z):
+                warn(feedback, "%.0f%% of the points were left out. That is a "
+                     "lot for survey mistakes. They may be terraces, ditches or "
+                     "a session with a different benchmark height. Look at "
+                     "them before you use this surface." % (100.0 * n / len(z)))
+        elif bad.any():
             warn(feedback, "%d point(s) disagree with their neighbors. Check "
-                 "the 'Points to check' layer." % bad.sum())
-        out = {"DEM": path, "CHECK": sid, "RMSE": rms, "TYPICAL_ERROR": mad}
+                 "the 'Points to check' layer. To leave out the wrong ones, "
+                 "tick 'Leave out points that disagree with their "
+                 "neighbors'." % bad.sum())
+        out = {"DEM": path, "CHECK": sid, "RMSE": rms, "TYPICAL_ERROR": mad,
+               "LEFT_OUT": int(wrong.sum())}
         if spread:
             out["SPREAD"] = spread
         return out

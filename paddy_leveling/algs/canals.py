@@ -72,7 +72,7 @@ class FieldCanals(Alg):
         self.num("BOTTOM", "Bottom width (cm)", 30, 5)
         self.num("SIDE", "Side slope (horizontal per 1 vertical)", 1.0, 0, 4)
         self.num("PATH", "Path or bank on each side of a drain (cm)", 50, 0)
-        self.num("CELL", "Grid cell (m)", 1, 0.1)
+        self.num("CELL", "Grid cell (m)", 10, 0.1)
         self.addParameter(QgsProcessingParameterFeatureSink(
             "CANALS", "Canals"))
         self.addParameter(QgsProcessingParameterFileDestination(

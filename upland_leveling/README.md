@@ -1,4 +1,4 @@
-# Upland Drainage and Leveling 0.3.1
+# Upland Drainage and Leveling 0.4.0
 
 A QGIS plugin for land smoothing, land leveling and surface drainage on US upland crop fields. It works in feet, acres and cubic yards.
 
@@ -12,13 +12,15 @@ The tools appear under Upland Drainage and Leveling in the Raster > Tile Drainag
 
 ## Steps
 
-1. **Turn survey points into a surface**, if you have survey points instead of a DEM. Choose local plane fit (default), natural neighbor or minimum curvature. Check the reported error, any "height jump" warning and the "Points to check" layer.
+1. **Turn survey points into a surface**, if you have survey points instead of a DEM. Choose local plane fit (default), natural neighbor or minimum curvature. Check the reported error, any "height jump" warning and the "Points to check" layer. To leave out wrong points, tick "Leave out points that disagree with their neighbors".
 2. **Find ponding and flat areas.** Inputs: a DEM and a field boundary. Add ditches or outlets if you have them.
 3. **Design smoothing or leveling.** The report compares smoothing with plane grading.
 4. **Make stakeout points.**
 5. **Check finished work against the design** with a new survey.
 
 Elevations can be in metres or feet. USGS 3DEP elevations are in metres, so leave the elevation units on metres for them. The DEM should reach past the field edge, so the plugin can tell where water can leave.
+
+The default grid cell is 32.8 ft (10 m), which suits a first look or a large field. A smaller cell, such as 10 ft, shows small wet spots and usually gives larger soil volumes. Use it for the final design if the survey is close enough.
 
 ## Starting values to check locally
 
@@ -40,7 +42,9 @@ Elevations can be in metres or feet. USGS 3DEP elevations are in metres, so leav
 ## How it works
 
 - **Surface methods.** Local plane fit weights the 12 nearest points by distance. Natural neighbor honors every point and never leaves the range of the points around it; local plane fit fills any area outside the outermost points. Minimum curvature is the smoothest and can overshoot; its tension is 0 unless you raise it. Point spacing usually matters more than the method.
+- **Elevation maps** load with the hypsometric colors of the LiDAR Field DEM plugin: green on low ground through yellow to brown on high ground, over the 2nd to 98th percentile of the ground inside the area. The design uses the range of the ground, so a color means the same height on both.
 - **Expected error** comes from leaving out a tenth of the points at a time and predicting them from the rest. All methods use the same groups, so you can compare them.
+- **Points that disagree with their neighbors** differ from a plane through the 12 nearest points by more than about five times the usual difference. If you choose to leave them out, each one is checked again without the others, because a wrong point also makes the good points beside it look wrong. Only those that still disagree are left out. Correct shots in small low spots, in ditches or on terraces can be left out too, which hides ponding, so look at the "Points to check" layer.
 - **Disagreement between methods** is an optional map, in feet. Survey more points where it is high.
 - **Ponding** is the depth each low spot fills before it spills.
 - **Smoothing** removes short bumps with a local plane filter, then finds the closest surface on which every flow path falls at the minimum slope. Corrections are spread over the swale width so machinery can build them.

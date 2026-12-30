@@ -6,6 +6,7 @@ from qgis.PyQt.QtWidgets import QMenu
 from qgis.core import (QgsApplication, QgsProcessingProvider, QgsProject,
                        QgsRasterLayer, QgsVectorLayer)
 
+from .algs.common import color_file
 from .algs.survey import GridSurvey, Stakeout, CheckFinished
 from .algs.canals import FieldCanals
 from .algs.paddy import PaddyLayout, PaddyLevel
@@ -81,6 +82,7 @@ class LevelingPlugin:
             layers.append(QgsVectorLayer(
                 "%s.gpkg|layername=%s" % (base, n),
                 "Practice " + n.replace("_", " "), "ogr"))
+        color_file(layers[0], base + "_dem.tif")
         QgsProject.instance().addMapLayers(layers)
         self.iface.setActiveLayer(layers[0])
         self.iface.zoomToActiveLayer()
