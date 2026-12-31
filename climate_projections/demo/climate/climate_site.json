@@ -1,0 +1,95 @@
+{
+ "format": "climate-site",
+ "version": 1,
+ "name": "Practice site, made up",
+ "lon": -11.74,
+ "lat": 7.96,
+ "past": [
+  1995,
+  2014
+ ],
+ "future": [
+  2041,
+  2060
+ ],
+ "runs": {
+  "GFDL-ESM4 historical": {
+   "model": "GFDL-ESM4",
+   "scenario": "historical",
+   "file": "GFDL-ESM4_historical_1995-2014.csv",
+   "member": "made up",
+   "cell": [
+    -11.625,
+    7.875
+   ],
+   "changed": {
+    "missing": []
+   }
+  },
+  "GFDL-ESM4 ssp245": {
+   "model": "GFDL-ESM4",
+   "scenario": "ssp245",
+   "file": "GFDL-ESM4_ssp245_2041-2060.csv",
+   "member": "made up",
+   "cell": [
+    -11.625,
+    7.875
+   ],
+   "changed": {
+    "missing": []
+   }
+  },
+  "IPSL-CM6A-LR historical": {
+   "model": "IPSL-CM6A-LR",
+   "scenario": "historical",
+   "file": "IPSL-CM6A-LR_historical_1995-2014.csv",
+   "member": "made up",
+   "cell": [
+    -11.625,
+    7.875
+   ],
+   "changed": {
+    "missing": []
+   }
+  },
+  "IPSL-CM6A-LR ssp245": {
+   "model": "IPSL-CM6A-LR",
+   "scenario": "ssp245",
+   "file": "IPSL-CM6A-LR_ssp245_2041-2060.csv",
+   "member": "made up",
+   "cell": [
+    -11.625,
+    7.875
+   ],
+   "changed": {
+    "missing": []
+   }
+  },
+  "MRI-ESM2-0 historical": {
+   "model": "MRI-ESM2-0",
+   "scenario": "historical",
+   "file": "MRI-ESM2-0_historical_1995-2014.csv",
+   "member": "made up",
+   "cell": [
+    -11.625,
+    7.875
+   ],
+   "changed": {
+    "missing": []
+   }
+  },
+  "MRI-ESM2-0 ssp245": {
+   "model": "MRI-ESM2-0",
+   "scenario": "ssp245",
+   "file": "MRI-ESM2-0_ssp245_2041-2060.csv",
+   "member": "made up",
+   "cell": [
+    -11.625,
+    7.875
+   ],
+   "changed": {
+    "missing": []
+   }
+  }
+ }
+}

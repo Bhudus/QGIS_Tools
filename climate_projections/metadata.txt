@@ -1,0 +1,20 @@
+[general]
+name=Climate Projections for Crop Models
+qgisMinimumVersion=3.34
+qgisMaximumVersion=4.99
+description=Daily climate projections for any point as AquaCrop and DSSAT weather files, corrected with a local rain record
+about=Downloads daily rain, temperature, solar radiation, humidity and wind from NASA's NEX-GDDP-CMIP6 projections for a town in Sierra Leone or any other point, for up to 35 climate models and four scenarios. Corrects them against a rain gauge or satellite record, calculates FAO 56 reference evapotranspiration, and writes AquaCrop and DSSAT weather files with the CO2 of each scenario, and a report of what changes. Projections are not forecasts: compare 20 to 30 years of past and future, and use at least five climate models.
+version=0.1.0
+author=Richard Cooke
+email=raccooke@gmail.com
+tracker=https://github.com/Bhudus/QGIS_Tools/issues
+repository=https://github.com/Bhudus/QGIS_Tools
+homepage=https://bhudus.github.io/QGIS_Tools/sierra_leone.html
+hasProcessingProvider=yes
+category=Analysis
+icon=icon.svg
+license=GPL-3.0-or-later
+experimental=True
+deprecated=False
+tags=climate change,climate projections,CMIP6,NEX-GDDP,AquaCrop,DSSAT,weather files,crop model,bias correction,evapotranspiration,Sierra Leone,agriculture
+changelog=0.1.0 First test version

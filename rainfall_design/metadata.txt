@@ -1,0 +1,21 @@
+[general]
+name=Rainfall and Design Storms
+qgisMinimumVersion=3.34
+qgisMaximumVersion=4.99
+description=Daily satellite rainfall for any point, checked against a rain gauge, with seasons, dry years and design storms
+about=Downloads daily rainfall (CHIRPS version 2) from 1981 for a town in Sierra Leone or any point between 50S and 50N, compares and corrects it with a rain gauge, and reports monthly and yearly averages, dry and wet years, the start and end of the rains, dry spells, and design storms of 1 to 5 days. Also works from a rain gauge file alone. Writes past weather files for AquaCrop and DSSAT. A planning aid: have designs reviewed locally before building.
+version=0.2.0
+author=Richard Cooke
+email=raccooke@gmail.com
+tracker=https://github.com/Bhudus/QGIS_Tools/issues
+repository=https://github.com/Bhudus/QGIS_Tools
+homepage=https://bhudus.github.io/QGIS_Tools/sierra_leone.html
+hasProcessingProvider=yes
+category=Analysis
+icon=icon.svg
+license=GPL-3.0-or-later
+experimental=True
+deprecated=False
+tags=AquaCrop,DSSAT,NASA POWER,evapotranspiration,rainfall,design storm,return period,CHIRPS,rain gauge,rainy season,dry spell,Sierra Leone,hydrology,agriculture
+changelog=0.2.0 New tool: past weather files for AquaCrop and DSSAT, with NASA POWER temperature, radiation, humidity and wind
+ 0.1.0 First test version

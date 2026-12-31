@@ -182,7 +182,7 @@
   <div class="intro">
     <div class="wrap">
       <h1>Land and water tools for Sierra Leone</h1>
-      <p>QGIS plugins for surveying, leveling and draining farmland, phone pages for sizing rainwater tanks, canals and spillways, and an Excel workbook that rates how productive land is for 22 crops.</p>
+      <p>QGIS plugins for surveying, leveling and draining farmland and for rainfall and climate data, phone pages for sizing rainwater tanks, canals and spillways, and an Excel workbook that rates how productive land is for 22 crops.</p>
       <div class="btns">
         <a class="btn btn-primary" href="#tools">Browse the tools</a>
         <a class="btn btn-ghost" href="#phone">Phone pages</a>
@@ -195,7 +195,7 @@
   <section id="tools">
     <div class="wrap">
       <h2>Tools</h2>
-      <p class="lede">QGIS plugins. Each card links to the plugin's folder on GitHub, with its README and source code, and to its zip file. The leveling plugins are planning aids: have designs reviewed locally before moving soil.</p>
+      <p class="lede">QGIS plugins. Each card links to the plugin's folder on GitHub, with its README and source code, and to its zip file. The plugins are planning aids: have designs reviewed locally before building or moving soil.</p>
 
       <div class="grid">
         <div class="card" id="paddy_leveling">
@@ -209,6 +209,14 @@
         <div class="card" id="min_curvature">
           <div class="card-head"><span class="tag">Plugin · v1.3.0</span><h3><a class="card-link" href="https://github.com/Bhudus/QGIS_Tools/tree/main/min_curvature">Surface Interpolation</a></h3></div>
           <div class="card-body"><p>Builds an elevation surface (DEM) from survey points, such as RTK/GNSS shots, where satellite elevation data are too coarse for leveling and drainage design. Takes any point layer with an elevation field, or 3D points, and grids it at the cell size you set as a GeoTIFF. Natural neighbor honors every survey shot exactly and leaves ground outside the surveyed area blank; minimum curvature gives a smooth surface over the whole extent; local plane fit is a quick method that suits gently sloping land.</p><div class="links"><a class="go" href="https://github.com/Bhudus/QGIS_Tools/releases/download/min_curvature-v1.3.0/min_curvature.zip" download>Download zip file</a></div></div>
+        </div>
+        <div class="card" id="rainfall_design">
+          <div class="card-head"><span class="tag">Plugin · v0.2.0</span><h3><a class="card-link" href="https://github.com/Bhudus/QGIS_Tools/tree/main/rainfall_design">Rainfall and Design Storms</a></h3></div>
+          <div class="card-body"><p>Downloads daily satellite rainfall since 1981 for a town in Sierra Leone or any point you pick, and checks and corrects it with a rain gauge if you have one. Reports average, dry and wet years, the start and end of the rains, dry spells, and the storms to design for, from once in 2 to once in 100 years. It can also add temperature, sunshine, humidity and wind from NASA and write past weather files for the AquaCrop and DSSAT crop models. Satellite rainfall is least certain for the heaviest days, so check it with a gauge before designing. Downloads need the internet. In testing: install it from its zip file.</p><div class="links"><a class="go" href="https://github.com/Bhudus/QGIS_Tools/releases/download/rainfall_design-v0.2.0/rainfall_design.zip" download>Download zip file</a></div></div>
+        </div>
+        <div class="card" id="climate_projections">
+          <div class="card-head"><span class="tag">Plugin · v0.1.0</span><h3><a class="card-link" href="https://github.com/Bhudus/QGIS_Tools/tree/main/climate_projections">Climate Projections for Crop Models</a></h3></div>
+          <div class="card-body"><p>Gets daily projections of rain, temperature, sunshine, humidity and wind from NASA for a town in Sierra Leone or any point you pick, for up to four emission scenarios and as many climate models as you choose. Corrects them with a local rain record, works out crop water demand (ETo), and writes weather files for AquaCrop and DSSAT, with a report of how rain, temperature and the season change. These are not forecasts: compare averages over 20 to 30 years, from at least five climate models. The full download is slow, and carries on where it stopped if you run it again. In testing: install it from its zip file.</p><div class="links"><a class="go" href="https://github.com/Bhudus/QGIS_Tools/releases/download/climate_projections-v0.1.0/climate_projections.zip" download>Download zip file</a></div></div>
         </div>
       </div>
     </div>
@@ -256,7 +264,7 @@
           <li>In QGIS, open <strong>Plugins → Manage and Install Plugins…</strong> and select <strong>Install from ZIP</strong>.</li>
           <li>Choose the zip file and click <strong>Install Plugin</strong>.</li>
         </ol>
-        <p class="note">Upland leveling and Surface Interpolation can also be installed from the QGIS Plugin Manager, which tells you when a new version is out: see <a href="./#install">the steps on the Drainage Tools page</a>. The leveling plugins need QGIS 3.34 or later, and Surface Interpolation 3.16 or later.</p>
+        <p class="note">Upland leveling and Surface Interpolation can also be installed from the QGIS Plugin Manager, which tells you when a new version is out: see <a href="./#install">the steps on the Drainage Tools page</a>. Surface Interpolation needs QGIS 3.16 or later, and the other plugins 3.34 or later.</p>
       </div>
     </div>
   </section>
