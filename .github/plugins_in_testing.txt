@@ -3,3 +3,5 @@
 saturated_buffer
 wetland_screen
 paddy_leveling
+rainfall_design
+climate_projections
