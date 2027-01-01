@@ -17,6 +17,12 @@ for c in (2, 1):
 print("short by %s%% with 2 m cells, %s%% with 1 m" % tuple(np.round(100 * o, 1) for o in off)); assert (off[1] > 0).all() and (off[1] < .035).all() and (off[1] < .6 * off[0]).all()
 z = valley(1, 20); a = math.radians(20); q = [(k * -math.sin(a), k * math.cos(a)) for k in (-55, 55)]; P = S.pool(z, pix(q, 1)); V = S.curve(z, P["levels"], [52], 1)[1][0]; assert abs(V / (8 / (3 * s * m)) - 1) < .05       # a slanting bund leaks nowhere
 near(S.curve(z, S.pool(z, pix(q[::-1], 1))["levels"], [52], 1)[1][0], V, 1e-9)            # drawn from either end
+# The deepest ground is away from the bund: the water fills from there, and a hollow beside the bund changes nothing
+X, Y = np.meshgrid(np.arange(-59.5, 300), np.arange(-89.5, 90)); z = valley(1) - 1.2 * np.exp(-((X - 60) ** 2 + Y ** 2) / 200); z[(np.abs(X - 2) < 1) & (np.abs(Y) < 1)] -= .1
+P = S.pool(z, pix([(0, -55), (0, 55)], 1)); q = z[:, 61:]; near(P["bottom"], q.min()); assert P["bottom"] < 49.5
+A, V = S.curve(z, P["levels"], [49.7, 52], 1); assert V[0] > 5 and (np.diff(S.curve(z, P["levels"], np.arange(P["bottom"], 52, .05), 1)[1]) < 400).all(), V; near(V[1], np.maximum(52 - q, 0).sum(), .02 * V[1])
+z = valley(1); z[:, :55] -= 3; P = S.pool(z, pix([(0, -20), (0, 20)], 1)); assert P["bottom"] > 49.9 and abs(P["spill"] - 51) < .08, P["bottom"]       # lower land on the dry side is not the pond
+A = S.curve(z, P["levels"], [P["spill"] + 1e-6], 1)[0][0]; assert A < 1.1 * (51 - 50) ** 2 / (s * m), A       # nor is it counted when the water runs round
 # A short bund: water gets round it where the ground is 51 m. A survey that stops upstream is not the same thing
 P = S.pool(valley(1), pix([(0, -20), (0, 20)], 1)); assert not P["edge"] and abs(P["spill"] - 51) < .08, P["spill"]
 z = valley(1); z[:, 160:] = np.nan; P = S.pool(z, pix([(0, -55), (0, 55)], 1)); assert P["edge"] and abs(P["spill"] - 51) < .05, P["spill"]

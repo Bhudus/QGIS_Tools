@@ -1,11 +1,11 @@
-# Pond and Bund Storage 0.1.0
+# Pond and Bund Storage 0.1.1
 
 A QGIS plugin that shows how much water a bund or a dug pond holds, and how long it lasts through the dry season.
 **In testing:** it has run on made-up practice data, not yet on a real site.
 
 ## Install
 
-1. Download [`pond_storage.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/pond_storage-v0.1.0/pond_storage.zip).
+1. Download [`pond_storage.zip`](https://github.com/Bhudus/QGIS_Tools/releases/download/pond_storage-v0.1.1/pond_storage.zip).
 2. In QGIS, open Plugins > Manage and Install Plugins > Install from ZIP.
 3. Choose `pond_storage.zip` and click Install Plugin.
 

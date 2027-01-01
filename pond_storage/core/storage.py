@@ -102,11 +102,18 @@ def pool(z, line, stop=lambda: False):
         r = rise(z, w, seed, stop)
         if r is None:
             return None
+        low = min((q for q, v in r[0].items() if v < r[1]), key=lambda q: z[q], default=seed)     # floods before the water gets away
+        if z[low] < z[seed]:                              # the deepest ground is not beside the bund: fill from there
+            seed = low
+            r = rise(z, w, seed, stop)
+            if r is None:
+                return None
         if best is None or r[1] - z[seed] > best[1] - z[best[4]]:
             best = r + (seed,)
     if best is None or best[1] - z[best[4]] < 0.02:
         raise StorageError("The bund holds no water: it must cross the valley from one side to the other, and the surface must reach well above it.")
-    return {"levels": best[0], "spill": best[1], "spill_cell": best[2], "edge": best[3], "seed": best[4], "bottom": float(z[best[4]]), "wall": w}
+    held = {q: v for q, v in best[0].items() if v < best[1]}              # ground past the overflow is not in the pond
+    return {"levels": held, "spill": best[1], "spill_cell": best[2], "edge": best[3], "seed": best[4], "bottom": float(z[best[4]]), "wall": w}
 
 
 def curve(z, levels, at, cell2):

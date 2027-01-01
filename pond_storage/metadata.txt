@@ -4,7 +4,7 @@ qgisMinimumVersion=3.34
 qgisMaximumVersion=4.99
 description=Water held behind a bund or in a dug pond, and how long it lasts through the dry season
 about=Draw a bund across a surveyed valley to see how much water it holds at each height, the land it floods, and the soil it needs. Sizes ponds dug into the ground. Follows the water day by day through the years of a weather file, to show when the pond fills, when it runs dry, and how much of a dry-season crop it can water in 4 years of 5. Shows how the answer changes with seepage. Reads the files of the Rainfall and Design Storms, Valley Catchment and Design Flow, and Climate Projections plugins. A planning aid.
-version=0.1.0
+version=0.1.1
 author=Richard Cooke
 email=raccooke@gmail.com
 tracker=https://github.com/Bhudus/QGIS_Tools/issues
@@ -17,4 +17,5 @@ license=GPL-3.0-or-later
 experimental=True
 deprecated=False
 tags=pond,bund,dam,storage,rainwater harvesting,reservoir,irrigation,dry season,seepage,Sierra Leone,agriculture
-changelog=0.1.0 First test version
+changelog=0.1.1 Bund storage: the water now fills from the deepest ground in the pond. Before, when the deepest ground was away from the bund, the depth and the lower part of the storage curve were wrong; the volume when full was right. Where water runs round the bund, land past that point is no longer counted in the area and volume.
+  0.1.0 First test version
