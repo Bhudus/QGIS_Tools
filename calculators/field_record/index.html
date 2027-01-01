@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Field record</title>
+<meta name="description" content="Record stream flow, flood marks, groundwater, soil, canals and rainfall in the field. Works without a signal once it has been opened.">
+<meta name="theme-color" content="#0d4f7c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0c1c28);--ink:light-dark(#14242f,#eaf3f8);--soft:light-dark(#4a5b66,#a9bdc9);--line:light-dark(#c4d0d7,#34505f);--field:light-dark(#fff,#142b3a);--rain:#0d4f7c;--water:#38b6e8;--roof:#b8452b;--mango:#ffc32b;--dry:light-dark(#f7dfb4,#4d3b1b);--link:light-dark(#0d4f7c,#8fd3f3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.1;margin:0;letter-spacing:-.01em}h1{font-size:clamp(30px,7vw,44px)}h2{font-size:clamp(24px,5vw,32px)}
+p{margin:8px 0 0;max-width:66ch}a{color:var(--link)}
+.band{padding:clamp(24px,4vw,48px) max(16px,calc((100vw - 1080px)/2))}
+label,legend{font-weight:650;display:block;padding:0}
+small{display:block;color:var(--soft);font-size:14px;font-weight:400}
+input,select,textarea,button,summary{font:inherit;min-height:46px}
+input:not([type=file]),select,textarea{width:100%;font-size:18px;padding:8px 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink)}
+button{border:0;border-radius:6px;padding:8px 18px;background:var(--mango);color:#14242f;font-weight:700;cursor:pointer}
+:focus-visible{outline:3px solid var(--mango);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+[hidden]{display:none!important}
+header{background:var(--rain);color:#fff;padding-top:clamp(18px,3vw,36px)!important;padding-bottom:clamp(18px,3vw,36px)!important}
+.draft{font-size:14px;color:#cfe6f4;margin:0 0 6px}
+button{max-width:100%;overflow-wrap:anywhere}
+#count{font-size:19px;font-weight:650;color:#fff}
+.band{padding-top:clamp(22px,3vw,40px);padding-bottom:clamp(8px,1.5vw,16px)}
+.site{background:light-dark(#e6f3fa,#10293a);padding-bottom:22px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.full .row{align-items:center}.row>div{flex:1 1 220px}
+.plain{background:transparent;color:var(--link);border:1.5px solid currentColor}
+.types{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:14px}
+@media(min-width:700px){.types{grid-template-columns:repeat(6,1fr)}}
+.types button{background:var(--field);color:var(--ink);border:1.5px solid var(--line);padding:8px;line-height:1.2}
+.types button[aria-pressed=true]{background:var(--rain);color:#fff;border-color:var(--rain)}
+.types button[aria-pressed=true]{outline:0 solid}
+form{display:grid;gap:16px 24px;margin-top:16px}
+@media(min-width:760px){form{grid-template-columns:repeat(2,minmax(0,1fr))}.full{grid-column:1/-1}}
+textarea{min-height:76px}
+.many{display:grid;gap:8px}.many input{text-align:center;padding:8px 2px}
+.msg{margin:0;padding:10px 14px;border-radius:6px;background:var(--dry);max-width:none}
+.msg.bad{background:light-dark(#f6d3c9,#5a2418)}.msg.ok{background:light-dark(#d8edcf,#23401f)}
+.msg+.msg{margin-top:8px}
+.res b{display:block;font-size:clamp(28px,7vw,38px);line-height:1.15;letter-spacing:-.02em}
+.res{background:light-dark(#fff3d6,#2d2714);padding:12px 14px;border-radius:6px}
+.save{font-size:19px;padding:12px 30px;min-height:54px}
+ul.recs{list-style:none;margin:12px 0 0;padding:0}
+.recs li{border-top:1.5px solid var(--line);padding:12px 0;display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center}
+input[type=file]{width:100%;max-width:100%}
+.recs li>div{flex:1 1 100%;overflow-wrap:anywhere}
+@media(min-width:560px){.recs li>div{flex:1 1 230px}}
+.recs button{padding:4px 14px;min-height:44px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:10px;text-align:center;font-size:13px}
+.days div{border:1.5px solid var(--line);border-radius:6px;padding:4px 0;line-height:1.3}.days b{display:block;font-size:17px}
+.days .no{border-style:dashed;color:var(--soft)}
+details{margin-top:16px;border-top:1.5px solid var(--line)}summary{font-weight:650;cursor:pointer;display:flex;align-items:center}summary::before{content:"+";font-size:24px;width:26px}details[open] summary::before{content:"\2013"}
+li{margin:4px 0}
+#bar{position:sticky;bottom:0;background:var(--bg);border-top:1.5px solid var(--line);padding:10px max(16px,calc((100vw - 1080px)/2));z-index:3}
+#bar p{margin:0}
+</style></head><body>
+<header class="band"><p class="draft">Test version. Sierra Leone, metric units.</p>
+<h1>Field record</h1><p id="count" aria-live="polite"></p>
+<p class="draft" id="off" role="status" style="margin:8px 0 0"></p></header>
+<main>
+<div id="broken" class="band" hidden><p class="msg bad"></p></div>
+<section class="band site"><h2>Site</h2>
+<div class="row" style="margin-top:12px"><div id="pickbox"><label for="site">Where are you?</label><select id="site"></select></div>
+<button type="button" id="newsite">New site</button> <button type="button" id="editsite" class="plain">Edit site</button></div>
+<div id="siteform" hidden><form id="sf"></form><div id="sm" style="margin-top:12px" aria-live="polite"></div>
+<p class="row"><button type="button" id="savesite">Save site</button><button type="button" id="cancelsite" class="plain">Cancel</button><button type="button" id="delsite" class="plain">Delete site</button></p></div></section>
+
+<section class="band" id="rec"><h2 id="rh">What are you recording?</h2><div class="types" id="types" role="group" aria-label="Kind of record"></div>
+<form id="rf"></form>
+<div id="live" aria-live="polite" style="margin-top:16px"></div><div id="strip"></div>
+<div id="rm" style="margin-top:12px" role="alert"></div>
+<p class="row" style="margin-top:14px"><button type="button" id="save" class="save">Save record</button><button type="button" id="cancel" class="plain" hidden>Cancel the change</button></p></section>
+
+<section class="band"><h2>Records on this phone</h2><div class="row" id="filt" style="margin-top:12px"><div style="max-width:340px"><label for="show">Show</label><select id="show"><option value="site">This site</option><option value="all">All sites</option></select></div></div>
+<ul class="recs" id="recs"></ul><p id="more"><button type="button" class="plain">Show all</button></p></section>
+
+<section class="band"><h2>Send the records</h2>
+<p>The records are only on this phone until you send them. Send them at the end of each day.</p>
+<p><button type="button" id="share">Send all records</button></p><p id="sh" role="status"></p>
+<h3 style="margin:22px 0 0">Save a file</h3><p class="row" id="files"></p>
+<details><summary>Bring in records from a file</summary><p>Choose a <b>field_records_backup</b> file from this phone or another. Records are added to the ones here. If a record is in both, the newer one is kept. This is how to put the work of several people together.</p>
+<p><input type="file" id="imp" accept=".txt,.json,text/plain,application/json" aria-label="Backup file"></p><p id="im" role="status"></p></details></section>
+
+<section class="band" style="padding-bottom:40px">
+<details><summary>Keep your records safe</summary><ul>
+<li>Nothing is sent anywhere until you send it. Clearing the browser's data, or losing the phone, loses what you have not sent.</li>
+<li><b>On an iPhone,</b> first choose <b>Add to Home Screen</b> in Safari's share menu, and always open the page from that icon. Safari can delete the records of a page that has not been used for 7 days.</li>
+<li>Always use the same browser. Another browser on the same phone does not see these records.</li>
+<li>Take photos with the phone's camera. This page does not keep photos.</li>
+<li>Do not write private details about people in the notes.</li></ul></details>
+<details><summary>How to measure</summary>
+<p><b>Stream flow with a float.</b> Choose a straight stretch about 10 m long with an even width. Measure the width of the water, then the depth at 5 points, evenly spaced from bank to bank. Drop an orange, a stick or a part-filled bottle well upstream, and time it over the stretch. Do this 3 times.</p>
+<p><b>Stream flow with a bucket.</b> For small flows that fall from a pipe or over a bund. Catch all the water, and time how long it takes to fill the bucket. Use a bucket that takes more than 5 seconds to fill.</p>
+<p><b>Flood marks.</b> Ask older people to show you the place. Look for mud on walls and trees, and grass caught in branches. Measure from the bottom of the stream at its deepest point up to the level of the mark.</p>
+<p><b>Groundwater.</b> In a new hole, wait until the water stops rising, in clay until the next day. In a well, measure before people draw water in the morning.</p>
+<p><b>Soil.</b> Wet a lump the size of an egg and knead it. Press it between thumb and finger into a ribbon, and measure how long it gets before it breaks. Then make a pinch very wet and rub it.</p>
+<p><b>Rain.</b> Read the gauge at the same time every day, best at 9 in the morning, then empty it. Write 0 on dry days: a day with no record is a missing day, not a dry one.</p></details>
+<details><summary>What the files are for, and how things are worked out</summary>
+<p><b>records:</b> a table for Excel, one row for each record. <b>points:</b> a map layer, drag it into QGIS. <b>rain:</b> one file for each site, for the Rainfall and Design Storms plugin, as the rain gauge file. <b>backup:</b> everything, to bring in again here.</p>
+<p><b>Float.</b> Flow = area of water × surface speed × a factor, because water near the bed is slower. The factor is 0.66 for water up to 30 cm deep and rises to 0.80, from the <a href="https://www.usbr.gov/tsc/techreferences/mands/wmm/chap13_10.html">USBR Water Measurement Manual</a>. The depth is taken as zero at both banks. Expect an error of 20% or more, and larger in weedy or stony streams.</p>
+<p><b>Soil.</b> Texture follows the <a href="https://www.fao.org/fileadmin/user_upload/GSP/GSDP/Field_exercises/New_format_EN/P01b-Texture-Ribbon-EN.pdf">ribbon method</a> of FAO and USDA. A laboratory test is more certain.</p>
+<p><b>Rain day.</b> A morning reading is mostly rain of the day before, so the rain file gives it that date. An evening reading keeps its own date. A reading for more than one day is in the records file, but not in the rain file.</p>
+<p><b>Position.</b> A phone finds a place to within about 5 to 20 m. That is enough to put a site on the map, but not for levels or for setting out.</p></details>
+<p style="margin-top:28px;font-size:15px"><a href="../../sierra_leone.html">Sierra Leone tools</a> by Richard Cooke. Found a problem? <a href="https://github.com/Bhudus/QGIS_Tools/issues">Report it on GitHub</a>.</p></section></main>
+<div id="bar" role="status" hidden><p class="row" style="align-items:center"><span id="bt" style="flex:1"></span><button type="button" id="undo" class="plain">Undo</button></p></div>
+<script id="core">
+// Calculations and files. No page elements here.
+const num=x=>{x=parseFloat(String(x??'').replace(',','.'));return isFinite(x)?x:null},pos=x=>{x=num(x);return x>0?x:null},rnd=(x,k=0)=>x==null?null:Math.round(x*10**k)/10**k;
+const mean=a=>a.reduce((x,y)=>x+y,0)/a.length;
+const FT=[1,2,3,4,5,6,9,12,15,20],FC=[.66,.68,.7,.72,.74,.76,.77,.78,.79,.8]; // USBR, table 13-1: depth in feet, factor
+function factor(m){const d=m/.3048;if(d<=1)return .66;if(d>=20)return .8;let i=1;while(FT[i]<d)i++;return FC[i-1]+(FC[i]-FC[i-1])*(d-FT[i-1])/(FT[i]-FT[i-1])}
+function flow(v){
+ if(v.how=='dry')return{q:0};
+ const T=(v.how=='float'?[v.t1,v.t2,v.t3]:[v.b1,v.b2,v.b3]).map(pos).filter(x=>x);if(!T.length)return{err:'Fill in at least one time.'};
+ const t=mean(T),spread=(Math.max(...T)-Math.min(...T))/t;
+ if(v.how=='bucket'){const V=pos(v.vol);return V?{q:V/t,t,spread,runs:T.length}:{err:'Fill in how much the bucket holds.'}}
+ const w=pos(v.w),L=pos(v.dist),D=[v.d1,v.d2,v.d3,v.d4,v.d5].map(num);
+ if(!w)return{err:'Fill in the width of the water.'};if(D.some(x=>x==null||x<0)||!D.some(x=>x>0))return{err:'Fill in all 5 depths. Use 0 where it is dry.'};if(!L)return{err:'Fill in how far the float went.'};
+ const A=w/6*D.reduce((x,y)=>x+y,0)/100,d=A/w,s=L/t,k=factor(d);return{q:A*s*k*1000,A,d,s,k,t,spread,runs:T.length}}
+function texture(v){if(v.ball=='no')return'Sand';if(!v.ribbon)return null;if(v.ribbon=='none')return'Loamy sand';if(!v.feel)return null;
+ return{short:{gritty:'Sandy loam',smooth:'Silt loam',neither:'Loam'},medium:{gritty:'Sandy clay loam',smooth:'Silty clay loam',neither:'Clay loam'},long:{gritty:'Sandy clay',smooth:'Silty clay',neither:'Clay'}}[v.ribbon]?.[v.feel]||null}
+const canalSoil=t=>/^(Sand|Loamy sand)$/.test(t)?'Sand':/clay loam/i.test(t)?'Clay loam':/clay$/i.test(t)?'Stiff clay':'Sandy loam';
+function water(v){ // cm below the ground, negative above it
+ if(v.what=='stand'){const s=pos(v.stand);return s?{z:-s}:{err:'Fill in the depth of the standing water.'}}
+ if(v.what=='well'){const a=pos(v.rim),h=num(v.rimh);return a==null||h==null||h<0?{err:'Fill in the depth from the rim, and the height of the rim (0 if it is level with the ground).'}:{z:a-h}}
+ if(v.found=='dry'){const b=pos(v.bottom);return b?{dry:b}:{err:'Fill in the depth of the hole.'}}
+ const a=num(v.depth);return a==null||a<0?{err:'Fill in the depth to the water.'}:{z:a}}
+const addDays=(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+function rain(r){const v=r.v,n=pos(v.days)||1,mm=v.how=='ml'?(pos(v.dia)&&num(v.ml)!=null&&num(v.ml)>=0?num(v.ml)*10/(Math.PI*pos(v.dia)**2/4):null):num(v.mm);
+ if(mm==null||mm<0)return{err:v.how=='ml'?'Fill in the water in ml and the width of the opening. Use 0 ml for a dry day.':'Fill in the rain. Use 0 for a dry day.'};
+ return{mm,n,day:v.when=='evening'?r.d:addDays(r.d,-1)}}
+// one flat row for each record
+const COLS=['type','site','place','land','site_ha','latitude','longitude','gps_accuracy_m','position_of','date','time','observer','flow_ls','flow_method','water_width_m','water_mean_depth_cm','surface_speed_ms','rain_before','flood_height_cm','flood_width_m','flood_year','flood_known_from','flood_over_bund_or_road','water_below_ground_cm','water_measured_in','hole_dry_to_cm','hours_since_dug','soil_from_cm','soil_to_cm','soil_texture','soil_ribbon','soil_feel','soil_colour','gravel_pct','works_kind','bottom_cm','top_cm','depth_cm','water_cm','fall_cm_per_100m','bund_height_m','bund_top_m','bund_base_m','length_m','condition','rain_mm','rain_days','rain_date','where','note','record_id'];
+function row(r,sites){const s=sites.find(x=>x.id==r.s)||{v:{}},v=r.v,o={type:TNAME[r.t],site:s.v.name,place:s.v.place,land:s.v.land,site_ha:num(s.v.ha),date:r.d,time:r.h,observer:r.who,where:v.where,note:v.note,record_id:r.id};
+ const g=r.g||s.g;if(g){o.latitude=g.lat;o.longitude=g.lon;o.gps_accuracy_m=g.acc;o.position_of=r.g?'record':'site'}
+ if(r.t=='flow'){const c=flow(v);Object.assign(o,{flow_ls:rnd(c.q,c.q<10?2:1),flow_method:v.how=='dry'?'no flow':v.how,rain_before:v.rb});if(v.how=='float')Object.assign(o,{water_width_m:num(v.w),water_mean_depth_cm:rnd(c.d*100,1),surface_speed_ms:rnd(c.s,3)})}
+ if(r.t=='flood')Object.assign(o,{flood_height_cm:num(v.hb),flood_width_m:num(v.wid),flood_year:num(v.year),flood_known_from:v.src,flood_over_bund_or_road:v.over});
+ if(r.t=='water'){const c=water(v);Object.assign(o,{water_below_ground_cm:rnd(c.z,1),water_measured_in:{well:'well',hole:'hole',stand:'standing water'}[v.what],hole_dry_to_cm:c.dry,hours_since_dug:v.what=='hole'?num(v.hours):null})}
+ if(r.t=='soil')Object.assign(o,{soil_from_cm:num(v.from),soil_to_cm:num(v.to),soil_texture:texture(v),soil_ribbon:v.ball=='no'?null:{none:'none',short:'under 2.5 cm',medium:'2.5 to 5 cm',long:'over 5 cm'}[v.ribbon],soil_feel:v.ball=='no'||v.ribbon=='none'?null:v.feel,soil_colour:v.col,gravel_pct:num(v.grav)});
+ if(r.t=='works'){Object.assign(o,{works_kind:v.kind,length_m:num(v.len),condition:v.cond});Object.assign(o,v.kind=='bund'?{bund_height_m:num(v.bh),bund_top_m:num(v.bt),bund_base_m:num(v.bb)}:{bottom_cm:num(v.cb),top_cm:num(v.ct),depth_cm:num(v.cd),water_cm:num(v.cw),fall_cm_per_100m:num(v.fall)})}
+ if(r.t=='rain'){const c=rain(r);Object.assign(o,{rain_mm:rnd(c.mm,1),rain_days:c.n,rain_date:c.n==1?c.day:null})}
+ return o}
+const TNAME={flow:'Stream flow',flood:'Flood mark',water:'Groundwater',soil:'Soil',works:'Canal or bund',rain:'Rain'};
+const cell=x=>{if(x==null)return'';if(typeof x=='number')return String(x);x=String(x).replace(/\r?\n/g,' ');if(/^[=+\-@\t]/.test(x))x="'"+x;return/[",;]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x};
+const order=(a,b)=>(a.d+a.h).localeCompare(b.d+b.h)||a.id.localeCompare(b.id);
+const csvAll=D=>'\ufeff'+[COLS.join(','),...[...D.recs].sort(order).map(r=>{const o=row(r,D.sites);return COLS.map(c=>cell(o[c])).join(',')})].join('\r\n')+'\r\n';
+function geo(D){const F=[],add=(g,p)=>{for(const k in p)if(p[k]==null||p[k]==='')delete p[k];F.push({type:'Feature',geometry:{type:'Point',coordinates:[g.lon,g.lat]},properties:p})};
+ for(const s of D.sites)if(s.g)add(s.g,{type:'Site',site:s.v.name,place:s.v.place,land:s.v.land,site_ha:num(s.v.ha),gps_accuracy_m:s.g.acc,note:s.v.note});
+ for(const r of [...D.recs].sort(order)){const s=D.sites.find(x=>x.id==r.s),g=r.g||s&&s.g;if(g&&r.t!='rain'){const p=row(r,D.sites);delete p.latitude;delete p.longitude;add(g,p)}}
+ return JSON.stringify({type:'FeatureCollection',name:'field_points',features:F})}
+function rainFiles(D){const out=[],used={};for(const s of D.sites){const m={};for(const r of D.recs.filter(r=>r.s==s.id&&r.t=='rain').sort((a,b)=>a.u-b.u)){const c=rain(r);if(!c.err&&c.n==1)m[c.day]=rnd(c.mm,1)}
+  const k=Object.keys(m).sort();if(!k.length)continue;let n='rain_'+((s.v.name||'site').normalize('NFD').replace(/[^A-Za-z0-9]+/g,'_').replace(/^_+|_+$/g,'')||'site');const l=n.toLowerCase();used[l]=(used[l]||0)+1;if(used[l]>1)n+='_'+used[l];
+  out.push([n+'.csv','date,rain_mm\r\n'+k.map(d=>d+','+m[d]).join('\r\n')+'\r\n'])}return out}
+const clean=v=>Object.fromEntries(Object.entries(v).filter(x=>x[1]!=null&&typeof x[1]!='object').map(([k,x])=>[k,String(x).slice(0,1000)]));
+const okG=g=>g&&typeof g.lat=='number'&&typeof g.lon=='number'&&Math.abs(g.lat)<=90&&Math.abs(g.lon)<=180;
+function merge(D,N){ // newer copy of each record wins
+ if(!N||N.format!='field-record'||!Array.isArray(N.sites)||!Array.isArray(N.recs))throw 0;let add=0,upd=0;const S=[...D.sites],R=[...D.recs];
+ const put=(L,x)=>{const i=L.findIndex(y=>y.id==x.id);if(i<0){L.push(x);return 1}if((x.u||0)>(L[i].u||0)){L[i]=x;return 2}return 0};
+ for(const s of N.sites)if(s&&typeof s.id=='string'&&s.v&&typeof s.v=='object'&&s.v.name)put(S,{id:s.id,u:+s.u||0,v:clean(s.v),g:okG(s.g)?s.g:null});
+ for(const r of N.recs)if(r&&typeof r.id=='string'&&TNAME[r.t]&&r.v&&typeof r.v=='object'&&/^\d{4}-\d\d-\d\d$/.test(r.d)&&S.some(s=>s.id==r.s)){const k=put(R,{id:r.id,u:+r.u||0,s:r.s,t:r.t,d:r.d,h:/^\d\d:\d\d$/.test(r.h)?r.h:'',who:String(r.who||''),v:clean(r.v),g:okG(r.g)?r.g:null,sent:0});k==1?add++:k==2&&upd++}
+ return{D:{...D,sites:S,recs:R},add,upd}}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])),f=(x,k=0)=>x.toLocaleString('en-GB',{maximumFractionDigits:k});
+const KEY='sl-field-record',p2=x=>String(x).padStart(2,'0'),today=()=>{const t=new Date;return`${t.getFullYear()}-${p2(t.getMonth()+1)}-${p2(t.getDate())}`},now=()=>{const t=new Date;return p2(t.getHours())+':'+p2(t.getMinutes())},nice=d=>new Date(d+'T12:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+// fields: [key, label, kind, options or help, shown when]
+const N=(k,l,h,w)=>({k,l,h,w,t:'number'}),T=(k,l,h,w)=>({k,l,h,w,t:'text'}),O=(k,l,o,w,h)=>({k,l,o,w,h,t:'sel'}),M=(ks,l,h,w)=>({ks,l,h,w,t:'many'}),A=(k,l,h)=>({k,l,h,t:'area'});
+const is=(k,...x)=>v=>x.includes(v[k]),NOTE=A('note','Notes (optional)'),WH=T('where','Where exactly? (optional)','Such as “above the footbridge”.');
+const SITE=[T('name','Name of the site'),T('place','Village, chiefdom or district (optional)'),O('land','Kind of land',[['Inland valley swamp'],['Boliland'],['Riverain grassland'],['Mangrove swamp'],['Upland'],['Other']]),N('ha','Size (ha, optional)'),NOTE];
+const canal=v=>v.kind!='bund';
+const FORM={
+flow:[O('how','How do you measure it?',[['float','Float on the stream'],['bucket','Bucket and watch'],['dry','No water is flowing']]),N('w','Width of the water (m)','',is('how','float')),M(['d1','d2','d3','d4','d5'],'Depth at 5 points, bank to bank (cm)','Evenly spaced across. The banks themselves do not count.',is('how','float')),N('dist','Distance the float went (m)','',is('how','float')),M(['t1','t2','t3'],'Time of the float, 3 times (seconds)','',is('how','float')),N('vol','The bucket holds (litres)','',is('how','bucket')),M(['b1','b2','b3'],'Time to fill it, 3 times (seconds)','',is('how','bucket')),O('rb','Rain before this',[['none for a week','None for a week or more'],['in the last week','Some in the last week'],['in the last 2 days','In the last 2 days'],['raining now','Raining now']]),WH,NOTE],
+flood:[N('hb','Height of the mark above the bottom of the stream (cm)','From the deepest point of the bed up to the flood level.'),N('wid','Width of the water in that flood (m, optional)'),N('year','Year of the flood (optional)'),O('src','How is it known?',[['mark seen','I saw the mark'],['shown by people','People showed the place'],['told only','People told me, no place shown']]),O('over','Did it go over a bund or road?',[['no','No'],['yes','Yes'],['not known','Not known']]),WH,NOTE],
+water:[O('what','Measured in',[['hole','A hole dug or augered for this'],['well','A well'],['stand','Water standing on the ground']]),O('found','Is there water in the hole?',[['yes','Yes'],['dry','No, it is dry to the bottom']],is('what','hole')),N('depth','From the ground down to the water (cm)','',v=>v.what=='hole'&&v.found!='dry'),N('bottom','Depth of the dry hole (cm)','',v=>v.what=='hole'&&v.found=='dry'),N('hours','Hours since it was dug (optional)','',is('what','hole')),N('rim','From the rim down to the water (cm)','',is('what','well')),N('rimh','Height of the rim above the ground (cm)','0 if it is level with the ground.',is('what','well')),N('stand','Depth of the standing water (cm)','',is('what','stand')),WH,NOTE],
+soil:[N('from','Layer from (cm deep)','0 is the surface.'),N('to','Layer to (cm deep)'),O('ball','Squeeze it wet. Does it stay in a ball?',[['yes','Yes'],['no','No, it falls apart']]),O('ribbon','Press it into a ribbon. How long before it breaks?',[['','Choose'],['none','It makes no ribbon'],['short','Under 2.5 cm'],['medium','2.5 to 5 cm'],['long','Over 5 cm']],is('ball','yes')),O('feel','Rub a very wet pinch. How does it feel?',[['','Choose'],['gritty','Gritty, like sand'],['smooth','Smooth, like flour'],['neither','Neither, or both the same']],v=>v.ball=='yes'&&v.ribbon&&v.ribbon!='none'),O('col','Colour',[['brown','Brown'],['red or yellow','Red or yellow'],['black','Black'],['grey','Grey'],['grey with rust spots','Grey with rust spots']],null,'Grey or rust spots show that the layer is wet for much of the year.'),N('grav','Gravel (% of the soil, optional)'),WH,NOTE],
+works:[O('kind','What is it?',[['field drain','Field drain'],['main drain','Main drain or stream channel'],['supply canal','Supply canal'],['bund','Bund']]),N('cb','Bottom width (cm)','',canal),N('ct','Width across the top (cm)','',canal),N('cd','Depth, bottom to top of bank (cm)','',canal),N('cw','Water depth now (cm, optional)','',canal),N('fall','Fall along it (cm in 100 m, optional)','Only if you measured it with a level.',canal),N('bh','Height (m)','From the lowest ground to its top.',is('kind','bund')),N('bt','Width of the top (m)','',is('kind','bund')),N('bb','Width at the ground (m, optional)','',is('kind','bund')),N('len','Length (m, optional)'),O('cond','Condition',[['good','Good'],['silted or weedy','Silted or full of weeds'],['banks cut or slumped','Banks cut or slumped'],['leaking','Leaking'],['broken','Broken through']]),WH,NOTE],
+rain:[O('when','When do you read it?',[['morning','In the morning'],['evening','In the evening']]),O('how','How do you measure it?',[['mm','Gauge marked in mm'],['ml','Tin or funnel, water poured out and measured']]),N('mm','Rain (mm)','0 if it was dry.',is('how','mm')),N('ml','Water in the tin (ml)','0 if it was dry.',is('how','ml')),N('dia','Width of the round opening (cm)','',is('how','ml')),N('days','Days since the gauge was last emptied','1 if it is read every day.'),NOTE]};
+const START={flow:{how:'float',dist:'10',rb:'none for a week'},flood:{src:'mark seen',over:'not known'},water:{what:'hole',found:'yes',rimh:'0'},soil:{from:'0',ball:'yes',ribbon:'',feel:'',col:'brown'},works:{kind:'field drain',cond:'good'},rain:{when:'morning',how:'mm',days:'1'}},KEEP={rain:['when','how','dia']};
+let D,bad=null,S={t:'flow',v:{},g:null,edit:null,d:today(),h:now()},E=null,undoD=null,all=false;
+const blank=()=>({format:'field-record',sites:[],recs:[],who:'',cur:'',last:{},draft:null});
+function load(){let x=null;try{x=localStorage.getItem(KEY)}catch(e){bad='This browser does not let the page keep records. Leave private browsing, or use another browser.'}
+ if(!x)return blank();try{const o=JSON.parse(x);if(o.format!='field-record'||!Array.isArray(o.recs)||!Array.isArray(o.sites))throw 0;return{...blank(),...o}}catch(e){try{localStorage.setItem(KEY+'-damaged-'+Date.now(),x)}catch(e){bad='The saved records cannot be read. Do not use this page until they have been recovered.'}return blank()}}
+function store(n){try{const t=JSON.stringify(n);localStorage.setItem(KEY,t);if(localStorage.getItem(KEY)!==t)throw 0;D=n;return true}catch(e){return false}}
+const fresh=()=>{const n=load();D={...n,draft:D?D.draft:n.draft};return D};
+const site=()=>D.sites.find(s=>s.id==D.cur),lost='It could not be saved on this phone. The storage may be full, or private browsing is on. Write it on paper.';
+const msg=(k,t)=>`<p class="msg ${k}">${t}</p>`;
+// forms
+function field(x,v,id){const a=`id="${id}${x.k||x.ks[0]}"`,lab=`<label for="${id}${x.k||x.ks[0]}">${x.l}</label>`,hp=x.h?`<small>${x.h}</small>`:'',val=esc(v[x.k]);
+ const inp=x.t=='sel'?`<select ${a} data-k="${x.k}">${x.o.map(([a,b])=>`<option value="${a}"${v[x.k]==a?' selected':''}>${b||a}</option>`).join('')}</select>`:x.t=='area'?`<textarea ${a} data-k="${x.k}" maxlength="1000">${val}</textarea>`:x.t=='many'?`<div class="many" style="grid-template-columns:repeat(${x.ks.length},1fr)">${x.ks.map((k,i)=>`<input id="${id}${k}" data-k="${k}" type="number" inputmode="decimal" min="0" step="any" value="${esc(v[k])}" aria-label="${x.l}, number ${i+1}">`).join('')}</div>`:x.t=='text'?`<input ${a} data-k="${x.k}" type="text" maxlength="120" autocomplete="off" value="${val}">`:`<input ${a} data-k="${x.k}" type="number" inputmode="decimal" min="0" step="any" value="${val}">`;
+ return`<div class="f${x.t=='area'?' full':''}" data-f="${x.k||x.ks[0]}">${lab}${inp}${hp}</div>`}
+const gps=(id,g,l)=>`<div class="full"><b>${l}</b><div class="row" style="margin-top:6px"><button type="button" class="plain" data-gps="${id}">Get position</button><span id="${id}gt" role="status" style="flex:1 1 200px"></span></div></div>`;
+function gtext(g){if(!g)return'None yet.';const out=g.lat<6.8||g.lat>10.1||g.lon<-13.5||g.lon>-10.2;return`${g.lat.toFixed(5)}, ${g.lon.toFixed(5)}, within ${f(g.acc)} m.${g.acc>30?' That is rough. Try again in the open.':''}${out?' This is outside Sierra Leone.':''}`}
+const show=(box,F,v)=>F.forEach(x=>{const e=box.querySelector(`[data-f="${x.k||x.ks[0]}"]`);if(e)e.hidden=!!x.w&&!x.w(v)});
+let w=null,stopG=()=>{};
+function getPos(id,set){stopG();const o=$(id+'gt'),b=document.querySelector(`[data-gps="${id}"]`);if(!navigator.geolocation)return o.textContent='This browser cannot give a position.';let best=null;b.textContent='Use this';o.textContent='Stand still, in the open…';
+ const end=m=>{navigator.geolocation.clearWatch(w);clearTimeout(tm);stopG=()=>{};if(!b.isConnected)return;b.textContent='Get position';if(best)set(best);if($(id+'gt'))$(id+'gt').textContent=m||gtext(best)};
+ const tm=setTimeout(()=>end(best?'':'No position found. Try again in the open, with location turned on.'),60000);stopG=()=>end(best?'':'Stopped.');b.dataset.on=1;
+ w=navigator.geolocation.watchPosition(p=>{const c=p.coords,g={lat:+c.latitude.toFixed(6),lon:+c.longitude.toFixed(6),acc:Math.max(1,Math.round(c.accuracy))};if(!best||g.acc<best.acc)best=g;if(!b.isConnected)return end();o.textContent=`Within ${f(best.acc)} m. Keep still…`;if(best.acc<=5)end()},e=>{if(e.code==1)end('Location is turned off for this page. Allow it in the browser’s settings.')},{enableHighAccuracy:true,maximumAge:0,timeout:60000})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-gps]');if(!b)return;if(b.textContent=='Use this')return stopG();const id=b.dataset.gps;getPos(id,g=>{if(id=='s'){if(E)E.g=g}else{S.g=g;draft()}})});
+// site
+function drawSites(){const L=[...D.sites].sort((a,b)=>a.v.name.localeCompare(b.v.name));if(!site())D.cur=L.length?L[0].id:'';$('site').innerHTML=L.map(s=>`<option value="${esc(s.id)}">${esc(s.v.name)}${L.filter(x=>x.v.name==s.v.name).length>1&&s.v.place?' ('+esc(s.v.place)+')':''}</option>`).join('');$('site').value=D.cur;$('pickbox').hidden=$('editsite').hidden=!L.length;$('rec').hidden=!L.length||!!E;if(!L.length&&!E)openSite(null)}
+function openSite(s){stopG();E=s?{id:s.id,v:{...s.v},g:s.g}:{id:null,v:{land:'Inland valley swamp'},g:null};$('sf').innerHTML=SITE.slice(0,4).map(x=>field(x,E.v,'s_')).join('')+gps('s',E.g,'Position of the site')+field(NOTE,E.v,'s_');$('sgt').textContent=gtext(E.g);$('siteform').hidden=false;$('sm').innerHTML='';$('delsite').hidden=!s;$('cancelsite').hidden=!D.sites.length;$('rec').hidden=true}
+function closeSite(){stopG();E=null;$('siteform').hidden=true;draw()}
+$('sf').addEventListener('input',e=>{const k=e.target.dataset.k;if(k)E.v[k]=e.target.value});
+$('newsite').onclick=()=>openSite(null);$('editsite').onclick=()=>openSite(site());$('cancelsite').onclick=closeSite;
+$('savesite').onclick=()=>{stopG();E.v.name=(E.v.name||'').trim();if(!E.v.name)return $('sm').innerHTML=msg('bad','Give the site a name.');const n=fresh(),s={id:E.id||uid(),u:Date.now(),v:E.v,g:E.g};if(!E.id&&n.sites.some(x=>x.v.name.toLowerCase()==s.v.name.toLowerCase()&&(x.v.place||'')==(s.v.place||'')))return $('sm').innerHTML=msg('bad','There is already a site with this name. Choose it from the list, or give this one another name.');
+ const m={...n,sites:[...n.sites.filter(x=>x.id!=s.id),s],recs:n.recs.map(r=>r.s==s.id?{...r,sent:0}:r),cur:s.id};if(!store(m))return $('sm').innerHTML=msg('bad',lost);keep();say('Site saved.');closeSite()};
+$('delsite').onclick=()=>{const n=fresh(),k=n.recs.filter(r=>r.s==E.id).length;if(k)return $('sm').innerHTML=msg('bad',`This site has ${k} record${k>1?'s':''}. Delete ${k>1?'them':'it'} first.`);const old=n;if(store({...n,sites:n.sites.filter(s=>s.id!=E.id)})){say('Site deleted.',old);closeSite()}};
+$('site').onchange=e=>{const n={...fresh(),cur:e.target.value};store(n);D=n;draw()};
+// record
+const begin=t=>({...START[t],...(D.last[t]||{})});
+function openRec(t,r){stopG();S=r?{t,v:{...r.v},g:r.g,edit:r.id,d:r.d,h:r.h}:{t,v:begin(t),g:null,edit:null,d:today(),h:now()};form()}
+function form(){const F=FORM[S.t];$('types').innerHTML=Object.keys(FORM).map(t=>`<button type="button" data-t="${t}" aria-pressed="${t==S.t}">${TNAME[t]}</button>`).join('');
+ $('rh').textContent=S.edit?'Change a record':'What are you recording?';$('types').hidden=!!S.edit;$('cancel').hidden=!S.edit;$('save').textContent=S.edit?'Save the change':'Save record';
+ $('rf').innerHTML=`<div><label for="r_d">Date</label><input type="date" id="r_d" value="${S.d}" max="${today()}"></div><div><label for="r_h">Time</label><input type="time" id="r_h" value="${S.h}"></div>`+F.slice(0,-1).map(x=>field(x,S.v,'r_')).join('')+(S.t=='rain'?'':gps('r',S.g,'Position of this record (optional)'))+field(NOTE,S.v,'r_')+`<div><label for="who">Your name</label><input id="who" type="text" maxlength="60" autocomplete="name" value="${esc(S.edit?D.recs.find(r=>r.id==S.edit)?.who:D.who)}"></div>`;
+ if($('rgt'))$('rgt').textContent=S.g?gtext(S.g):'The position of the site is used.';$('rm').innerHTML='';live()}
+const again=(a,b)=>D.recs.find(r=>r.id!=S.edit&&r.s==(S.edit?D.recs.find(x=>x.id==S.edit).s:D.cur)&&r.t=='rain'&&a(r));
+function result(r){ // {err} or {big, text, notes}
+ const v=r.v,R=[];
+ if(r.t=='flow'){const c=flow(v);if(c.err)return c;if(v.how=='dry')return{big:'No flow',text:'A dry stream is worth recording.'};if(c.spread>.2)R.push(['',`The times differ by ${f(c.spread*100)}%. Check for a mistake, or time it again.`]);if(c.runs<3)R.push(['','Three times give a better result.']);if(v.how=='bucket'&&c.t<5)R.push(['','It fills too fast to time well. Use a bigger bucket, or a float.']);if(c.s>3)R.push(['bad',`The water would run at ${f(c.s,1)} m a second, which is not likely. Check the distance and the times.`]);if(c.d>1.5)R.push(['','That is deep. Check that the depths are in cm.']);
+  return{big:f(c.q,c.q<10?1:0)+' litres a second',text:`${v.how=='float'?`The water runs at ${f(c.s,2)} m a second at the surface, ${f(c.d*100)} cm deep on average. `:''}At 2 litres a second per ha, this could irrigate ${f(c.q/2,c.q<20?1:0)} ha of rice.`,R}}
+ if(r.t=='flood'){const h=pos(v.hb),y=num(v.year);if(!h)return{err:'Fill in the height of the mark.'};if(v.year&&(y<1900||y>+today().slice(0,4)))return{err:'Check the year of the flood.'};if(h>1000)R.push(['','That is over 10 m. Check that it is in cm.']);return{big:f(h)+' cm',text:'above the bottom of the stream.',R}}
+ if(r.t=='water'){const c=water(v);if(c.err)return c;if(c.dry)return{big:'Dry to '+f(c.dry)+' cm',text:'The groundwater is deeper than this.',R};if(v.what=='hole'&&v.hours&&num(v.hours)<2)R.push(['','The water may still be rising. Measure it again later.']);if(c.z>3000)R.push(['','That is over 30 m. Check that it is in cm.']);return{big:f(Math.abs(c.z))+' cm',text:c.z<0?'of water above the ground.':'from the ground down to the water.',R}}
+ if(r.t=='soil'){const a=num(v.from),b=num(v.to),t=texture(v);if(a==null||a<0||b==null||b<=a)return{err:'Fill in the top and bottom of the layer. The bottom must be deeper.'};if(!t)return{err:v.ribbon?'Choose how the wet soil feels.':'Choose how long the ribbon gets.'};if(num(v.grav)>100)return{err:'Gravel cannot be over 100%.'};return{big:t,text:`For canals, choose “${canalSoil(t)}” on the Canal and Spillway Size page.`,R}}
+ if(r.t=='works'){if(v.kind=='bund'){const h=pos(v.bh),a=pos(v.bt);if(!h||!a)return{err:'Fill in the height and the width of the top.'};if(h>10)R.push(['','That is over 10 m high. The bund sizes are in metres, not cm.']);if(v.bb&&num(v.bb)<a)return{err:'The bund cannot be narrower at the ground than at the top.'};return{big:f(h,2)+' m high',text:`${f(a,2)} m wide at the top.`,R}}
+  const b=pos(v.cb),t=pos(v.ct),d=pos(v.cd);if(!b||!t||!d)return{err:'Fill in the bottom width, the top width and the depth.'};if(t<b)return{err:'The top cannot be narrower than the bottom.'};if(num(v.cw)>d)R.push(['','The water is deeper than the canal. Check the numbers.']);if(d<5||b<5)R.push(['','That is very small. The sizes are in cm.']);return{big:`${f(b)} × ${f(d)} cm`,text:`bottom width and depth, ${f(t)} cm across the top.`,R}}
+ const c=rain(r);if(c.err)return c;if(c.mm>300)R.push(['','That is a lot of rain. Check the number.']);return{big:f(c.mm,1)+' mm',text:c.n==1?`This counts as the rain of ${nice(c.day)}.`:`Rain of ${f(c.n)} days together. It will not be in the daily rain file.`,R}}
+const cur=()=>({id:S.edit,t:S.t,d:S.d,h:S.h,v:S.v});
+function live(){show($('rf'),FORM[S.t],S.v);const r=S.d?result(cur()):{err:'x'};$('live').innerHTML=r.err?'':`<div class="res"><b>${esc(r.big)}</b>${esc(r.text)}</div>`+(r.R&&r.R.length?'<div style="margin-top:8px">'+r.R.map(x=>msg(...x)).join('')+'</div>':'');strip()}
+function strip(){if(S.t!='rain')return $('strip').innerHTML='';const m={};D.recs.filter(r=>r.s==D.cur&&r.t=='rain').forEach(r=>{const c=rain(r);if(!c.err&&c.n==1)m[c.day]=c.mm;else if(!c.err)for(let i=0;i<c.n&&i<99;i++)m[addDays(c.day,-i)]??='…'});const t=today();let h='';for(let i=14;i>0;i--){const d=addDays(t,-i),x=m[d];h+=`<div class="${x==null?'no':''}">${+d.slice(8)}/${+d.slice(5,7)}<b>${x==null?'?':x=='…'?x:f(x,x<10?1:0)}</b></div>`}$('strip').innerHTML=`<p style="margin-top:18px"><b>Rain in the last 14 days (mm)</b></p><div class="days">${h}</div><small>? is a missing day.</small>`}
+let dt=0;const flush=()=>{if(!dt)return;clearTimeout(dt);dt=0;if(!S.edit)store({...fresh(),draft:{t:S.t,v:S.v,g:S.g}})};function draft(){clearTimeout(dt);dt=setTimeout(flush,400)}
+addEventListener('pagehide',flush);
+$('rf').addEventListener('input',e=>{const k=e.target.dataset.k,i=e.target.id;if(k)S.v[k]=e.target.value;else if(i=='r_d')S.d=e.target.value;else if(i=='r_h')S.h=e.target.value;else return;$('rm').innerHTML='';live();draft()});
+$('types').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.t!=S.t){openRec(b.dataset.t);draft();$('types').querySelector('[aria-pressed=true]').focus()}};
+$('cancel').onclick=()=>{openRec(S.t);draw()};
+$('save').onclick=()=>{stopG();fresh();const fail=t=>{$('rm').innerHTML=msg('bad',t)};if(!S.d||S.d>today())return fail(S.d?'The date is in the future.':'Fill in the date.');const r=result(cur());if(r.err)return fail(r.err);
+ if(S.t=='rain'){const c=rain(cur()),x=c.n==1&&again(q=>{const k=rain(q);return!k.err&&k.n==1&&k.day==c.day});if(x)return fail(`There is already a reading for the rain of ${nice(c.day)}: ${f(rain(x).mm,1)} mm. Change that record in the list below, or check the date.`)}
+ const v={};FORM[S.t].forEach(x=>{if(!x.w||x.w(S.v))(x.ks||[x.k]).forEach(k=>{if(S.v[k]!=null&&S.v[k]!=='')v[k]=typeof S.v[k]=='string'?S.v[k].trim():S.v[k]})});
+ const old=D.recs.find(q=>q.id==S.edit),who=$('who').value.trim(),n={id:S.edit||uid(),u:Date.now(),s:old?old.s:D.cur,t:S.t,d:S.d,h:S.h||'',who,v,g:S.g,sent:0};
+ if(S.edit&&!old)return fail('This record was deleted in another window.');
+ const last={...D.last};if(KEEP[S.t])last[S.t]=Object.fromEntries(KEEP[S.t].filter(k=>v[k]).map(k=>[k,v[k]]));clearTimeout(dt);dt=0;
+ if(!store({...D,recs:[...D.recs.filter(q=>q.id!=n.id),n],who:old?D.who:who,last,draft:null}))return fail(lost);
+ keep();say(`Saved: ${TNAME[n.t]}, ${r.big}.`);openRec(n.t);draw();$('rec').scrollIntoView({block:'start'})};
+// list
+function draw(){drawSites();const n=D.recs.length,k=D.recs.filter(r=>!r.sent).length;$('count').textContent=n?`${f(n)} record${n>1?'s':''} on this phone. ${k?f(k)+' not sent yet.':'All sent.'}`:'No records yet.';
+ const A=$('show').value=='all',L=D.recs.filter(r=>A||r.s==D.cur).sort((a,b)=>order(b,a));$('recs').innerHTML=(all?L:L.slice(0,10)).map(r=>{const q=result(r),s=D.sites.find(x=>x.id==r.s);return`<li><div><b>${TNAME[r.t]}: ${esc(q.big||'not complete')}</b><small>${A?esc(s?.v.name)+', ':''}${nice(r.d)} ${r.d.slice(0,4)}${r.h?', '+esc(r.h):''}${r.v.where?', '+esc(r.v.where):''}${r.sent?'':'. Not sent'}</small></div><button type="button" class="plain" data-e="${esc(r.id)}" aria-label="Change ${TNAME[r.t]}, ${nice(r.d)}">Change</button><button type="button" class="plain" data-x="${esc(r.id)}" aria-label="Delete ${TNAME[r.t]}, ${nice(r.d)}">Delete</button></li>`}).join('')||'<li>None here yet.</li>';
+ $('more').hidden=all||L.length<=10;$('more').firstChild.textContent=`Show all ${L.length}`;$('filt').hidden=D.sites.length<2;if(!E&&D.sites.length)strip();
+ $('files').innerHTML=D.recs.length||D.sites.length?files().map((x,i)=>`<button type="button" class="plain" data-f="${i}">${esc(x.l)}</button>`).join(''):'Nothing to save yet.';$('share').disabled=!D.recs.length}
+$('show').onchange=()=>{all=false;draw()};$('more').onclick=()=>{all=true;draw()};
+$('recs').onclick=e=>{const b=e.target.closest('button');if(!b)return;fresh();if(b.dataset.e){const r=D.recs.find(r=>r.id==b.dataset.e);if(!r)return draw();if(E)closeSite();openRec(r.t,r);$('rec').scrollIntoView({block:'start'})}else{const id=b.dataset.x,old=D;if(S.edit==id)openRec(S.t);if(store({...D,recs:D.recs.filter(r=>r.id!=id)}))say('Record deleted.',old);draw()}};
+let bt=0;function say(t,old){undoD=old||null;$('bt').textContent=t;$('undo').hidden=!old;$('bar').hidden=false;clearTimeout(bt);bt=setTimeout(()=>{$('bar').hidden=true},old?12000:4000)}
+$('undo').onclick=()=>{if(!undoD)return;const n=fresh(),m=merge(n,undoD).D;m.recs=m.recs.map(r=>undoD.recs.find(q=>q.id==r.id&&q.u==r.u)||r);if(store(m)){say('Put back.');draw()}};
+// files
+function files(){const t=today(),J={format:'field-record',saved:new Date().toISOString(),sites:D.sites,recs:D.recs};return[{n:`field_records_${t}.csv`,l:'Records, for Excel',c:csvAll(D),m:'text/csv'},{n:`field_points_${t}.geojson`,l:'Points, for QGIS',c:geo(D),m:'application/geo+json',no:1},...rainFiles(D).map(([n,c])=>({n,l:'Rain: '+n,c,m:'text/csv'})),{n:`field_records_backup_${t}.txt`,l:'Backup',c:JSON.stringify(J),m:'text/plain'}]}
+function down(x){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x.c],{type:x.m}));a.download=x.n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+$('files').onclick=e=>{const b=e.target.closest('button');if(b){fresh();const x=files()[b.dataset.f];if(x){down(x);say(x.n+' goes to your downloads.')}}};
+$('share').onclick=async()=>{fresh();const at=Object.fromEntries(D.recs.map(r=>[r.id,r.u])),X=files().filter(x=>!x.no),F=X.map(x=>new File([x.c],x.n,{type:x.m}));let ok=false;try{ok=!!navigator.canShare&&navigator.canShare({files:F})}catch(e){}
+ if(!ok){$('sh').textContent='This browser cannot send files directly. Save the Backup file below, then attach it to an email or a WhatsApp message.';return}
+ try{await navigator.share({files:F,title:'Field records'});const n=fresh();store({...n,recs:n.recs.map(r=>at[r.id]==r.u?{...r,sent:1}:r)});$('sh').textContent='Passed on to the app you chose. Check there that it was sent.';draw()}catch(e){$('sh').textContent=e.name=='AbortError'?'Not sent.':'Sending did not work. Save the Backup file below, and attach it to a message.'}};
+$('imp').onchange=async e=>{const x=e.target.files[0];if(!x)return;try{const r=merge(fresh(),JSON.parse((await x.text()).replace(/^\ufeff/,'')));if(!store(r.D))return $('im').textContent=lost;$('im').textContent=`${r.add} record${r.add==1?'':'s'} added, ${r.upd} replaced by a newer copy.`;if(E&&!E.id&&!E.v.name)closeSite();else{draw();$('cancelsite').hidden=!D.sites.length}form()}catch(q){$('im').textContent='This is not a backup file from this page.'}e.target.value=''};
+const keep=()=>{try{navigator.storage?.persist?.().catch(()=>{})}catch(e){}};
+document.querySelectorAll('form').forEach(x=>x.addEventListener('submit',e=>e.preventDefault()));
+addEventListener('storage',e=>{if(e.key==KEY){fresh();draw()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();if(!document.hidden&&!S.edit&&S.d<today()){S.d=today();S.h=now();if($('r_d')){$('r_d').max=S.d;$('r_d').value=S.d;$('r_h').value=S.h}live()}});
+D=load();if(bad){$('broken').hidden=false;$('broken').firstElementChild.textContent=bad}
+if(D.draft&&FORM[D.draft.t])S={...S,t:D.draft.t,v:{...START[D.draft.t],...D.draft.v},g:okG(D.draft.g)?D.draft.g:null};else S.v=begin(S.t);
+draw();form();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('off').textContent='This page is saved on the phone. It opens without a signal.'}).catch(()=>{});
+}
+</script></body></html>

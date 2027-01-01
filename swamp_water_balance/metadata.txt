@@ -1,0 +1,20 @@
+[general]
+name=Swamp Water Balance
+qgisMinimumVersion=3.34
+qgisMaximumVersion=4.99
+description=Shows when an inland valley swamp has enough water, when to plant, and how much dry-season land it can support
+about=A daily water balance of a swamp and the hills above it. From daily weather and the catchment, it shows the months in which the swamp is flooded, soaked or dry, the planting dates on which rice, sweet potato, groundnut, maize and vegetables get enough water, and the area of a dry-season crop that the water can support in 4 years of 5. Stream flows measured in the dry season set the life of the springs. Reads the files of the Rainfall and Design Storms, Valley Catchment and Design Flow, and Climate Projections plugins. Shows how the answer changes with the least certain values. A planning aid.
+version=0.1.0
+author=Richard Cooke
+email=raccooke@gmail.com
+tracker=https://github.com/Bhudus/QGIS_Tools/issues
+repository=https://github.com/Bhudus/QGIS_Tools
+homepage=https://bhudus.github.io/QGIS_Tools/sierra_leone.html
+hasProcessingProvider=yes
+category=Analysis
+icon=icon.svg
+license=GPL-3.0-or-later
+experimental=True
+deprecated=False
+tags=water balance,inland valley,swamp,rice,dry season,irrigation,planting date,evapotranspiration,Sierra Leone,agriculture
+changelog=0.1.0 First test version
